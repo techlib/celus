@@ -551,7 +551,7 @@ For more info see Django admin: {
         where_params["limit"] = page_size
         where_params["offset"] = (page - 1) * page_size
         order_by = request.query_params.get("order_by", "total_interest")
-        if order_by in ("name", "isbn", "issn", "eissn", "doi", "pub_type"):
+        if order_by in ("name", "isbn", "issn", "eissn", "issn_l", "doi", "pub_type"):
             order_by = f"t.{order_by}"
         elif order_by in ("total_interest", "platform_count"):
             pass
@@ -564,7 +564,7 @@ For more info see Django admin: {
         title_where_parts = []
 
         if q := request.query_params.get("q"):
-            full_text_attrs = ("name", "isbn", "issn", "eissn", "doi")
+            full_text_attrs = ("name", "isbn", "issn", "eissn", "issn_l", "doi")
             for i, p in enumerate(q.split()):
                 title_where_parts.append(
                     "("
@@ -599,7 +599,7 @@ For more info see Django admin: {
 
         query = f"""
         SELECT target_id, total_interest, platform_count, platform_interest, _count,
-               t.name, t.pub_type, t.isbn, t.issn, t.eissn, t.doi, t.proprietary_ids
+               t.name, t.pub_type, t.isbn, t.issn, t.eissn, t.issn_l, t.doi, t.proprietary_ids
         FROM(
             SELECT target_id,
                    COALESCE(SUM(X."value"), 0)               AS "total_interest",
@@ -635,6 +635,7 @@ For more info see Django admin: {
                 isbn,
                 issn,
                 eissn,
+                issn_l,
                 doi,
                 proprietary_ids,
             ) in cursor.fetchall():
@@ -647,6 +648,7 @@ For more info see Django admin: {
                         "issn": issn,
                         "isbn": isbn,
                         "eissn": eissn,
+                        "issn_l": issn_l,
                         "doi": doi,
                         "pub_type": pub_type,
                         "proprietary_ids": proprietary_ids,

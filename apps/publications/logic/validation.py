@@ -7,6 +7,7 @@ logger = logging.getLogger(__name__)
 # hyphen, en dash, em dash, minus, fullwidth hyphen
 issn_matcher = re.compile(r"(\d{4})[-–—−\uFF0D]?(\d{3}[\dXx])")
 issn_number_matcher = re.compile(r"^\d{0,7}[\dXx]$")
+issn_strict_matcher = re.compile(r"(\d{4})-(\d{3}[\dXx])")
 
 AUTHOR_ID_LEN = 16
 AUTHOR_NAME_LEN = 250
@@ -29,6 +30,29 @@ def normalize_issn(text: str) -> str:
         logger.warning('Invalid ISSN: "%s"', text)
     # only 9 characters - we do not support more
     return clean[:9]
+
+
+def validate_issn(text: str) -> bool:
+    """
+    >>> validate_issn("0000-0302")
+    True
+    >>> validate_issn("0000-030X")
+    False
+    >>> validate_issn("0021-8510")
+    True
+    >>> validate_issn("0000-0000")
+    True
+    """
+    clean = "".join(text.split())
+    if m := issn_strict_matcher.search(clean):
+        first_7 = m.group(1) + m.group(2)[:-1]
+        rem = int(m.group(2)[-1]) if m.group(2)[-1] != "X" else 10
+        check = 11 - rem if rem else 0
+        total = 0
+        for i in range(7):
+            total += int(first_7[i]) * (8 - i)
+        return total % 11 == check
+    return False
 
 
 def normalize_isbn(isbn: str) -> str:

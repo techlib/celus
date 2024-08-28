@@ -81,6 +81,7 @@ class TestAnalyticalExport:
         "platform__name": {"Platform 1": 1296, "Platform 2": 1296, "Platform 3": 1296},
         "title__name": {"Title 1": 1296, "Title 2": 1296, "Title 3": 1296},
         "title__isbn": {"123456789": 1296, "": 2592},
+        "title__issn_l": {"": 3888},
         "dim1name": {"A": 1296, "B": 1296, "C": 1296},
         "dim2name": {"XX": 972, "YY": 972, "ZZ": 972, "A": 972},
     }
@@ -98,7 +99,7 @@ class TestAnalyticalExport:
             header = (
                 "metric_id,metric__short_name,organization_id,organization__name,platform_id,"
                 "platform__name,platform__counter_registry_id,title_id,title__name,title__pub_type,"
-                "title__isbn,title__issn,title__eissn,title__doi,dim1name,dim2name,value,date,import_batch_id".split(
+                "title__isbn,title__issn,title__eissn,title__issn_l,title__doi,dim1name,dim2name,value,date,import_batch_id".split(
                     ","
                 )
             )
@@ -186,7 +187,9 @@ class TestAnalyticalExport:
         expected_columns = (
             "metric_id,metric__short_name,organization_id,organization__name,platform_id,"
             "platform__name,platform__counter_registry_id,title_id,title__name,title__pub_type,title__isbn,title__issn,"
-            "title__eissn,title__doi,dim1name,dim2name,value,date,import_batch_id".split(",")
+            "title__eissn,title__issn_l,title__doi,dim1name,dim2name,value,date,import_batch_id".split(
+                ","
+            )
         )
         assert list(table.column_names) == expected_columns
 

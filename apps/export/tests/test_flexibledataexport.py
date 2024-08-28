@@ -209,9 +209,9 @@ class TestFlexibleDataExport:
         exp = data.splitlines()
         exp = [exp[0]] + list(sorted(exp[1:]))
         assert exp == [
-            "Title/Database,ISSN,EISSN,ISBN,Tags,Metric 1,Metric 2,Metric 3",
-            f"Title 1,{t1.issn},{t1.eissn},{t1.isbn},{tag_value},51246,52218,53190",
-            f"Title 2,{t2.issn},{t2.eissn},{t2.isbn},{tag_value},51570,52542,53514",
+            "Title/Database,ISSN,EISSN,ISSN-L,ISBN,Tags,Metric 1,Metric 2,Metric 3",
+            f"Title 1,{t1.issn},{t1.eissn},{t1.issn_l},{t1.isbn},{tag_value},51246,52218,53190",
+            f"Title 2,{t2.issn},{t2.eissn},{t2.issn_l},{t2.isbn},{tag_value},51570,52542,53514",
         ]
 
     def test_tagged_output_query_count(
@@ -249,7 +249,7 @@ class TestFlexibleDataExport:
         slicer.add_group_by("metric")
         export = FlexibleDataExport.create_from_slicer(slicer, admin_user)
         data = export_output(export)
-        assert data.splitlines()[0].startswith("Title/Database,ISSN,EISSN,ISBN,")
+        assert data.splitlines()[0].startswith("Title/Database,ISSN,EISSN,ISSN-L,ISBN,")
 
     def test_create_output_file_with_item(
         self, flexible_slicer_test_data_with_items, admin_user, export_output
@@ -450,6 +450,7 @@ class TestFlexibleDataExportMultiindex:
         assert "Title/Database" in header
         assert "ISSN" in header
         assert "EISSN" in header
+        assert "ISSN-L" in header
         assert "ISBN" in header
         # Check that we have 9 data rows (3 platforms x 3 titles)
         assert len(lines) == 10  # 1 header + 9 data rows
@@ -460,10 +461,11 @@ class TestFlexibleDataExportMultiindex:
         cols = header.split(",")
         issn_idx = cols.index("ISSN")
         eissn_idx = cols.index("EISSN")
+        issn_l_idx = cols.index("ISSN-L")
         isbn_idx = cols.index("ISBN")
 
         # Check at least one row has actual identifier values
-        found_values = {"issn": [], "eissn": [], "isbn": []}
+        found_values = {"issn": [], "eissn": [], "issn_l": [], "isbn": []}
 
         for line in lines[1:]:  # Skip header
             parts = line.split(",")
@@ -473,12 +475,19 @@ class TestFlexibleDataExportMultiindex:
                     found_values["issn"].append(parts[issn_idx])
                 if parts[eissn_idx].strip():
                     found_values["eissn"].append(parts[eissn_idx])
+                if parts[issn_l_idx].strip():
+                    found_values["issn_l"].append(parts[issn_l_idx])
                 if parts[isbn_idx].strip():
                     found_values["isbn"].append(parts[isbn_idx])
 
         # At least one of the identifiers should be present
-        assert found_values["issn"] or found_values["eissn"] or found_values["isbn"], (
-            f"No ISSN, EISSN, or ISBN values found in export. "
+        assert (
+            found_values["issn"]
+            or found_values["eissn"]
+            or found_values["issn_l"]
+            or found_values["isbn"]
+        ), (
+            f"No ISSN, EISSN, ISSN-L, or ISBN values found in export. "
             f"Sample row: {lines[1] if len(lines) > 1 else 'N/A'}"
         )
 
@@ -486,16 +495,20 @@ class TestFlexibleDataExportMultiindex:
         exported_issns = set(found_values["issn"])
         exported_eissns = set(found_values["eissn"])
         exported_isbns = set(found_values["isbn"])
+        exported_issn_ls = set(found_values["issn_l"])
         actual_issns = {t.issn for t in titles if t.issn}
         actual_eissns = {t.eissn for t in titles if t.eissn}
         actual_isbns = {t.isbn for t in titles if t.isbn}
-
+        actual_issn_ls = {t.issn_l for t in titles if t.issn_l}
         # Check that exported values are a subset of actual values (or equal)
         assert exported_issns.issubset(actual_issns) or not exported_issns, (
             f"Exported ISSNs {exported_issns} don't match actual {actual_issns}"
         )
         assert exported_eissns.issubset(actual_eissns) or not exported_eissns, (
             f"Exported EISSNs {exported_eissns} don't match actual {actual_eissns}"
+        )
+        assert exported_issn_ls.issubset(actual_issn_ls) or not exported_issn_ls, (
+            f"Exported ISSN-Ls {exported_issn_ls} don't match actual {actual_issn_ls}"
         )
         assert exported_isbns.issubset(actual_isbns) or not exported_isbns, (
             f"Exported ISBNs {exported_isbns} don't match actual {actual_isbns}"
@@ -525,14 +538,15 @@ class TestFlexibleDataExportMultiindex:
         # Verify title identifiers are exported (not just empty columns)
         cols = header.split(",")
         issn_idx = cols.index("ISSN")
+        issn_l_idx = cols.index("ISSN-L")
         isbn_idx = cols.index("ISBN")
 
         # Check that at least some rows have identifier values
         identifiers_found = False
         for line in lines[1:]:
             parts = line.split(",")
-            if len(parts) > max(issn_idx, isbn_idx):
-                if parts[issn_idx].strip() or parts[isbn_idx].strip():
+            if len(parts) > max(issn_idx, issn_l_idx, isbn_idx):
+                if parts[issn_idx].strip() or parts[isbn_idx].strip() or parts[issn_l_idx].strip():
                     identifiers_found = True
                     break
 
@@ -572,14 +586,16 @@ class TestFlexibleDataExportMultiindex:
 
         # Find Title/Database index
         title_idx = cols.index("Title/Database")
-        # ISBN comes after ISSN, EISSN, ISBN for title
+        # ISBN comes after ISSN, EISSN, ISSN-L, ISBN for title
         issn_idx = cols.index("ISSN")
         eissn_idx = cols.index("EISSN")
+        issn_l_idx = cols.index("ISSN-L")
         isbn_idx = cols.index("ISBN")
         # Tags should come after ISBN
         assert issn_idx == title_idx + 1
         assert eissn_idx == title_idx + 2
-        assert isbn_idx == title_idx + 3
+        assert issn_l_idx == title_idx + 3
+        assert isbn_idx == title_idx + 4
         # Find tags column after title attributes - should include dimension name
         tags_after_title = isbn_idx + 1
         assert cols[tags_after_title] == "Title/Database Tags"
@@ -597,7 +613,7 @@ class TestFlexibleDataExportMultiindex:
         lines = data.splitlines()
         header = lines[0]
         # For single dimension, should use "Tags" not "pk_tags"
-        assert "Title/Database,ISSN,EISSN,ISBN,Tags," in header
+        assert "Title/Database,ISSN,EISSN,ISSN-L,ISBN,Tags," in header
         # Verify that pk_tags is NOT in the header (backward compatibility)
         assert "pk_tags" not in header.lower()
 

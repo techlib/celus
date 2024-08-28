@@ -25,17 +25,11 @@ class TitleTaggingRecord:
 
 class TitleListReader(abc.ABC):
     def process_source(
-        self,
-        source: Any,
-        merge_issns: bool = True,
-        batch_size: int = 100,
-        dump_file: Optional[BinaryIO] = None,
+        self, source: Any, batch_size: int = 100, dump_file: Optional[BinaryIO] = None
     ) -> Generator[TitleTaggingRecord, None, None]:
         dump_writer = None
 
-        for rec in self.add_title_ids_to_records(
-            self.parse_data(source), merge_issns=merge_issns, batch_size=batch_size
-        ):
+        for rec in self.add_title_ids_to_records(self.parse_data(source), batch_size=batch_size):
             if dump_file:
                 if not dump_writer:
                     dump_stream = codecs.getwriter("utf-8")(dump_file)
@@ -69,7 +63,7 @@ class TitleListReader(abc.ABC):
         return Title.objects.all()
 
     def add_title_ids_to_records(
-        self, records: Iterable[TitleTaggingRecord], merge_issns=True, batch_size=100
+        self, records: Iterable[TitleTaggingRecord], batch_size=100
     ) -> Generator[TitleTaggingRecord, None, None]:
         """
         Takes a stream of TitleTaggingRecords (usually from `parse_data`) and fills in the
@@ -85,19 +79,18 @@ class TitleListReader(abc.ABC):
 
         irecords = iter(records)
         while batch := list(itertools.islice(irecords, batch_size)):
-            yield from self._add_title_ids_to_records_one_chunk(batch, merge_issns=merge_issns)
+            yield from self._add_title_ids_to_records_one_chunk(batch)
 
     def _add_title_ids_to_records_one_chunk(
-        self, records: List[TitleTaggingRecord], merge_issns=True
+        self, records: List[TitleTaggingRecord]
     ) -> Generator[TitleTaggingRecord, None, None]:
-        if merge_issns:
-            issn_set = eissn_set = set()
-        else:
-            issn_set, eissn_set = set(), set()
+        issn_set = eissn_set = issnl_set = set()
+
         filters = {
             "isbn": set(),
             "issn": issn_set,
             "eissn": eissn_set,
+            "issn_l": issnl_set,
             "doi": set(),
             "proprietary_ids": set(),
         }
@@ -112,15 +105,14 @@ class TitleListReader(abc.ABC):
                             array.add(value)
 
         # prepare a mapping between some title identifier (like issn, isbn) and title pks
-        if merge_issns:
-            issn_dict = eissn_dict = defaultdict(set)
-        else:
-            issn_dict, eissn_dict = defaultdict(set), defaultdict(set)
+
+        issn_dict = eissn_dict = issnl_dict = defaultdict(set)
 
         id_to_titles = {
             "isbn": defaultdict(set),
             "issn": issn_dict,
             "eissn": eissn_dict,
+            "issn_l": issnl_dict,
             "doi": defaultdict(set),
             "proprietary_ids": defaultdict(set),
         }

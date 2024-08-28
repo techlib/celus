@@ -95,6 +95,7 @@ def get_dynamic_cube(
             title__isbn = StringDimension(help_text="ISBN of the title")
             title__issn = StringDimension(help_text="ISSN of the title")
             title__eissn = StringDimension(help_text="e-ISSN of the title")
+            title__issn_l = StringDimension(help_text="ISSN-L of the title")
             title__doi = StringDimension(help_text="DOI of the title")
 
         if "item_id" in cols.values():

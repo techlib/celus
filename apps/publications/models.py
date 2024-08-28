@@ -330,6 +330,7 @@ class Title(CreatedUpdatedMixin, PubTypeMixin, models.Model):
     eissn = models.CharField(
         max_length=9, blank=True, default="", db_index=True, help_text="ISSN of electronic version"
     )
+    issn_l = models.CharField(max_length=9, blank=True, default="")
     doi = models.CharField(max_length=250, blank=True, default="")
     proprietary_ids = models.JSONField(default=list)
     uris = models.JSONField(default=list)
@@ -351,6 +352,13 @@ class Title(CreatedUpdatedMixin, PubTypeMixin, models.Model):
         if (self.issn or self.eissn) and not self.isbn:
             return self.PUB_TYPE_JOURNAL
         return self.PUB_TYPE_UNKNOWN
+
+
+class IssnToIssnL(CreatedUpdatedMixin, models.Model):
+    # Model that stores mapping ISSN -> ISSN-L for Titles that do not have
+    # the same value for both fields
+    issn = models.CharField(max_length=9, db_index=True)
+    issn_l = models.CharField(max_length=9)
 
 
 class Author(CreatedUpdatedMixin, models.Model):

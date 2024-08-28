@@ -50,175 +50,200 @@ cs:
     <v-row>
       <v-col cols="auto">
         <table class="overview-card elevation-2">
-          <tr v-if="this.platformId">
-            <th>{{ $t("platform") }}</th>
-            <td>{{ platformName }}</td>
-          </tr>
-          <tr>
-            <th>{{ $t("title") }}</th>
-            <td>{{ titleName }}</td>
-          </tr>
-          <template v-if="title">
-            <tr
-              v-for="(prop, index) in ['isbn', 'issn', 'eissn', 'doi']"
-              :key="index"
-            >
-              <th>{{ $t("title_fields." + prop) }}</th>
-              <td>{{ title[prop] }}</td>
+          <tbody>
+            <tr v-if="this.platformId">
+              <th>{{ $t("platform") }}</th>
+              <td>{{ platformName }}</td>
             </tr>
-          </template>
-          <tr v-if="title">
-            <th>
-              <v-tooltip max-width="600px" location="bottom">
-                <template #activator="{ props }">
-                  <span v-bind="props">
-                    {{ $t("title_fields.proprietary_ids") }}
-                    <v-icon color="info" size="small">fa fa-info-circle</v-icon>
-                  </span>
-                </template>
-                <span v-text="$t('title_fields.proprietary_ids_tt')"></span>
-              </v-tooltip>
-            </th>
-            <td>
-              <ul
-                class="no-bullets fixed-height"
-                :class="title.proprietary_ids.length > 4 ? 'text-caption' : ''"
+            <tr>
+              <th>{{ $t("title") }}</th>
+              <td>{{ titleName }}</td>
+            </tr>
+            <template v-if="title">
+              <tr
+                v-for="(prop, index) in [
+                  'isbn',
+                  'issn',
+                  'eissn',
+                  'issn_l',
+                  'doi',
+                ]"
+                :key="index"
               >
-                <li v-for="(pid, index) in title.proprietary_ids" :key="index">
-                  {{ pid }}
-                </li>
-              </ul>
-            </td>
-          </tr>
+                <th>{{ $t("title_fields." + prop) }}</th>
+                <td>{{ title[prop] }}</td>
+              </tr>
+            </template>
+            <tr v-if="title">
+              <th>
+                <v-tooltip max-width="600px" location="bottom">
+                  <template #activator="{ props }">
+                    <span v-bind="props">
+                      {{ $t("title_fields.proprietary_ids") }}
+                      <v-icon color="info" size="small"
+                        >fa fa-info-circle</v-icon
+                      >
+                    </span>
+                  </template>
+                  <span v-text="$t('title_fields.proprietary_ids_tt')"></span>
+                </v-tooltip>
+              </th>
+              <td>
+                <ul
+                  class="no-bullets fixed-height"
+                  :class="
+                    title.proprietary_ids.length > 4 ? 'text-caption' : ''
+                  "
+                >
+                  <li
+                    v-for="(pid, index) in title.proprietary_ids"
+                    :key="index"
+                  >
+                    {{ pid }}
+                  </li>
+                </ul>
+              </td>
+            </tr>
+          </tbody>
         </table>
       </v-col>
       <v-col cols="auto" v-if="title">
         <table class="overview-card elevation-2">
-          <tr class="header">
-            <th colspan="2" v-text="$t('interest')"></th>
-          </tr>
-          <tr v-for="ig in interestGroups" :key="ig.short_name">
-            <th
-              v-text="ig.name"
-              :class="{
-                'subdued-th':
-                  interestsLoading || interests[ig.short_name] === 0,
-              }"
-            ></th>
-            <td class="text-right">
-              <span
-                v-if="interestsLoading"
-                class="fas fa-spinner fa-spin subdued"
-              >
-              </span>
-              <span v-else :class="{ subdued: interests[ig.short_name] === 0 }">
-                {{ formatInteger(interests[ig.short_name]) }}
-              </span>
-            </td>
-          </tr>
+          <tbody>
+            <tr class="header">
+              <th colspan="2" v-text="$t('interest')"></th>
+            </tr>
+            <tr v-for="ig in interestGroups" :key="ig.short_name">
+              <th
+                v-text="ig.name"
+                :class="{
+                  'subdued-th':
+                    interestsLoading || interests[ig.short_name] === 0,
+                }"
+              ></th>
+              <td class="text-right">
+                <span
+                  v-if="interestsLoading"
+                  class="fas fa-spinner fa-spin subdued"
+                >
+                </span>
+                <span
+                  v-else
+                  :class="{ subdued: interests[ig.short_name] === 0 }"
+                >
+                  {{ formatInteger(interests[ig.short_name]) }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
         </table>
       </v-col>
       <v-col cols="auto" v-if="availableFromPlatforms">
         <table class="overview-card elevation-2">
-          <tr class="header">
-            <th colspan="2" v-text="$t('available_from_platforms')"></th>
-          </tr>
-          <tr v-if="availableFromPlatforms.length === 0">
-            <td
-              class="text-caption pt-3"
-              @mouseenter="changeDateSelectorHighlight({ highlight: true })"
-              @mouseleave="changeDateSelectorHighlight({ highlight: false })"
-            >
-              <div>
-                <v-icon size="x-small" color="warning" class="mb-1"
-                  >fa fa-exclamation-triangle</v-icon
-                >
-                {{ $t("not_available_from_any_platform") }}
-              </div>
-              <div v-if="hasInterestOutsideOfTimeRange">
-                {{ $t("try_larger_window") }}
-              </div>
-            </td>
-          </tr>
-          <tr v-for="platform in availableFromPlatforms" :key="platform.pk">
-            <td>
-              <router-link
-                :to="{
-                  name: 'platform-detail',
-                  params: { platformId: platform.pk },
-                }"
+          <tbody>
+            <tr class="header">
+              <th colspan="2" v-text="$t('available_from_platforms')"></th>
+            </tr>
+            <tr v-if="availableFromPlatforms.length === 0">
+              <td
+                class="text-caption pt-3"
+                @mouseenter="changeDateSelectorHighlight({ highlight: true })"
+                @mouseleave="changeDateSelectorHighlight({ highlight: false })"
               >
-                {{ platform.name }}
-              </router-link>
-            </td>
-            <td class="text-right">
-              <v-tooltip location="bottom" v-if="platform.pk !== platformId">
-                <template v-slot:activator="{ props }">
-                  <v-btn
-                    size="small"
-                    icon
-                    variant="text"
-                    v-bind="props"
-                    color="secondary"
-                    :to="{
-                      name: 'platform-title-detail',
-                      params: { platformId: platform.pk, titleId: titleId },
-                    }"
+                <div>
+                  <v-icon size="x-small" color="warning" class="mb-1"
+                    >fa fa-exclamation-triangle</v-icon
                   >
-                    <v-icon size="small">fas fa-external-link-alt</v-icon>
-                  </v-btn>
-                </template>
-                <span v-text="$t('this_title_on_platform')"></span>
-              </v-tooltip>
-              <v-tooltip location="bottom" v-else>
-                <template v-slot:activator="{ props }">
-                  <span v-bind="props">
+                  {{ $t("not_available_from_any_platform") }}
+                </div>
+                <div v-if="hasInterestOutsideOfTimeRange">
+                  {{ $t("try_larger_window") }}
+                </div>
+              </td>
+            </tr>
+            <tr v-for="platform in availableFromPlatforms" :key="platform.pk">
+              <td>
+                <router-link
+                  :to="{
+                    name: 'platform-detail',
+                    params: { platformId: platform.pk },
+                  }"
+                >
+                  {{ platform.name }}
+                </router-link>
+              </td>
+              <td class="text-right">
+                <v-tooltip location="bottom" v-if="platform.pk !== platformId">
+                  <template v-slot:activator="{ props }">
                     <v-btn
                       size="small"
-                      variant="text"
                       icon
+                      variant="text"
+                      v-bind="props"
                       color="secondary"
-                      disabled
+                      :to="{
+                        name: 'platform-title-detail',
+                        params: { platformId: platform.pk, titleId: titleId },
+                      }"
                     >
-                      <v-icon size="small">fas fa-arrow-left</v-icon>
+                      <v-icon size="small">fas fa-external-link-alt</v-icon>
                     </v-btn>
-                  </span>
-                </template>
-                <span v-text="$t('current_platform')"></span>
-              </v-tooltip>
-            </td>
-          </tr>
-          <tr
-            v-if="
-              platformId &&
-              availableFromPlatforms &&
-              availableFromPlatforms.length > 1
-            "
-            class="mt-4"
-          >
-            <!-- if platform is specified, we provide a link to this title without platform specified -->
-            <td v-text="$t('no_platform')" class="pt-4 font-weight-light"></td>
-            <td class="text-right pt-4">
-              <v-tooltip location="bottom">
-                <template v-slot:activator="{ props }">
-                  <v-btn
-                    size="small"
-                    icon
-                    variant="text"
-                    v-bind="props"
-                    color="secondary"
-                    :to="{
-                      name: 'title-detail',
-                      params: { platformId: null, titleId: titleId },
-                    }"
-                  >
-                    <v-icon size="small">fas fa-external-link-alt</v-icon>
-                  </v-btn>
-                </template>
-                <span v-text="$t('this_title_no_platform')"></span>
-              </v-tooltip>
-            </td>
-          </tr>
+                  </template>
+                  <span v-text="$t('this_title_on_platform')"></span>
+                </v-tooltip>
+                <v-tooltip location="bottom" v-else>
+                  <template v-slot:activator="{ props }">
+                    <span v-bind="props">
+                      <v-btn
+                        size="small"
+                        variant="text"
+                        icon
+                        color="secondary"
+                        disabled
+                      >
+                        <v-icon size="small">fas fa-arrow-left</v-icon>
+                      </v-btn>
+                    </span>
+                  </template>
+                  <span v-text="$t('current_platform')"></span>
+                </v-tooltip>
+              </td>
+            </tr>
+            <tr
+              v-if="
+                platformId &&
+                availableFromPlatforms &&
+                availableFromPlatforms.length > 1
+              "
+              class="mt-4"
+            >
+              <!-- if platform is specified, we provide a link to this title without platform specified -->
+              <td
+                v-text="$t('no_platform')"
+                class="pt-4 font-weight-light"
+              ></td>
+              <td class="text-right pt-4">
+                <v-tooltip location="bottom">
+                  <template v-slot:activator="{ props }">
+                    <v-btn
+                      size="small"
+                      icon
+                      variant="text"
+                      v-bind="props"
+                      color="secondary"
+                      :to="{
+                        name: 'title-detail',
+                        params: { platformId: null, titleId: titleId },
+                      }"
+                    >
+                      <v-icon size="small">fas fa-external-link-alt</v-icon>
+                    </v-btn>
+                  </template>
+                  <span v-text="$t('this_title_no_platform')"></span>
+                </v-tooltip>
+              </td>
+            </tr>
+          </tbody>
         </table>
       </v-col>
       <v-spacer></v-spacer>
@@ -292,16 +317,16 @@ cs:
 </template>
 
 <script>
-import { mapActions, mapGetters, mapState } from "vuex";
-import CounterChartSet from "@/components/charts/CounterChartSet";
 import AnnotationsWidget from "@/components/AnnotationsWidget";
-import { useGoTo } from "vuetify";
-import { formatInteger } from "@/libs/numbers";
-import cancellation from "@/mixins/cancellation";
-import TagCard from "@/components/tags/TagCard";
 import RawDataExportWidget from "@/components/RawDataExportWidget";
+import CounterChartSet from "@/components/charts/CounterChartSet";
 import ItemList from "@/components/items/ItemList.vue";
 import InterestGroupSelector from "@/components/selectors/InterestGroupSelector";
+import TagCard from "@/components/tags/TagCard";
+import { formatInteger } from "@/libs/numbers";
+import cancellation from "@/mixins/cancellation";
+import { useGoTo } from "vuetify";
+import { mapActions, mapGetters, mapState } from "vuex";
 
 export default {
   name: "TitleDetailPage",

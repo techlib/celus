@@ -51,6 +51,7 @@ class AnalyticalExportBackend:
         "target__isbn": "title__isbn",
         "target__issn": "title__issn",
         "target__eissn": "title__eissn",
+        "target__issn_l": "title__issn_l",
         "target__doi": "title__doi",
     }
 
@@ -214,6 +215,7 @@ class AnalyticalExportBackend:
             target__issn=StoredMap("target_id", "title", "issn"),
             target__eissn=StoredMap("target_id", "title", "eissn"),
             target__isbn=StoredMap("target_id", "title", "isbn"),
+            target__issn_l=StoredMap("target_id", "title", "issn_l"),
             target__doi=StoredMap("target_id", "title", "doi"),
             target__pub_type=StoredMap("target_id", "title", "pub_type"),
             item__name=StoredMap("item_id", "item", "name"),

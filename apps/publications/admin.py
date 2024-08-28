@@ -53,7 +53,7 @@ class PlatformAdmin(NecronomiconAdminMixin, TranslationAdmin):
 
 @admin.register(models.Title)
 class TitleAdmin(admin.ModelAdmin):
-    list_display = ["name", "pub_type", "isbn", "issn", "eissn", "doi"]
+    list_display = ["name", "pub_type", "isbn", "issn", "eissn", "doi", "created", "last_updated"]
     search_fields = ["name", "isbn", "issn", "eissn", "doi"]
 
 
@@ -108,3 +108,9 @@ class PlatformTitleAdmin(admin.ModelAdmin):
 @admin.register(models.TitleOverlapBatch)
 class TitleOverlapBatchAdmin(admin.ModelAdmin):
     list_display = ["last_updated", "last_updated_by", "state", "organization"]
+
+
+@admin.register(models.IssnToIssnL)
+class IssnToIssnLAdmin(admin.ModelAdmin):
+    list_display = ["issn", "issn_l", "last_updated"]
+    search_fields = ["issn", "issn_l"]

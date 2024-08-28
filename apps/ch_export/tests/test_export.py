@@ -414,6 +414,7 @@ class TestRealAccessLogExportTaskExport:
             "title__isbn",
             "title__issn",
             "title__eissn",
+            "title__issn_l",
             "title__doi",
             "access_type",
             "access_method",
@@ -474,6 +475,7 @@ class TestRealAccessLogExportTaskExport:
             "title__isbn",
             "title__issn",
             "title__eissn",
+            "title__issn_l",
             "title__doi",
             "access_method",
             "wtf",  # made up column - should be removed after sync
@@ -513,6 +515,7 @@ class TestRealAccessLogExportTaskExport:
             "title__isbn",
             "title__issn",
             "title__eissn",
+            "title__issn_l",
             "title__doi",
             "access_type",
             "access_method",

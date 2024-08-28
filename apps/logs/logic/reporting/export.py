@@ -41,11 +41,11 @@ logger = logging.getLogger(__name__)
 
 class FlexibleDataExporter(ABC):
     object_remapped_dims = {
-        "target": {"columns": ["name", "issn", "eissn", "isbn"]},
+        "target": {"columns": ["name", "issn", "eissn", "issn_l", "isbn"]},
         "item": {"columns": ["name", "doi", "issn", "eissn", "isbn", "publication_date"]},
     }
 
-    dim_name_to_column_name = {"publication_date": _("Publication date")}
+    dim_name_to_column_name = {"publication_date": _("Publication date"), "issn_l": "ISSN-L"}
 
     taggable_rows = {
         "target": {"scope": TagScope.TITLE, "related_attr": "title"},

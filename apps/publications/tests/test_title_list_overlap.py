@@ -34,21 +34,18 @@ from test_scenarios.basic import (  # noqa - fixtures
 @pytest.mark.django_db
 class TestTitleListOverlap:
     @pytest.mark.parametrize(
-        ["batch_size", "num_queries"], [(1, 6), (2, 3), (6, 1), (10, 1), (1000, 1)]
+        ["batch_size", "num_queries"], [(1, 7), (2, 4), (6, 2), (7, 1), (10, 1), (1000, 1)]
     )
     @pytest.mark.parametrize(
-        ["merge_issns", "t2_full_text_interest", "expected_counts"],
+        ["t2_full_text_interest", "expected_counts"],
         [
-            (False, True, [1, 1, 0, 0, 0, 0]),
-            (True, True, [1, 1, 0, 0, 1, 0]),
-            (False, False, [1, 0, 0, 0, 0, 0]),  # t2 will not be matched with only no license
-            (True, False, [1, 0, 0, 0, 0, 0]),  # t2 will not be matched with only no license
+            (True, [1, 1, 0, 0, 1, 0, 1]),
+            (False, [1, 0, 0, 0, 0, 0, 0]),  # t2 will not be matched with only no license
         ],
     )
     def test_title_matching(
         self,
         interest_rt,
-        merge_issns,
         t2_full_text_interest,
         expected_counts,
         batch_size,
@@ -70,17 +67,21 @@ class TestTitleListOverlap:
         create_interest_for_title(
             t2, platforms=[p_bar], dates=["2019-03-01"], create_full_text=t2_full_text_interest
         )
+        # t3 is on both platforms
+        t3 = TitleFactory.create(issn_l="1225-1225")
+        create_interest_for_title(
+            t3, platforms=[p_foo], dates=["2019-01-01"], create_full_text=t2_full_text_interest
+        )
+        create_interest_for_title(
+            t3, platforms=[p_bar], dates=["2019-03-01"], create_full_text=t2_full_text_interest
+        )
 
         reader = CsvTitleListOverlapReader()
         dump = BytesIO()
         with open("test-data/tagging_batch/plain-title-list.csv", "r") as infile:
             with django_assert_max_num_queries(num_queries * 2 + 2):  # 2 queries per batch
-                data = list(
-                    reader.process_source(
-                        infile, merge_issns=merge_issns, batch_size=batch_size, dump_file=dump
-                    )
-                )
-        assert len(data) == 6
+                data = list(reader.process_source(infile, batch_size=batch_size, dump_file=dump))
+        assert len(data) == 7
         assert [len(rec.title_ids) for rec in data] == expected_counts
         # check the dump file
         dump.seek(0)
@@ -261,13 +262,13 @@ class TestTitleOverlapBatchModel:
         batch = TitleOverlapBatchFactory.create(
             source_file=plain_test_file, last_updated_by=admin_user
         )
-        assert admin_user.assigned_events.count() == 0
+        base_event_count = admin_user.assigned_events.count()
         assert batch.state == TitleOverlapBatchState.INITIAL
         batch.process()
         assert batch.state == TitleOverlapBatchState.DONE
         assert "stats" in batch.processing_info
-        assert batch.processing_info["stats"]["row_count"] == 6
-        assert batch.processing_info["stats"]["no_match"] == 6
+        assert batch.processing_info["stats"]["row_count"] == 7
+        assert batch.processing_info["stats"]["no_match"] == 7
         assert batch.processing_info["stats"]["unique_matched_titles"] == 0
         assert batch.processing_info["recognized_columns"] == ["eISSN", "ISBN", "issn"]
         assert batch.annotated_file.name.endswith("-annotated.csv")
@@ -275,10 +276,10 @@ class TestTitleOverlapBatchModel:
         assert "_Matched titles_" in reader.fieldnames
         assert "_Found on platforms_" in reader.fieldnames
         # check that an event informing about the processing was created
-        assert admin_user.assigned_events.count() == 1
-        event = admin_user.assigned_events.first()
+        assert admin_user.assigned_events.count() == base_event_count + 1
+        event = admin_user.assigned_events.order_by("-created").first()
         assert (
-            event.description == "Number of rows processed: 6\nNumber of unique titles matched: 0"
+            event.description == "Number of rows processed: 7\nNumber of unique titles matched: 0"
         )
         assert event.importance == EventImportance.NORMAL
 
@@ -301,22 +302,22 @@ class TestTitleOverlapBatchModel:
         assert batch.state == TitleOverlapBatchState.INITIAL
         batch.process()
         assert batch.state == TitleOverlapBatchState.DONE
-        assert batch.processing_info["stats"]["row_count"] == 6
-        assert batch.processing_info["stats"]["no_match"] == 6 - matched_rows
+        assert batch.processing_info["stats"]["row_count"] == 7
+        assert batch.processing_info["stats"]["no_match"] == 7 - matched_rows
         assert batch.processing_info["stats"]["unique_matched_titles"] == matched_titles
 
     def test_title_overlap_batch_with_error(self, inmemory_media, admin_user):
         batch = TitleOverlapBatchFactory.create(
             source_file=plain_test_file, last_updated_by=admin_user
         )
-        assert admin_user.assigned_events.count() == 0
+        base_event_count = admin_user.assigned_events.count()
         with patch("publications.models.TitleOverlapBatch.process_source_file") as mock:
             mock.side_effect = Exception("Some error")
             batch.process()
             assert batch.state == TitleOverlapBatchState.FAILED
             # check that an event informing about the processing was created
-            assert admin_user.assigned_events.count() == 1
-            event = admin_user.assigned_events.first()
+            assert admin_user.assigned_events.count() == base_event_count + 1
+            event = admin_user.assigned_events.order_by("-created").first()
             assert event.importance == EventImportance.HIGH
             assert (
                 event.description == "An error occurred while processing the title list: Some error"

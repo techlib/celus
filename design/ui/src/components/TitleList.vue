@@ -389,6 +389,13 @@ export default {
           // class: "auto-width",
           // cellClass: "auto-width",
         },
+        {
+          title: this.$i18n.t("title_fields.issn_l"),
+          value: "issn_l",
+          key: "issn_l",
+          // class: "auto-width",
+          // cellClass: "auto-width",
+        },
       ];
       if (this.showDOI) {
         base.push({

@@ -68,9 +68,9 @@ cs:
   <v-container fluid>
     <v-row>
       <v-col>
-        <h1>{{ $t("title") }}</h1>
+        <h2>{{ $t("title") }}</h2>
 
-        <v-alert variant="tonal" class="ma-4">
+        <v-alert variant="tonal" class="mr-4 mt-4 mb-4">
           <p class="mb-2">{{ $t("info_text") }}</p>
 
           <i18n-t keypath="info_text_2" tag="p" class="mb-2">

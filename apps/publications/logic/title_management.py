@@ -1,22 +1,30 @@
+import csv
 import logging
 import operator
 from collections import Counter
 from dataclasses import dataclass, field
 from functools import reduce
-from itertools import combinations
+from itertools import combinations, islice
 from time import time
-from typing import Dict, Generator, List, Optional, Set, Union
+from typing import Dict, Generator, Iterable, List, Optional, Set, Union
 
 from celus_nigiri import CounterRecord
+from core.logic.debug import log_memory
 from django.conf import settings
 from django.contrib.postgres.aggregates import ArrayAgg
-from django.db.models import Count
-from django.db.models.functions import Lower
+from django.db import transaction
+from django.db.models import Count, Q
+from django.db.models.functions import Lower, Substr
 from logs.logic.clickhouse import resync_import_batch_with_clickhouse
-from logs.models import AccessLog, ImportBatch
+from logs.models import AccessLog, ImportBatch, LastAction
 
-from publications.logic.validation import normalize_isbn, normalize_issn, normalize_title
-from publications.models import PlatformTitle, Title
+from publications.logic.validation import (
+    normalize_isbn,
+    normalize_issn,
+    normalize_title,
+    validate_issn,
+)
+from publications.models import IssnToIssnL, PlatformTitle, Title
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +53,7 @@ class TitleRec:
     issn: str = ""
     eissn: str = ""
     isbn: str = ""
+    issn_l: str = ""
     doi: str = ""
     # according to the CoP, there must be max one proprietary ID per title,
     # but I do not believe it 100%, so I prepared this model for the possibility
@@ -593,3 +602,247 @@ def replace_title(source: Title, dest: Union[Title, int]) -> Set[int]:
         ),
     )
     return ibs_to_resync
+
+
+def update_issn_to_issnl_model(file_path: str, prefix_length: int = 2) -> Counter:
+    """
+    Updates the ISSN to ISSN-L mapping in the database with the data from the given file.
+    """
+    stats = Counter()
+    if IssnToIssnL.objects.exists():
+        # we update the data by prefix to avoid loading all the records into memory
+        logger.info("Using prefix-based method to update ISSN to ISSN-L mapping")
+        processed_prefixes = set()
+        for prefix in (
+            IssnToIssnL.objects.annotate(prefix=Substr("issn", 1, prefix_length))
+            .values_list("prefix", flat=True)
+            .distinct()
+        ):
+            logger.info("Updating ISSN to ISSN-L mapping for prefix %s", prefix)
+            stats += _update_issn_to_issnl_model_prefix_batch(prefix, file_path)
+            processed_prefixes.add(prefix)
+        # for prefixes which were not present in the database, we can use a function that
+        # simply creates the records without any checks
+        logger.info("Updating ISSN to ISSN-L mapping for unseen prefixes")
+        stats += _update_issn_to_issnl_model_empty(file_path, ignored_prefixes=processed_prefixes)
+        return stats
+    else:
+        logger.info("Updating ISSN to ISSN-L mapping for empty model")
+        return _update_issn_to_issnl_model_empty(file_path)
+
+
+def _update_issn_to_issnl_model_prefix_batch(prefix, file_path: str) -> Counter:
+    """
+    Updates the ISSN to ISSN-L mapping for ISSNs which have the specific prefix.
+    The reason for this function is to avoid loading all the records from the database into memory
+    and keep the memory usage low.
+    """
+    records_to_update = []
+    records_to_create = []
+    stats = Counter()
+
+    existing_records = {
+        record["issn"]: (record["id"], record["issn_l"])
+        for record in IssnToIssnL.objects.filter(issn__startswith=prefix).values(
+            "id", "issn", "issn_l"
+        )
+    }
+
+    with open(file_path, "r") as file:
+        reader = csv.reader(file, delimiter="\t")
+        next(reader)
+        for row in reader:
+            if len(row) < 2:
+                logger.warning("Skipping malformed row: %s", row)
+                stats["malformed"] += 1
+                continue
+
+            issn, issn_l = row[:2]  # We need first two cols
+            if not issn.startswith(prefix):
+                continue
+
+            # Check if the issn already exists in the database
+            if issn in existing_records:
+                record_id, existing_issn_l = existing_records[issn]
+                if existing_issn_l != issn_l:
+                    # should not happen very often
+                    existing_record = IssnToIssnL.objects.get(id=record_id)
+                    existing_record.issn_l = issn_l
+                    records_to_update.append(existing_record)
+                    stats["updated"] += 1
+                else:
+                    stats["unchanged"] += 1
+            else:
+                records_to_create.append((issn, issn_l))
+                stats["created"] += 1
+
+    log_memory("update_issn_to_issnl_model - after reading the file")
+
+    with transaction.atomic():
+        if records_to_create:
+            to_do = iter(records_to_create)
+            while batch := list(islice(to_do, 10000)):
+                IssnToIssnL.objects.bulk_create(
+                    [IssnToIssnL(issn=rec[0], issn_l=rec[1]) for rec in batch]
+                )
+        if records_to_update:
+            IssnToIssnL.objects.bulk_update(records_to_update, ["issn_l"], batch_size=10000)
+
+    log_memory("update_issn_to_issnl_model - after bulk_create and bulk_update")
+
+    return stats
+
+
+def _update_issn_to_issnl_model_empty(
+    file_path: str, ignored_prefixes: Optional[set] = None
+) -> Counter:
+    """
+    Used to create the ISSN to ISSN-L mapping in the database when no existing records are present.
+    It can be also used to create records for prefixes that were not present in the existing model.
+    (see the `_update_issn_to_issnl_model_prefix_batch` function)
+    """
+    stats = Counter()
+
+    def gen():
+        with open(file_path, "r") as file:
+            reader = csv.reader(file, delimiter="\t")
+            next(reader)
+            for row in reader:
+                if len(row) < 2:
+                    logger.warning("Skipping malformed row: %s", row)
+                    stats["malformed"] += 1
+                    continue
+
+                issn, issn_l = row[:2]  # We need first two cols
+                if ignored_prefixes and any(issn.startswith(prefix) for prefix in ignored_prefixes):
+                    continue
+                yield issn, issn_l
+
+    with transaction.atomic():
+        to_do = gen()
+        while batch := list(islice(to_do, 50_000)):  # tested empirically to be the best batch size
+            IssnToIssnL.objects.bulk_create(
+                IssnToIssnL(issn=issn, issn_l=issn_l) for issn, issn_l in batch
+            )
+            stats["created"] += len(batch)
+            log_memory(f"Created {stats['created']} records")
+
+    log_memory("update_issn_to_issnl_model - after bulk_create and bulk_update")
+
+    return stats
+
+
+def add_issn_l_to_titles(titles: Iterable[Title]) -> int:
+    """
+    Updates the `issn_l` field for a set of `Title` records based on mappings provided by the
+    IssnToIssnL model.
+    The decision of the given Issn-L is as follows:
+
+    * find mapping for both issn and eissn
+    * if both are found, and they are the same -> use the issn-l
+    * if both are found, and they are different -> use the smaller one
+    * if only one is found -> use the found one
+    * if none are found -> check if they are valid (both format and the check digit)
+      - if they are valid, use the smaller one as the issn-l
+      - if only one is valid, use it as the issn-l
+      - if none are valid, issn-l will be empty
+    """
+    start = time()
+    titles_issns = {title.issn for title in titles if title.issn}
+    titles_eissns = {title.eissn for title in titles if title.eissn}
+    all_titles_issns = titles_issns | titles_eissns
+    mapping_rows = IssnToIssnL.objects.filter(issn__in=all_titles_issns)
+
+    issn_mappings = {row[0]: row[1] for row in mapping_rows.values_list("issn", "issn_l")}
+    logger.debug("  - found %d issn mappings in %f s", len(issn_mappings), time() - start)
+
+    batch = []  # list that stores the titles to be updated in the database
+
+    for title in titles:
+        issn_l_issn = issn_mappings.get(title.issn, None) if title.issn else None
+        issn_l_eissn = issn_mappings.get(title.eissn, None) if title.eissn else None
+
+        if issn_l_issn and issn_l_eissn:
+            issn_l = min(issn_l_issn, issn_l_eissn)
+        elif issn_l_issn:
+            issn_l = issn_l_issn
+        elif issn_l_eissn:
+            issn_l = issn_l_eissn
+        else:
+            # if none are found, we need to check if they are valid
+            issn_valid = validate_issn(title.issn) if title.issn else None
+            eissn_valid = validate_issn(title.eissn) if title.eissn else None
+            if issn_valid and eissn_valid:
+                issn_l = min(title.issn, title.eissn)
+            elif issn_valid:
+                issn_l = title.issn
+            elif eissn_valid:
+                issn_l = title.eissn
+            else:
+                issn_l = ""
+
+        if issn_l and issn_l != title.issn_l:
+            title.issn_l = issn_l
+            batch.append(title)
+
+    Title.objects.bulk_update(batch, ["issn_l"], batch_size=2_000)  # batch size set empirically
+    logger.debug("  - updated %d titles in %f s", len(batch), time() - start)
+
+    return len(batch)
+
+
+def synchronize_issn_ls(filter_date) -> None:
+    """
+    Will go over all the titles and update the issn_l field based on the IssnToIssnL model.
+    :param filter_date: if given, only titles updated after this date will be processed
+    """
+    batch_size = 10_000  # tested empirically to be the best value
+    start = time()
+    titles = Title.objects.exclude(Q(issn="") & Q(eissn=""))
+
+    logger.info("1. First pass - new issn mappings from the last sync date.")
+
+    mapping_rows_iterator = (
+        (
+            IssnToIssnL.objects.filter(last_updated__gte=filter_date)
+            if filter_date
+            else IssnToIssnL.objects.all()
+        )
+        .values_list("issn", flat=True)
+        .iterator(chunk_size=batch_size)
+    )
+
+    def process_batch_first_pass(batch):
+        # get the titles which correspond to these mapping rows
+        relevant_titles = titles.filter(Q(issn__in=batch) | Q(eissn__in=batch)).only(
+            "issn", "eissn", "issn_l"
+        )
+        logger.info(f"Processing {len(batch)} mapping rows and {relevant_titles.count()} titles")
+        # also need to get all mapping rows for these titles (may be in different batch)
+        add_issn_l_to_titles(relevant_titles)
+
+    total_processed = 0
+    while batch := list(islice(mapping_rows_iterator, batch_size)):
+        process_batch_first_pass(batch)
+        total_processed += len(batch)
+        log_memory(f"Total Processed {total_processed} mapping rows")
+
+    logger.info("First pass finished in %f seconds", time() - start)
+
+    logger.info("2. Second pass - new titles from the last sync date.")
+    start = time()
+
+    titles_iterator = (
+        (titles.filter(last_updated__gte=filter_date) if filter_date else titles)
+        .only("issn", "eissn", "issn_l")
+        .iterator(chunk_size=batch_size)
+    )
+    total_processed = 0
+    while batch := list(islice(titles_iterator, batch_size)):
+        add_issn_l_to_titles(batch)
+        total_processed += batch_size
+        log_memory(f"Total processed {total_processed} titles.")
+
+    LastAction.update_action("issn_l_sync")
+
+    logger.warning("Second pass finished in %f seconds", time() - start)

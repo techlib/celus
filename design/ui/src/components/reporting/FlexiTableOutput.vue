@@ -409,6 +409,7 @@ export default {
         issn: true,
         eissn: true,
         isbn: true,
+        issn_l: true,
         doi: false,
       },
       itemColumns: {

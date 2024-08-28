@@ -85,7 +85,11 @@ class AccessLogCube(Cube):
 
         # dictionaries
         _dicts = [
-            ("title", "publications_title", ("name", "issn", "eissn", "doi", "isbn", "pub_type")),
+            (
+                "title",
+                "publications_title",
+                ("name", "issn", "eissn", "issn_l", "doi", "isbn", "pub_type"),
+            ),
             (
                 "item",
                 "publications_item",

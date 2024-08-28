@@ -21,30 +21,23 @@ class TestCsvTitleListReader:
         reader = CsvTitleListReader()
         with open("test-data/tagging_batch/plain-title-list.csv", "r") as infile:
             data = list(reader.parse_data(infile))
-        assert len(data) == 6
+        assert len(data) == 7
         assert data[0].title_rec.isbn == "9780787960186"
         assert data[0].tag_names == []
 
     @pytest.mark.parametrize(
-        ["batch_size", "num_queries"], [(1, 6), (2, 3), (6, 1), (10, 1), (1000, 1)]
+        ["batch_size", "num_queries"], [(1, 7), (2, 4), (6, 2), (10, 1), (1000, 1)]
     )
-    @pytest.mark.parametrize(
-        ["merge_issns", "expected_counts"],
-        [(False, [1, 1, 0, 0, 0, 0]), (True, [1, 1, 0, 0, 1, 0])],
-    )
-    def test_title_matching(
-        self, merge_issns, expected_counts, batch_size, num_queries, django_assert_num_queries
-    ):
+    def test_title_matching(self, batch_size, num_queries, django_assert_num_queries):
         TitleFactory.create(isbn="9780787960186")
         TitleFactory.create(issn="1234-5678")
+        TitleFactory.create(issn_l="1225-1225")
         reader = CsvTitleListReader()
         with open("test-data/tagging_batch/plain-title-list.csv", "r") as infile:
             with django_assert_num_queries(num_queries):
-                data = list(
-                    reader.process_source(infile, merge_issns=merge_issns, batch_size=batch_size)
-                )
-        assert len(data) == 6
-        assert [len(rec.title_ids) for rec in data] == expected_counts
+                data = list(reader.process_source(infile, batch_size=batch_size))
+        assert len(data) == 7
+        assert [len(rec.title_ids) for rec in data] == [1, 1, 0, 0, 1, 0, 1]
 
     def test_explicit_tags_extraction(self):
         reader = CsvTitleListReader(tag_name_column="tag")

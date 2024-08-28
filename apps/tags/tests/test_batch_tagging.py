@@ -69,6 +69,7 @@ class TestBatchTagging:
     ):
         TitleFactory.create(isbn="9780787960186")
         TitleFactory.create(issn="1234-5678")
+        TitleFactory.create(issn_l="1225-1225")
         extra = {}
         if has_class:
             extra["tag_class"] = TagClassFactory.create(scope=TagScope.TITLE)
@@ -91,9 +92,9 @@ class TestBatchTagging:
                 # each call to last_preflight does 1 query
                 # this is here as documentation that it behaves in this way
                 assert tb.last_preflight is not None
-                assert tb.last_preflight.rows_total == 6
+                assert tb.last_preflight.rows_total == 7
                 assert tb.last_preflight.rows_no_match == 3
-                assert tb.last_preflight.unique_matched_titles == 2
+                assert tb.last_preflight.unique_matched_titles == 3
                 assert tb.last_preflight.recognized_columns == ["eISSN", "ISBN", "issn"]
         else:
             if has_class:

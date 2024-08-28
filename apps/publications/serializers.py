@@ -156,6 +156,7 @@ class TitleSerializer(ModelSerializer):
             "isbn",
             "issn",
             "eissn",
+            "issn_l",
             "doi",
             "pub_type_name",
             "proprietary_ids",
