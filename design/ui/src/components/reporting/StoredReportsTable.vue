@@ -25,10 +25,7 @@
           <template #top>
             <v-row class="align-center pt-0 my-0">
               <v-col cols="auto">
-                <v-btn
-                  color="primary"
-                  :to="{ name: 'flexitable', query: { wantsSave: true } }"
-                >
+                <v-btn color="primary" :to="{ name: 'flexitable', query: {} }">
                   <v-icon size="small" class="mr-2">fa fa-plus</v-icon>
                   {{ $t("create_report") }}
                 </v-btn>

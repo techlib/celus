@@ -362,7 +362,6 @@ import { djangoToDataTableOrderBy } from "@/libs/sorting";
 import cancellation from "@/mixins/cancellation";
 import tags from "@/mixins/tags";
 import translators from "@/mixins/translators";
-import axios from "axios";
 import { isEqual } from "lodash";
 import { useGoTo } from "vuetify";
 import { mapActions, mapGetters, mapState } from "vuex";
@@ -421,8 +420,8 @@ export default {
       },
       errorCode: null,
       errorDetails: null,
-      cancelTokenSource: null,
       justFetchingParams: null,
+      cancelled: false,
       splitParts: [],
       currentPart: undefined,
       loadingParts: false,
@@ -762,11 +761,12 @@ export default {
         const translator = this.getTranslator(this.report.splitBy);
         if (translator) {
           await translator.prepareTranslation(splitParts);
+          const locale = this.$i18n?.locale || "en";
           this.splitParts = splitParts
             .map((item) => {
               return {
                 id: item,
-                title: translator.translateKeyToString(item, this.$i18n.locale),
+                title: translator.translateKeyToString(item, locale),
               };
             })
             .sort((a, b) => {
@@ -805,7 +805,14 @@ export default {
       return true;
     },
     cancelReport() {
-      this.cancelTokenSource.cancel("request canceled by user");
+      this.cancelled = true;
+      this.loadingData = false;
+      this.loadingRemainder = false;
+      this.loadingParts = false;
+      this.dataComputing = false;
+      this.translatorsUpdating = false;
+      this.justFetchingParams = null;
+      console.debug("Cancelled report - will ignore pending requests");
     },
     async fetchData() {
       if (!this.report) return;
@@ -828,49 +835,42 @@ export default {
       // BTW, we need this because the report may be fetched twice
       // - once explicitly by user pressing a button
       // - once implicitly by the watcher on the report properties
-      if (this.cancelTokenSource) {
-        if (!isEqual(params, this.justFetchingParams)) {
-          this.cancelTokenSource.cancel("request cancelled by newer request");
-        } else {
-          // this request is already in progress, so we do nothing
-          console.log("request already in progress, skipping");
-          return;
-        }
+      if (this.justFetchingParams && isEqual(params, this.justFetchingParams)) {
+        console.log("request already in progress, skipping");
+        return;
       }
 
       // start fetching data
+      this.cancelled = false;
       this.loadingData = true;
-      this.cancelTokenSource = axios.CancelToken.source();
       this.justFetchingParams = { ...params };
       try {
-        let resp = await axios({
-          method: "GET",
+        let result = await this.http({
           url: this.dataUrl,
           params: params,
-          cancelToken: this.cancelTokenSource.token,
         });
-        this.data = resp.data.results;
-        this.totalRowCount = resp.data.count;
-      } catch (error) {
-        if (axios.isCancel(error)) {
-          console.debug("Cancelled request: ", error.message);
-        } else if (
-          error.response.data &&
-          error.response.data.error &&
-          error.response.data.error.code
-        ) {
-          let code = error.response.data.error.code;
-          this.showError(code, error.response.data.error.details);
-        } else {
-          this.showSnackbar({
-            content: "Could not load data: " + error,
-            color: "error",
-          });
+        if (!result || this.cancelled) {
+          console.debug("Request was cancelled");
+          return;
         }
-        return;
+
+        if (result.error) {
+          if (result.error.response?.data?.error?.code) {
+            let code = result.error.response.data.error.code;
+            this.showError(code, result.error.response.data.error.details);
+          } else {
+            this.showSnackbar({
+              content: "Could not load data: " + result.error,
+              color: "error",
+            });
+          }
+          return;
+        }
+
+        this.data = result.response.data.results;
+        this.totalRowCount = result.response.data.count;
       } finally {
         this.loadingData = false;
-        this.cancelTokenSource = null;
         this.justFetchingParams = null;
       }
       // post-processing
@@ -897,15 +897,24 @@ export default {
       if (this.remainderVisible) {
         this.loadingRemainder = true;
         try {
-          let resp = await axios.get(this.dataUrl + "remainder/", {
+          let result = await this.http({
+            url: this.dataUrl + "remainder/",
             params: params,
           });
-          this.remainder = resp.data;
-        } catch (error) {
-          this.showSnackbar({
-            content: "Could not load remainder: " + error,
-            color: "error",
-          });
+
+          if (!result || this.cancelled) {
+            console.debug("Remainder request was cancelled");
+            return;
+          }
+
+          if (result.error) {
+            this.showSnackbar({
+              content: "Could not load remainder: " + result.error,
+              color: "error",
+            });
+          } else {
+            this.remainder = result.response.data;
+          }
         } finally {
           this.loadingRemainder = false;
         }
@@ -980,10 +989,11 @@ export default {
               newItem[row] =
                 this.translators[row].translateKey(newItem[pkField]) ?? null;
             } else {
+              const locale = this.$i18n?.locale || "en";
               newItem[row] =
                 this.translators[row].translateKeyToString(
                   newItem[pkField],
-                  this.$i18n.locale,
+                  locale,
                 ) ?? this.$t("blank_value");
               if (row === "target") {
                 // extra data for titles
@@ -1021,10 +1031,11 @@ export default {
           let i = 0;
           for (let group of this.report.groupBy) {
             if (this.translators[group.ref]) {
+              const locale = this.$i18n?.locale || "en";
               texts.push(
                 this.translators[group.ref].translateKeyToString(
                   pks[i],
-                  this.$i18n.locale,
+                  locale,
                 ) ?? "-",
               );
             } else {
@@ -1048,12 +1059,10 @@ export default {
       // if mergeReportTypes is active, we add a column with the used report types
       // we need to translate the report types from ids to names
       if (this.report.mergeReportTypes) {
+        const locale = this.$i18n?.locale || "en";
         this.cleanData.forEach((item) => {
           item.used_rts = item.used_rts.map((rt) =>
-            this.translators["report_type"].translateKeyToString(
-              rt,
-              this.$i18n.locale,
-            ),
+            this.translators["report_type"].translateKeyToString(rt, locale),
           );
         });
         this.extractedHeaders.push({
@@ -1086,7 +1095,8 @@ export default {
       if (number === null) {
         return "∞%";
       }
-      return number.toLocaleString(this.$i18n.locale, {
+      const locale = this.$i18n?.locale || "en";
+      return number.toLocaleString(locale, {
         style: "percent",
         minimumFractionDigits: 1,
         maximumFractionDigits: 1,
@@ -1177,21 +1187,23 @@ export default {
 
       for (const platformRow of this.cleanData) {
         const platformId = platformRow.pk;
-        const resp = axios
-          .get("/api/flexible-slicer/coverage/", {
-            params: {
-              ...baseParams,
-              filters: toBase64JSON({
-                ...JSON.parse(atob(baseParams.filters)),
-                platform: [platformId],
-              }),
-            },
-          })
-          .then((resp) => {
-            if (resp.data && resp.data.overall) {
-              this.coverageData[platformId] = resp.data.overall;
-            } else {
-              this.coverageData[platformId] = null;
+        this.http({
+          url: "/api/flexible-slicer/coverage/",
+          params: {
+            ...baseParams,
+            filters: toBase64JSON({
+              ...JSON.parse(atob(baseParams.filters)),
+              platform: [platformId],
+            }),
+          },
+        })
+          .then((result) => {
+            if (result && !result.error) {
+              if (result.response.data && result.response.data.overall) {
+                this.coverageData[platformId] = result.response.data.overall;
+              } else {
+                this.coverageData[platformId] = null;
+              }
             }
           })
           .catch((error) => {

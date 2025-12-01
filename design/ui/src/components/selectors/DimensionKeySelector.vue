@@ -264,6 +264,7 @@ export default {
         await this.translator.prepareTranslation(
           this.possibleValues.map((item) => item[this.dimension]),
         );
+        const locale = this.$i18n?.locale || "en";
         this.possibleValues.forEach((item) => {
           const rec = this.translator.translateKey(item[this.dimension]);
           if (rec && rec.short_name != null) {
@@ -273,7 +274,7 @@ export default {
             "" +
             (this.translator.translateKeyToString(
               item[this.dimension],
-              this.$i18n.locale,
+              locale,
             ) ?? this.$t("blank_value"));
         });
         this.possibleValues.sort((a, b) => a.text.localeCompare(b.text));
@@ -341,9 +342,10 @@ export default {
     if (this.readOnly) {
       if (this.translator) {
         await this.translator.prepareTranslation(this.selectedValues);
+        const locale = this.$i18n?.locale || "en";
         this.possibleValues = this.selectedValues.map((id) => {
           let rec = {
-            text: this.translator.translateKeyToString(id, this.$i18n.locale),
+            text: this.translator.translateKeyToString(id, locale),
           };
           rec[this.dimension] = id;
           return rec;

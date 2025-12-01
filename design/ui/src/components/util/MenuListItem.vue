@@ -42,7 +42,6 @@
   <!-- normal items -->
   <v-list-item
     v-else
-    :to="{ name: item.linkTo }"
     ref="item"
     class="pl-4"
     rounded="0"
@@ -52,6 +51,7 @@
     color="primary"
     density="default"
     @change="change()"
+    @click="handleClick(item)"
   >
     <template #prepend v-if="item.icon">
       <v-icon class="fa-fw" size="x-small">{{ item.icon }}</v-icon>
@@ -137,6 +137,18 @@ export default {
       return this.route.path.startsWith(
         this.$router.resolve({ name: item.linkTo }).href,
       );
+    },
+    async handleClick(item) {
+      if (this.isActive(item)) {
+        await this.$router
+          .push({
+            name: item.linkTo,
+            query: { _t: Date.now() },
+          })
+          .catch(() => {});
+      } else {
+        await this.$router.push({ name: item.linkTo });
+      }
     },
   },
 };

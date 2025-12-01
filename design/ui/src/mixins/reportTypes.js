@@ -21,18 +21,20 @@ export default {
       try {
         let resp = await axios.get(this.reportTypesUrl);
         this.allReportTypes = resp.data;
-        const namer = localizedNamer(this.$i18n.locale);
+        const locale = this.$i18n?.locale || "en";
+        const namer = localizedNamer(locale);
         this.allReportTypes.forEach((rt) => (rt.name = namer(rt)));
         this.allReportTypes = this.allReportTypes.sort((a, b) =>
           a.name.localeCompare(b.name),
         );
+        const i18n = this.$i18n || { locale: "en", t: (key) => key };
         this.allReportTypes.forEach((rt) => {
           rt.dimensions_sorted.forEach((dim, idx) => {
             dim.id = `dim${idx + 1}`;
           });
           rt.dimensionObjs = rt.dimensions_sorted.map((dim) => {
             let obj = Dimension.fromObject(dim.id, dim);
-            obj.name = obj.getName(this.$i18n);
+            obj.name = obj.getName(i18n);
             return obj;
           });
         });

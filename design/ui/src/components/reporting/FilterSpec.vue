@@ -85,8 +85,9 @@ export default {
       toTranslate = this.fltr.values;
       if (translator) {
         await translator.prepareTranslation(toTranslate);
+        const locale = this.$i18n?.locale || "en";
         this.values = toTranslate.map((item) =>
-          translator.translateKeyToString(item, this.$i18n.locale),
+          translator.translateKeyToString(item, locale),
         );
         this.values.sort((a, b) => a.localeCompare(b));
       }
@@ -104,8 +105,9 @@ export default {
       toTranslate = tagIds ?? this.fltr.tag_class_ids;
       this.valueType = tagIds ? "tag" : "tagClass";
       await translator.prepareTranslation(toTranslate);
+      const locale = this.$i18n?.locale || "en";
       this.values = toTranslate.map((item) =>
-        translator.translateKey(item, this.$i18n.locale),
+        translator.translateKey(item, locale),
       );
     }
 

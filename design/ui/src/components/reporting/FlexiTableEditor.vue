@@ -9,6 +9,7 @@ en:
   run_report: Run report
   cancel_report: Cancel report
   run_export: Export
+  reset_to_default: Reset the report to default/last saved settings
   not_empty: This field cannot be empty
   column_order_tt: This number shows the position which this dimension will occupy in the column header. It is based on the order in which the checkboxes are checked.
   download_on_separate_page: You can find all exports on the {exports_page} page.
@@ -67,6 +68,7 @@ cs:
   run_report: Spustit report
   cancel_report: Zrušit report
   run_export: Exportovat
+  reset_to_default: Resetovat report na výchozí/poslední uložené nastavení
   not_empty: Toto pole nesmí být prázdné
   detail: Detail
   column_order_tt: Toto číslo ukazuje pořadí v jakém bude tento rozměr uveden v hlavičce sloupců. Číslo je dané pořadím v jakém byla políčka zaškrtnuta.
@@ -230,10 +232,7 @@ cs:
           </v-col>
         </v-row>
       </v-form>
-      <div
-        class="d-flex"
-        :class="collapsed ? 'justify-space-between' : 'justify-end'"
-      >
+      <div class="d-flex justify-end">
         <v-card
           v-if="collapsed"
           class="pa-4 mt-2 mr-2 flex-grow-1"
@@ -252,18 +251,35 @@ cs:
           >
           </v-fab>
         </v-card>
-
-        <v-btn
-          @click="collapsed = !collapsed"
-          color="primary"
-          variant="outlined"
-          icon
-          size="x-small"
-        >
-          <v-icon size="small">
-            {{ collapsed ? "fas fa-chevron-down" : "fas fa-chevron-up" }}
-          </v-icon>
-        </v-btn>
+        <div class="d-flex">
+          <v-tooltip location="bottom" v-if="!collapsed">
+            <template #activator="{ props }">
+              <v-btn
+                color="primary"
+                variant="outlined"
+                icon
+                size="x-small"
+                class="mr-2 mb-2"
+                @click="resetToDefault()"
+                v-bind="props"
+              >
+                <v-icon size="small">fas fa-arrow-rotate-right</v-icon>
+              </v-btn>
+            </template>
+            {{ $t("reset_to_default") }}
+          </v-tooltip>
+          <v-btn
+            @click="collapsed = !collapsed"
+            color="primary"
+            variant="outlined"
+            icon
+            size="x-small"
+          >
+            <v-icon size="small">
+              {{ collapsed ? "fas fa-chevron-down" : "fas fa-chevron-up" }}
+            </v-icon>
+          </v-btn>
+        </div>
       </div>
       <v-form v-model="formValid">
         <v-row v-if="!collapsed">
@@ -1117,7 +1133,6 @@ import formRulesMixin from "@/mixins/formRulesMixin";
 import reportTypes from "@/mixins/reportTypes";
 import stateTracking from "@/mixins/stateTracking";
 import translators from "@/mixins/translators";
-import axios from "axios";
 import addYears from "date-fns/addYears";
 import differenceInCalendarMonths from "date-fns/differenceInCalendarMonths";
 import lastDayOfYear from "date-fns/lastDayOfYear";
@@ -1128,6 +1143,8 @@ import { mapActions, mapGetters, mapState } from "vuex";
 
 export default {
   name: "FlexiTableEditor",
+
+  emits: ["reset-editor"],
 
   mixins: [
     translators,
@@ -1835,24 +1852,20 @@ export default {
           await this.reportObject.save();
           const savedReportPk = this.reportObject.pk;
           this.reportPk = savedReportPk;
-          this.setupInProgress = true;
-          // rewrite window history so that we return to this page rather than an empty one
-          let location = this.$router.resolve({
-            name: "flexireport",
-            params: {
-              reportId: savedReportPk,
-            },
-            query: this.$route.query,
-          });
-          window.history.replaceState({}, null, location.href);
-          this.$nextTick(() => {
-            this.setupInProgress = false;
-          });
 
           this.showSnackbar({
             content: this.$t("save_success"),
             color: "success",
           });
+          if (!this.reportId && savedReportPk) {
+            await this.$router.replace({
+              name: "flexireport",
+              params: {
+                reportId: savedReportPk,
+              },
+              query: {},
+            });
+          }
         } catch (error) {
           this.showSnackbar({
             content: "Could not save report: " + error,
@@ -1866,9 +1879,13 @@ export default {
       if (this.reportPk) {
         try {
           this.setupInProgress = true;
-          let resp = await axios.get(`/api/flexible-report/${this.reportPk}/`);
-          this.loadSettings(resp.data);
-          this.mailingCount = resp.data.mailing_count;
+          let result = await this.http({
+            url: `/api/flexible-report/${this.reportPk}/`,
+          });
+          if (!result) return;
+          if (result.error) throw result.error;
+          this.loadSettings(result.response.data);
+          this.mailingCount = result.response.data.mailing_count;
           this.$nextTick(() => (this.setupInProgress = false));
         } catch (error) {
           this.showSnackbar({
@@ -2042,7 +2059,13 @@ export default {
         this.selectedReportTypeObjs.length &&
         this.coverageGaugeCount > 0
       ) {
-        this.coverageData = await this.reportObject.getCoverage();
+        let result = await this.http({
+          url: "/api/flexible-slicer/coverage/",
+          params: this.reportObject.urlParams(),
+        });
+        if (result && !result.error) {
+          this.coverageData = result.response.data;
+        }
       }
     },
     goToCoverageOverview() {
@@ -2161,6 +2184,14 @@ export default {
     },
     switchReportTypeOrder() {
       this.selectedReportTypes = this.selectedReportTypes.reverse();
+    },
+
+    async resetToDefault() {
+      this.$emit("reset-editor");
+
+      if (this.reportId) {
+        await this.fetchSettings();
+      }
     },
   },
 
