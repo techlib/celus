@@ -7,6 +7,7 @@ from core.context_managers import logged_task
 from core.logic.error_reporting import email_if_fails
 from core.models import User
 from django.db import DatabaseError, transaction
+from django.db.utils import InternalError
 from organizations.models import Organization, UserOrganization
 from scheduler.models import Scheduler
 
@@ -75,53 +76,69 @@ def send_grouped_harvesting_reports_task():
 
 
 @celery.shared_task
-@reversion.create_revision()
 @logged_task
 @email_if_fails
 def delete_credentials_task(credentials_id: int):
-    with transaction.atomic():
-        if credentials := SushiCredentials.objects.filter(pk=credentials_id).first():
-            if credentials.to_delete == DeleteCredentials.NO:
-                # credentials were not marked for deletion
-                # => something went wrong => aborting
-                logger.warning(
-                    "Credentials '%d' are not marked to delete => aborting delete", credentials.pk
-                )
-                return
-
-            try:
-                if (
-                    Scheduler.objects.filter(current_intention__credentials=credentials)
-                    .select_for_update(nowait=True)
-                    .exists()
-                ):
-                    raise DatabaseError
-                # Lock all FetchAttempts as well to be sure that an attempt is not
-                # being currently (re)imported
-                SushiFetchAttempt.objects.filter(credentials=credentials).select_for_update(
-                    nowait=True
-                )
-            except (Scheduler.DoesNotExist, DatabaseError):
-                # Credentials are currently processed => deletion postponed
-                # till it will be retriggered by scheduled task
-                logger.info("Deletion postponed. Credentials %s are being harvested", credentials)
-                return
-
-            match credentials.to_delete:
-                case DeleteCredentials.WITH_DATA:
-                    fetch_attempts_pks = list(
-                        SushiFetchAttempt.objects.filter(credentials=credentials).values_list(
-                            "pk", flat=True
+    try:
+        with reversion.create_revision():
+            with transaction.atomic():
+                if credentials := SushiCredentials.objects.filter(pk=credentials_id).first():
+                    if credentials.to_delete == DeleteCredentials.NO:
+                        # credentials were not marked for deletion
+                        # => something went wrong => aborting
+                        logger.warning(
+                            "Credentials '%d' are not marked to delete => aborting delete",
+                            credentials.pk,
                         )
-                    )
-                    delete_fetchattempts_and_related_importbatches(fetch_attempts_pks)
-                    credentials.delete()
-                case DeleteCredentials.WITHOUT_DATA:
-                    credentials.delete()
-                case _:
-                    raise AssertionError("unreachable")
+                        return
+
+                    try:
+                        if (
+                            Scheduler.objects.filter(current_intention__credentials=credentials)
+                            .select_for_update(nowait=True)
+                            .exists()
+                        ):
+                            raise DatabaseError
+                        # Lock all FetchAttempts as well to be sure that an attempt is not
+                        # being currently (re)imported
+                        SushiFetchAttempt.objects.filter(credentials=credentials).select_for_update(
+                            nowait=True
+                        )
+                    except (Scheduler.DoesNotExist, DatabaseError):
+                        # Credentials are currently processed => deletion postponed
+                        # till it will be retriggered by scheduled task
+                        logger.info(
+                            "Deletion postponed. Credentials %s are being harvested", credentials
+                        )
+                        return
+
+                    match credentials.to_delete:
+                        case DeleteCredentials.WITH_DATA:
+                            fetch_attempts_pks = list(
+                                SushiFetchAttempt.objects.filter(
+                                    credentials=credentials
+                                ).values_list("pk", flat=True)
+                            )
+                            delete_fetchattempts_and_related_importbatches(fetch_attempts_pks)
+                            credentials.delete()
+                        case DeleteCredentials.WITHOUT_DATA:
+                            credentials.delete()
+                        case _:
+                            raise AssertionError("unreachable")
+                else:
+                    logger.warning("Credentials %s were already deleted", credentials)
+
+    except InternalError:
+        # Check whether the credentials were not already deleted
+        if SushiCredentials.objects.filter(pk=credentials_id).exists():
+            logger.warning(
+                "Transaction aborted. Credentials (id=%d) were already deleted.", credentials_id
+            )
         else:
-            logger.warning("Credentials %s were already deleted", credentials)
+            logger.error(
+                "Transaction aborted and credentials (id=%d) were not deleted.", credentials_id
+            )
+            raise
 
 
 @celery.shared_task
