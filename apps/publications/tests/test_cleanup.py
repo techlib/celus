@@ -39,7 +39,7 @@ class TestDeletePlatformData:
         self, org_source, org_source_matches, delete_platform, platform_deleted, delete_credentials
     ):
         # fetch intention with some data - it will be removed
-        organization = OrganizationFactory()
+        organization = OrganizationFactory(name="origin")
         if org_source and not org_source_matches:
             platform = PlatformFactory(
                 source=DataSourceFactory(
@@ -62,7 +62,7 @@ class TestDeletePlatformData:
         fi.attempt.save()
         # extra credentials for the same platform, but for another organization
         # these should not be deleted in any case
-        CredentialsFactory.create(platform=platform)
+        CredentialsFactory.create(platform=platform, organization__name="other")
         # fetch intention without attempt - it will be kept for future
         FetchIntentionFactory(attempt=None, credentials=fi.credentials)
         # check the data before delete
