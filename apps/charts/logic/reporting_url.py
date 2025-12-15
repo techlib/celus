@@ -67,6 +67,8 @@ def make_url_params(
         dr["start"] = start_date
     if end_date := params.get("end_date"):
         dr["end"] = end_date
+    if dr:
+        filters["date"] = dr
 
     title_tag = None
     if title_pk := params.pop("title", None):
