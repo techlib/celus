@@ -12,6 +12,13 @@ export default {
       commit("initControllers", { component });
       commit("setOngoing", { value: false, component });
     },
+    abortGroup({ state }, { component, group }) {
+      const grp = group || "";
+      const controller = state.controllers?.[component]?.[grp];
+      if (controller) {
+        controller.abort();
+      }
+    },
     cancel({ state, commit, dispatch }, component) {
       commit("setOngoing", { value: true, component });
       const controllers = state.controllers[component];

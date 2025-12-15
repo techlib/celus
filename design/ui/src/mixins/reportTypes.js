@@ -14,6 +14,9 @@ export default {
     reportTypesUrl() {
       return `/api/report-type/?nonzero-only`;
     },
+    locale() {
+      return this.$i18n?.locale || "en";
+    },
   },
 
   methods: {
@@ -21,8 +24,7 @@ export default {
       try {
         let resp = await axios.get(this.reportTypesUrl);
         this.allReportTypes = resp.data;
-        const locale = this.$i18n?.locale || "en";
-        const namer = localizedNamer(locale);
+        const namer = localizedNamer(this.locale);
         this.allReportTypes.forEach((rt) => (rt.name = namer(rt)));
         this.allReportTypes = this.allReportTypes.sort((a, b) =>
           a.name.localeCompare(b.name),

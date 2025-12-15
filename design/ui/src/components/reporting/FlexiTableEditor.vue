@@ -63,6 +63,7 @@ en:
   merge_report_types_tt_primary: This report will be used as the primary source of data.
   merge_report_types_tt_secondary: This report will be used as a fallback for missing months.
   switch_report_type_order_tt: Switch report type order
+  report_cancelled_due_to_changes: Report was stopped due to changes in the settings.
 
 cs:
   run_report: Spustit report
@@ -122,6 +123,7 @@ cs:
   merge_report_types_tt_primary: Tento report bude použit jako hlavní zdroj dat.
   merge_report_types_tt_secondary: Tento report bude použit jako záložní pro chybějící měsíce.
   switch_report_type_order_tt: Prohodit pořadí reportů
+  report_cancelled_due_to_changes: Report byl zastaven kvůli změnám v nastavení.
 </i18n>
 
 <template>
@@ -1879,13 +1881,13 @@ export default {
       if (this.reportPk) {
         try {
           this.setupInProgress = true;
-          let result = await this.http({
+          let resp = await this.http({
             url: `/api/flexible-report/${this.reportPk}/`,
           });
-          if (!result) return;
-          if (result.error) throw result.error;
-          this.loadSettings(result.response.data);
-          this.mailingCount = result.response.data.mailing_count;
+          if (!resp) return;
+          if (resp.error) throw resp.error;
+          this.loadSettings(resp.response.data);
+          this.mailingCount = resp.response.data.mailing_count;
           this.$nextTick(() => (this.setupInProgress = false));
         } catch (error) {
           this.showSnackbar({
@@ -2062,6 +2064,7 @@ export default {
         let result = await this.http({
           url: "/api/flexible-slicer/coverage/",
           params: this.reportObject.urlParams(),
+          dontShowError: true,
         });
         if (result && !result.error) {
           this.coverageData = result.response.data;
@@ -2357,6 +2360,20 @@ export default {
                 this.selectedDimValues[filter] = [];
               }
             }
+          }
+        }
+      },
+    },
+    reportObject: {
+      deep: true,
+      handler(newValue, oldValue) {
+        if (!this.setupInProgress && !isEqual(newValue, oldValue)) {
+          if (this.reportRunning && this.$refs.outputTable) {
+            this.cancelReport();
+            this.showSnackbar({
+              content: this.$t("report_cancelled_due_to_changes"),
+              color: "warning",
+            });
           }
         }
       },

@@ -456,6 +456,9 @@ export default {
     loading() {
       return this.loadingData || this.dataComputing || this.translatorsUpdating;
     },
+    locale() {
+      return this.$i18n?.locale || "en";
+    },
     activeTitleColumns() {
       if (this.rows.includes("target")) {
         return Object.entries(this.titleColumns)
@@ -761,12 +764,11 @@ export default {
         const translator = this.getTranslator(this.report.splitBy);
         if (translator) {
           await translator.prepareTranslation(splitParts);
-          const locale = this.$i18n?.locale || "en";
           this.splitParts = splitParts
             .map((item) => {
               return {
                 id: item,
-                title: translator.translateKeyToString(item, locale),
+                title: translator.translateKeyToString(item, this.locale),
               };
             })
             .sort((a, b) => {
@@ -806,6 +808,10 @@ export default {
     },
     cancelReport() {
       this.cancelled = true;
+      this.$store.dispatch("cancellation/abortGroup", {
+        component: this._cid,
+        group: "report-data",
+      });
       this.loadingData = false;
       this.loadingRemainder = false;
       this.loadingParts = false;
@@ -845,30 +851,34 @@ export default {
       this.loadingData = true;
       this.justFetchingParams = { ...params };
       try {
-        let result = await this.http({
+        let resp = await this.http({
           url: this.dataUrl,
           params: params,
+          dontShowError: true,
+          group: "report-data",
         });
-        if (!result || this.cancelled) {
+        if (!resp || this.cancelled) {
           console.debug("Request was cancelled");
           return;
         }
 
-        if (result.error) {
-          if (result.error.response?.data?.error?.code) {
-            let code = result.error.response.data.error.code;
-            this.showError(code, result.error.response.data.error.details);
+        if (resp.error) {
+          if (resp.error.response?.data?.error?.code) {
+            let code = resp.error.response.data.error.code;
+            this.showError(code, resp.error.response.data.error.details);
+          } else if (resp.error.code) {
+            this.showError(resp.error.code, resp.error.details);
           } else {
+            let errorMessage = resp.error.message || resp.error.toString();
             this.showSnackbar({
-              content: "Could not load data: " + result.error,
+              content: "Could not load data: " + errorMessage,
               color: "error",
             });
           }
           return;
         }
-
-        this.data = result.response.data.results;
-        this.totalRowCount = result.response.data.count;
+        this.data = resp.response.data.results;
+        this.totalRowCount = resp.response.data.count;
       } finally {
         this.loadingData = false;
         this.justFetchingParams = null;
@@ -897,23 +907,26 @@ export default {
       if (this.remainderVisible) {
         this.loadingRemainder = true;
         try {
-          let result = await this.http({
+          let resp = await this.http({
             url: this.dataUrl + "remainder/",
             params: params,
+            dontShowError: true,
+            group: "report-remainder",
           });
 
-          if (!result || this.cancelled) {
+          if (!resp || this.cancelled) {
             console.debug("Remainder request was cancelled");
             return;
           }
 
-          if (result.error) {
+          if (resp.error) {
+            let errorMessage = resp.error.message || resp.error.toString();
             this.showSnackbar({
-              content: "Could not load remainder: " + result.error,
+              content: "Could not load remainder: " + errorMessage,
               color: "error",
             });
           } else {
-            this.remainder = result.response.data;
+            this.remainder = resp.response.data;
           }
         } finally {
           this.loadingRemainder = false;
@@ -989,11 +1002,10 @@ export default {
               newItem[row] =
                 this.translators[row].translateKey(newItem[pkField]) ?? null;
             } else {
-              const locale = this.$i18n?.locale || "en";
               newItem[row] =
                 this.translators[row].translateKeyToString(
                   newItem[pkField],
-                  locale,
+                  this.locale,
                 ) ?? this.$t("blank_value");
               if (row === "target") {
                 // extra data for titles
@@ -1031,11 +1043,10 @@ export default {
           let i = 0;
           for (let group of this.report.groupBy) {
             if (this.translators[group.ref]) {
-              const locale = this.$i18n?.locale || "en";
               texts.push(
                 this.translators[group.ref].translateKeyToString(
                   pks[i],
-                  locale,
+                  this.locale,
                 ) ?? "-",
               );
             } else {
@@ -1059,10 +1070,12 @@ export default {
       // if mergeReportTypes is active, we add a column with the used report types
       // we need to translate the report types from ids to names
       if (this.report.mergeReportTypes) {
-        const locale = this.$i18n?.locale || "en";
         this.cleanData.forEach((item) => {
           item.used_rts = item.used_rts.map((rt) =>
-            this.translators["report_type"].translateKeyToString(rt, locale),
+            this.translators["report_type"].translateKeyToString(
+              rt,
+              this.locale,
+            ),
           );
         });
         this.extractedHeaders.push({
@@ -1095,8 +1108,7 @@ export default {
       if (number === null) {
         return "∞%";
       }
-      const locale = this.$i18n?.locale || "en";
-      return number.toLocaleString(locale, {
+      return number.toLocaleString(this.locale, {
         style: "percent",
         minimumFractionDigits: 1,
         maximumFractionDigits: 1,
