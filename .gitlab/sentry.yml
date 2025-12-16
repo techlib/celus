@@ -10,7 +10,7 @@ release:sentry:
   script:
     - sentry-cli releases new -p celus-plus -p celus-plus-js celus-$CI_COMMIT_SHA
     - sentry-cli releases set-commits --auto celus-$CI_COMMIT_SHA
-    - sentry-cli releases -p celus-plus-js files celus-$CI_COMMIT_SHA upload-sourcemaps apps/core/static/
+    - sentry-cli sourcemaps upload -p celus-plus-js -r celus-$CI_COMMIT_SHA apps/core/static/
     - sentry-cli releases finalize celus-$CI_COMMIT_SHA
   rules:
     - if: '$CI_COMMIT_BRANCH =~ $SENTRY_RELEASE_BRANCHES && $CI_PIPELINE_SOURCE == "push"'
