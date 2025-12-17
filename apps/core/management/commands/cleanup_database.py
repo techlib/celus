@@ -29,7 +29,7 @@ from logs.models import (
 )
 from necronomicon.models import Batch, Candidate
 from organizations.models import Organization, UserOrganization
-from publications.models import Platform, Title
+from publications.models import Author, Item, Platform, Title
 from recache.models import CachedQuery
 from rest_framework.authtoken.models import Token
 from reversion.models import Revision, Version
@@ -81,6 +81,8 @@ class Command(BaseCommand):
             "logs_importbatch",
             "publications_platformtitle",
             "publications_title",
+            "publications_item",
+            "publications_author",
             "sushi_sushifetchattempt",
         )
         with connection.cursor() as cursor:
@@ -126,13 +128,15 @@ class Command(BaseCommand):
             Token,
             Event,
             EmailDevice,
+            Item,
+            Author,
         ):
             self.stderr.write(self.style.WARNING(f"Deleting {model.__name__}"))
             count, details = model.objects.all().delete()
             self.update_stats(stats, details)
             self.stderr.write(self.style.WARNING(f"  - deleted: {count} objects"))
         # remove some dimension texts
-        for dim_name in ("Publisher", "Success", "Platform", "YOP"):
+        for dim_name in ("Publisher", "Success", "Platform", "IP Address"):
             try:
                 dim = Dimension.objects.get(short_name=dim_name)
             except Dimension.DoesNotExist:
@@ -196,6 +200,7 @@ class Command(BaseCommand):
             User.objects.all().update(skip_2fa=False)
             self.stderr.write(self.style.SUCCESS("Bootstrap: Enabled 2fa for all users"))
             # create verified email addresses for all users
+            EmailAddress.objects.all().delete()
             for user in User.objects.all():
                 EmailAddress.objects.update_or_create(
                     user=user, email=user.email, defaults={"verified": True, "primary": True}
