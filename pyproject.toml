@@ -93,7 +93,7 @@ dev = [
     "pytest-xdist>=3.3.0,<4",
     "requests-mock~=1.12.1",
     "ruff~=0.14.9",
-    "sphinx~=8.2",
+    "sphinx~=9.0.4",
     "watchdog[watchmedo]>=6.0.0,<7",
     "tuna>=0.5.11,<0.6",
 ]
