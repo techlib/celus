@@ -195,8 +195,8 @@ class AccessLogExportBatch(models.Model):
         filters = Q(can_see=AccessibleBy.EVERYBODY)
         if self.export.organization:
             filters |= Q(can_see=AccessibleBy.ORG_ADMINS, owner_org=self.export.organization)
+            filters |= Q(can_see=AccessibleBy.ORG_USERS, owner_org=self.export.organization)
         else:
-            filters |= Q(can_see=AccessibleBy.ORG_ADMINS)
             filters |= Q(can_see=AccessibleBy.CONS_ADMINS)
         if no_internal_tags:
             filters &= Q(tag_class__internal=False)
@@ -215,17 +215,7 @@ class AccessLogExportBatch(models.Model):
         if organization is None:
             organization = self.export.organization
 
-        # Build visibility queryset
-        no_internal_tags = self.export.settings.get("_default", {}).get("no_internal_tags", False)
-        filters = Q(can_see=AccessibleBy.EVERYBODY)
-        if organization:
-            filters |= Q(can_see=AccessibleBy.ORG_ADMINS, owner_org=organization)
-        else:
-            filters |= Q(can_see=AccessibleBy.ORG_ADMINS)
-            filters |= Q(can_see=AccessibleBy.CONS_ADMINS)
-        if no_internal_tags:
-            filters &= Q(tag_class__internal=False)
-        tag_qs = Tag.objects.prefetch_related("tag_class").filter(filters)
+        tag_qs = self.visibility_tag_qs()
 
         # Title tags
         backend.initialize_storage(TitleTagCube)
@@ -375,11 +365,9 @@ class AccessLogExportTask(models.Model):
             self.save()
             # If all tasks in the batch finished, trigger tag refresh
             if not self.batch.tasks.filter(finished__isnull=True).exists():
-                from celery import current_app
+                from .tasks import refresh_export_tags_task
 
-                current_app.send_task(
-                    "ch_export.tasks.refresh_export_tags_task", args=(self.batch.pk,), countdown=2
-                )
+                refresh_export_tags_task.apply_async((self.batch.pk,), countdown=2)
 
     def create_exporter(self, stderr_stream: Optional[StringIO] = None) -> "HCubeExport":
         from logs.logic.export_analytical import HCubeExport  # noqa - slow import

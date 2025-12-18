@@ -159,8 +159,8 @@ class AnalyticalExportBackend:
         filters = Q(can_see=AccessibleBy.EVERYBODY)
         if self.organization:
             filters |= Q(can_see=AccessibleBy.ORG_ADMINS, owner_org=self.organization)
+            filters |= Q(can_see=AccessibleBy.ORG_USERS, owner_org=self.organization)
         else:
-            filters |= Q(can_see=AccessibleBy.ORG_ADMINS)
             filters |= Q(can_see=AccessibleBy.CONS_ADMINS)
         if self.no_internal_tags:
             filters &= Q(tag_class__internal=False)
