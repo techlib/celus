@@ -284,6 +284,7 @@ en:
     reharvest: Reharvest
     save: Save
     save_changes: Save changes
+    save_as: Save as
     save_report: Save report
     select_all: Select all
     show_attempts: Downloads
@@ -304,6 +305,12 @@ en:
   celus_version: CELUS version
   warnings:
     select_one_title_type: Select at least one publication type
+    saved_with_organization_filter: This report will be saved with organization filter.
+    saved_without_current_organization: This report was saved with data from another organization.
+    saved_without_current_organization_detail: You can save it as a new report to see data from your organization.
+    organization_filter_pruned: Some organizations from the saved report are unavailable.
+    organization_filter_pruned_detail: The organization filter was adjusted to match your current organization.
+    organization_filter_pruned_detail_limited: You can see data only for your organization.
   blank_value: -- blank --
   tag_access_level:
     everybody: Everybody
@@ -715,6 +722,7 @@ cs:
     save: Uložit
     save_changes: Uložit změny
     save_report: Uložit report
+    save_as: Uložit jako
     select_all: Vybrat vše
     show_attempts: Stažení
     show_chart: Zobrazit grafy
@@ -734,6 +742,12 @@ cs:
   celus_version: CELUS verze
   warnings:
     select_one_title_type: Vyberte alespoň jeden typ publikace
+    saved_with_organization_filter: Tento report bude uložen s filtrem organizací.
+    saved_without_current_organization: Tento report byl uložen s daty z jiné organizace.
+    saved_without_current_organization_detail: Můžete jej uložit jako nový report a zobrazit data z vaší organizace.
+    organization_filter_pruned: Některé organizace z uloženého reportu nejsou k dispozici.
+    organization_filter_pruned_detail: Filtr organizací byl upraven podle vaší aktuální organizace.
+    organization_filter_pruned_detail_limited: Můžete vidět data pouze pro vaši organizaci.
   blank_value: -- prázdná hodnota --
   tag_access_level:
     everybody: Kdokoli

@@ -675,14 +675,52 @@ cs:
                         v-model="filterOrgsByTag"
                         :disabled="disableDimValuesSelectors || readOnly"
                       >
-                        <DimensionKeySelector
-                          :query-url="selectorBaseUrl"
-                          v-model="selectedOrganizations"
-                          dimension="organization"
-                          :translator="translators.organization"
-                          :disabled="disableDimValuesSelectors"
-                          :read-only="readOnly"
-                        ></DimensionKeySelector>
+                        <div v-if="showOrganizationDimValueSelector">
+                          <DimensionKeySelector
+                            :query-url="selectorBaseUrl"
+                            v-model="selectedOrganizations"
+                            dimension="organization"
+                            :translator="translators.organization"
+                            :disabled="disableDimValuesSelectors"
+                            :read-only="readOnly"
+                          ></DimensionKeySelector>
+                          <v-alert
+                            v-if="showPruneOrganizationWarning"
+                            type="warning"
+                            variant="outlined"
+                            class="mt-2"
+                          >
+                            <template #title>
+                              <span class="text-body-2 font-weight-bold">
+                                {{ $t("warnings.organization_filter_pruned") }}
+                              </span>
+                            </template>
+                            {{
+                              $t("warnings.organization_filter_pruned_detail")
+                            }}
+                          </v-alert>
+                        </div>
+                        <v-alert
+                          v-else
+                          type="warning"
+                          variant="outlined"
+                          class="mt-2"
+                        >
+                          <template #title>
+                            <span class="text-body-2 font-weight-bold">
+                              {{
+                                $t(
+                                  "warnings.saved_without_current_organization",
+                                )
+                              }}
+                            </span>
+                          </template>
+                          {{
+                            $t(
+                              "warnings.saved_without_current_organization_detail",
+                            )
+                          }}
+                        </v-alert>
                         <template #alt_content>
                           <TagSelector
                             scope="organization"
@@ -921,7 +959,8 @@ cs:
                   @click="runReport"
                   :disabled="
                     !(isFormActuallyValid && hasGroupBy && hasValidRows) ||
-                    reportRunning
+                    reportRunning ||
+                    !showOrganizationDimValueSelector
                   "
                   v-bind="props"
                   min-width="12rem"
@@ -964,7 +1003,8 @@ cs:
                 <v-btn
                   v-bind="props"
                   :disabled="
-                    !(isFormActuallyValid && hasGroupBy && hasValidRows)
+                    !(isFormActuallyValid && hasGroupBy && hasValidRows) ||
+                    !showOrganizationDimValueSelector
                   "
                   color="defaultButton"
                 >
@@ -1064,8 +1104,20 @@ cs:
             ></v-switch>
           </v-col>
           <v-spacer></v-spacer>
-          <v-col cols="auto" v-if="!readOnly">
+          <v-col cols="auto" class="d-flex ga-2">
             <v-btn
+              v-if="reportPk"
+              @click="showNameEditDialog = true"
+              color="primary"
+              :disabled="
+                !(isFormActuallyValid && hasGroupBy) || !accessLevelValid
+              "
+            >
+              <v-icon class="mr-2" size="small">fas fa-floppy-disk</v-icon>
+              {{ $t("actions.save_as") }}
+            </v-btn>
+            <v-btn
+              v-if="!readOnly"
               @click="wantsSave ? saveReport() : (showNameEditDialog = true)"
               color="primary"
               :disabled="
@@ -1073,11 +1125,7 @@ cs:
               "
             >
               <v-icon class="mr-2" size="small">far fa-hdd</v-icon>
-              {{
-                reportPk
-                  ? $t("actions.save_changes")
-                  : $t("actions.save_report")
-              }}
+              {{ reportPk ? $t("actions.save") : $t("actions.save_report") }}
             </v-btn>
           </v-col>
         </v-row>
@@ -1085,10 +1133,16 @@ cs:
       <v-dialog v-model="showNameEditDialog" max-width="640px">
         <ReportNamingWidget
           :title="$t('name_the_report')"
+          :name="reportPk ? reportName : ''"
+          :description="reportPk ? reportDescription : ''"
+          :ownershipType="reportPk ? accessLevel : null"
+          :reportAccess="reportPk ? accessLevel : null"
+          :createdOrg="reportPk ? ownerOrganization : selectedOrganizationId"
           :input-label="$t('labels.report_name')"
-          :createNew="true"
+          :copyReport="!!reportPk"
+          :consortiumOrgFilter="filters.includes('organization')"
           @cancel="showNameEditDialog = false"
-          @update="firstSave"
+          @update="(data) => (reportPk ? saveAsReport(data) : firstSave(data))"
         ></ReportNamingWidget>
       </v-dialog>
     </div>
@@ -1290,6 +1344,9 @@ export default {
       showDescriptionDialog: false,
       newReportDescription: "",
       autoRun: false,
+      loadedReportHadOrganizationFilter: false,
+      showPruneOrganizationWarning: false,
+      storedOrganizations: null,
     };
   },
 
@@ -1365,6 +1422,22 @@ export default {
         base = base.filter((d) => d.id !== "target");
       }
       return base;
+    },
+
+    showOrganizationDimValueSelector() {
+      if (!this.reportPk) {
+        return true;
+      }
+      if (!this.loadedReportHadOrganizationFilter) {
+        return true;
+      }
+      if (!this.organizations || !Object.keys(this.organizations).length) {
+        return true;
+      }
+      const validSelected = this.selectedOrganizations.filter(
+        (pk) => !!this.organizations[pk],
+      );
+      return validSelected.length > 0;
     },
     possibleSplits() {
       // when merging report types, we cannot split by report type
@@ -1854,6 +1927,23 @@ export default {
           await this.reportObject.save();
           const savedReportPk = this.reportObject.pk;
           this.reportPk = savedReportPk;
+          this.setupInProgress = true;
+          const targetLocation = {
+            name: "flexireport",
+            params: {
+              reportId: savedReportPk,
+            },
+            query: {},
+          };
+          const resolved = this.$router.resolve(targetLocation);
+          window.history.replaceState({}, null, resolved.href);
+          try {
+            await this.$router.replace(targetLocation);
+          } catch (error) {
+            console.error("Error updating URL after save:", error);
+          } finally {
+            this.setupInProgress = false;
+          }
 
           this.showSnackbar({
             content: this.$t("save_success"),
@@ -1874,6 +1964,47 @@ export default {
             color: "error",
           });
         }
+      }
+    },
+
+    async saveAsReport(data) {
+      if (!this.isFormActuallyValid) {
+        return;
+      }
+      if (!this.canGetData) {
+        return;
+      }
+      this.reportName = data.title;
+      this.reportDescription = data.description;
+      this.owner = data.access.owner;
+      this.ownerOrganization = data.access.owner_organization;
+      const oldReportPk = this.reportPk;
+      this.reportPk = null;
+      this.showNameEditDialog = false;
+
+      try {
+        this.updateOrderByFromOutputTable();
+        const reportToSave = this.reportObject;
+        await reportToSave.save();
+        const savedReportPk = reportToSave.pk;
+
+        this.showSnackbar({
+          content: this.$t("save_success"),
+          color: "success",
+        });
+        await this.$router.push({
+          name: "flexireport",
+          params: {
+            reportId: savedReportPk,
+          },
+          query: {},
+        });
+      } catch (error) {
+        this.reportPk = oldReportPk;
+        this.showSnackbar({
+          content: "Could not save report: " + error,
+          color: "error",
+        });
       }
     },
     async fetchSettings() {
@@ -1902,6 +2033,12 @@ export default {
     },
     loadSettings(settings) {
       let config = settings.config;
+      this.loadedReportHadOrganizationFilter = !!(
+        config.filters &&
+        config.filters.some((f) => f.dimension === "organization")
+      );
+      this.showPruneOrganizationWarning = false;
+      this.storedOrganizations = null;
       // Handle both old primary_dimension and new primary_dimensions for backward compatibility
       if (config.primary_dimensions) {
         this.rows = config.primary_dimensions;
@@ -1965,6 +2102,11 @@ export default {
           } else if (configToAttr.has(filter.dimension)) {
             this[configToAttr.get(filter.dimension)] = filter.values;
             this.filters.push(filter.dimension);
+            if (filter.dimension === "organization") {
+              this.storedOrganizations = Array.isArray(filter.values)
+                ? [...filter.values]
+                : [];
+            }
           } else if (filter.dimension.substring(0, 3) === "dim") {
             this.selectedDimValues[filter.dimension] = filter.values;
             this.filters.push(filter.dimension);
@@ -2196,6 +2338,27 @@ export default {
         await this.fetchSettings();
       }
     },
+    pruneSelectedOrganizationsToKnown() {
+      if (!this.loadedReportHadOrganizationFilter) {
+        return;
+      }
+      if (!this.organizations || !Object.keys(this.organizations).length) {
+        return;
+      }
+      const pruned = this.selectedOrganizations.filter(
+        (pk) => !!this.organizations[pk],
+      );
+      if (!isEqual(pruned, this.selectedOrganizations)) {
+        const selectionCameFromStoredReport =
+          !!this.reportPk &&
+          Array.isArray(this.storedOrganizations) &&
+          isEqual(this.selectedOrganizations, this.storedOrganizations);
+        if (selectionCameFromStoredReport) {
+          this.showPruneOrganizationWarning = true;
+        }
+        this.selectedOrganizations = pruned;
+      }
+    },
   },
 
   async mounted() {
@@ -2270,6 +2433,18 @@ export default {
           }
         }
         this.fetchAccessibleTags();
+      },
+    },
+    organizations: {
+      deep: true,
+      handler() {
+        this.pruneSelectedOrganizationsToKnown();
+      },
+    },
+    selectedOrganizations: {
+      deep: true,
+      handler() {
+        this.pruneSelectedOrganizationsToKnown();
       },
     },
     splitBy() {

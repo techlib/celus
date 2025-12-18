@@ -8,7 +8,7 @@
       <v-col cols="12">
         <FlexiTableEditor
           :report-id="reportId"
-          :key="resetKey"
+          :key="editorKey"
           @reset-editor="resetEditor"
         ></FlexiTableEditor>
       </v-col>
@@ -35,6 +35,12 @@ export default {
     };
   },
 
+  computed: {
+    editorKey() {
+      return `${this.reportId ?? "new"}-${this.resetKey}`;
+    },
+  },
+
   methods: {
     async resetEditor() {
       await this.$router.replace({ query: {} }).catch(() => {});
@@ -45,9 +51,6 @@ export default {
   },
 
   watch: {
-    reportId() {
-      this.resetKey++;
-    },
     "$route.query._t": {
       immediate: false,
       handler(newVal) {

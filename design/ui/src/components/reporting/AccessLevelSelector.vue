@@ -12,6 +12,7 @@
       :label="$t('title_fields.access_level')"
       :rules="[rules.required]"
       :disabled="disabled"
+      :hide-details="isSystemWithOrgFilter"
     >
       <template #item="{ item, props }">
         <v-list-item v-bind="props">
@@ -32,6 +33,15 @@
         {{ item.raw.title }}
       </template>
     </v-select>
+    <div
+      v-if="isSystemWithOrgFilter"
+      class="text-warning text-caption d-flex align-center"
+    >
+      <v-icon color="warning" class="mr-1 fa-fw" size="x-small"
+        >fa fa-exclamation-triangle</v-icon
+      >
+      <span>{{ $t("warnings.saved_with_organization_filter") }}</span>
+    </div>
     <v-select
       v-model="selectedOrganization"
       :items="availableOrganizations"
@@ -44,9 +54,9 @@
 </template>
 
 <script>
-import { mapGetters, mapState } from "vuex";
 import { FlexiReport } from "@/libs/flexi-reports";
 import formRulesMixin from "@/mixins/formRulesMixin";
+import { mapGetters, mapState } from "vuex";
 
 export default {
   name: "AccessLevelSelector",
@@ -65,6 +75,7 @@ export default {
     },
     reportAccess: { type: String, required: false },
     createNew: { type: Boolean, default: false },
+    consortiumOrgFilter: { type: Boolean, default: false },
   },
 
   data() {
@@ -85,6 +96,9 @@ export default {
         return true;
       }
       return false;
+    },
+    isSystemWithOrgFilter() {
+      return this.consortiumOrgFilter && this.ownershipType === "sys";
     },
     canCreateConsortialReport() {
       return (
@@ -171,6 +185,10 @@ export default {
 
   methods: {
     defaultOwnerShip() {
+      const consortUser =
+        this.user.is_superuser ||
+        this.user.is_admin_of_master_organization ||
+        this.user.is_user_of_master_organization;
       if (this.copyReport) {
         if (
           this.ownershipTypes.some((item) => item.value === this.reportAccess)
@@ -187,7 +205,11 @@ export default {
         ) {
           return;
         }
-        this.ownershipType = this.ownershipTypes.at(-1).value;
+        if (consortUser && this.consortiumOrgFilter) {
+          this.ownershipType = this.ownershipTypes[0].value;
+        } else {
+          this.ownershipType = this.ownershipTypes.at(-1).value;
+        }
       }
     },
   },

@@ -11,6 +11,17 @@
       color="disabled"
       width="1"
     ></v-progress-circular>
+    <span
+      v-else-if="valueType === 'text' && !showOrganizationValues"
+      class="caption text-warning d-inline-flex flex-column"
+    >
+      <span>
+        {{ $t("warnings.saved_without_current_organization") }}
+      </span>
+      <span class="d-block text-warning">
+        {{ $t(organizationWarningDetailKey) }}
+      </span>
+    </span>
     <span v-else-if="valueType === 'text'" class="caption">{{ desc }}</span>
     <span v-else-if="valueType === 'tag'">
       <TagChip v-for="tag in values" :tag="tag" :key="tag.pk" small></TagChip>
@@ -31,6 +42,7 @@
 import TagChip from "@/components/tags/TagChip.vue";
 import { smartMonthRange } from "@/libs/dates";
 import translators from "@/mixins/translators";
+import { mapState } from "vuex";
 
 export default {
   name: "FilterSpec",
@@ -51,12 +63,46 @@ export default {
   },
 
   computed: {
+    ...mapState({
+      organizations: "organizations",
+    }),
     name() {
       // the following is a special case for title tags when object from FlexiTableEditor is used
       if (this.fltr.dimension?.ref === "tag__target") {
         return this.$t("labels.title");
       }
       return this.fltr.dimension.getName(this.$i18n);
+    },
+    isOrganizationFilter() {
+      return this.fltr?.dimension?.ref === "organization";
+    },
+    organizationValues() {
+      return Array.isArray(this.fltr?.values) ? this.fltr.values : [];
+    },
+    organizationsReady() {
+      return !!(this.organizations && Object.keys(this.organizations).length);
+    },
+    hasAnyVisibleOrganizationInFilter() {
+      return (
+        this.isOrganizationFilter &&
+        this.organizationsReady &&
+        this.organizationValues.some((pk) => !!this.organizations[pk])
+      );
+    },
+    showOrganizationValues() {
+      return !this.showOrganizationWarning;
+    },
+    showOrganizationWarning() {
+      return (
+        this.isOrganizationFilter &&
+        this.organizationsReady &&
+        this.organizationValues.some((pk) => !this.organizations[pk])
+      );
+    },
+    organizationWarningDetailKey() {
+      return this.hasAnyVisibleOrganizationInFilter
+        ? "warnings.organization_filter_pruned_detail_limited"
+        : "warnings.saved_without_current_organization_detail";
     },
     desc() {
       if (this.valueType === "text") {
@@ -88,10 +134,11 @@ export default {
       toTranslate = this.fltr.values;
       if (translator) {
         await translator.prepareTranslation(toTranslate);
-        this.values = toTranslate.map((item) =>
-          translator.translateKeyToString(item, this.locale),
-        );
-        this.values.sort((a, b) => a.localeCompare(b));
+        this.values = toTranslate
+          .map((item) =>
+            translator.translateKeyToString(item, this.$i18n.locale),
+          )
+          .filter((v) => !!v);
       }
     } else if (
       this.fltr.tag_ids ||

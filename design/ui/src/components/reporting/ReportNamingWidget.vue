@@ -26,6 +26,7 @@
           :copyReport="copyReport"
           :reportAccess="reportAccess"
           :createdOrg="createdOrg"
+          :consortiumOrgFilter="consortiumOrgFilter"
         ></AccessLevelSelector>
       </v-card-text>
       <v-card-actions>
@@ -66,6 +67,10 @@ export default {
     title: { type: String, required: false },
     inputLabel: { type: String, required: false },
     copyReport: {
+      type: Boolean,
+      default: false,
+    },
+    consortiumOrgFilter: {
       type: Boolean,
       default: false,
     },
