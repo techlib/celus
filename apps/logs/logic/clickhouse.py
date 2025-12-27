@@ -1,6 +1,8 @@
 import logging
+import time
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import timedelta
 from itertools import chain, islice
 from typing import Dict, Iterable, List, Optional, Set
 
@@ -151,19 +153,25 @@ def sync_accesslogs_with_clickhouse_superfast(
     total = 0
     to_write = []
     import_batch_ids = set()
-    qs = ImportBatch.objects.all()
+    ib_qs = None
     if not ignore_timestamps:
-        qs = qs.filter(Q(last_clickhoused__isnull=True) | Q(last_clickhoused__lt=F("last_updated")))
-    if ib_ids is not None:
-        qs = qs.filter(pk__in=ib_ids)
-    for al in (
-        AccessLog.objects.filter(
-            report_type__materialization_spec__isnull=True, import_batch__in=qs
+        ib_qs = ImportBatch.objects.filter(
+            Q(last_clickhoused__isnull=True) | Q(last_clickhoused__lt=F("last_updated"))
         )
-        .order_by("import_batch_id")
-        .values()
-        .iterator()
-    ):
+    if ib_ids is not None:
+        if ib_qs is None:
+            ib_qs = ImportBatch.objects.filter(pk__in=ib_ids)
+        else:
+            ib_qs = ib_qs.filter(pk__in=ib_ids)
+    al_qs = AccessLog.objects.filter(report_type__materialization_spec__isnull=True)
+    if ib_qs is not None:
+        al_qs = al_qs.filter(import_batch__in=ib_qs)
+
+    al_count = al_qs.count()
+    logger.debug("Total ALs to sync: %s", f"{al_count:_}")
+    start = time.monotonic()
+
+    for al in al_qs.order_by("import_batch_id").values().iterator():
         to_write.append(AccessLogCube.translate_accesslog_dict_to_cube(al))
         import_batch_ids.add(al["import_batch_id"])
         if len(to_write) >= batch_size:
@@ -173,7 +181,13 @@ def sync_accesslogs_with_clickhouse_superfast(
             updated = ImportBatch.objects.filter(pk__in=import_batch_ids).update(
                 last_clickhoused=now()
             )
-            logger.debug("Synced with ClickHouse: %d records, %d import batches", total, updated)
+            logger.debug(
+                "Synced with ClickHouse: %s records (%.2f %%), ETA: %s, %d import batches",
+                f"{total:_}",
+                100 * total / al_count,
+                timedelta(seconds=(time.monotonic() - start) / total * (al_count - total)),
+                updated,
+            )
             import_batch_ids = set()
     if to_write:
         ch_backend.store_records(AccessLogCube, to_write)
