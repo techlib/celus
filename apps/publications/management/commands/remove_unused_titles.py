@@ -3,6 +3,7 @@ from itertools import islice
 from time import monotonic
 
 from django.core.management.base import BaseCommand
+from django.db import models
 from django.db.models import Exists, OuterRef
 from logs.models import AccessLog
 
@@ -33,12 +34,19 @@ class Command(BaseCommand):
             # The batch size was determined by trial and error to give reasonable speed while
             # maintaining a reasonable memory footprint - about 500 MB in tests.
             title_ids = list(qs.values_list("pk", flat=True))
-            self.stdout.write(f"Deleting {len(title_ids)} titles")
+            self.stdout.write(f"Deleting {len(title_ids):_d} titles")
             total = len(title_ids)
             i = 0
             batch_size = 2_000
             start_time = monotonic()
             iterator = iter(title_ids)
+            # change the on_delete behavior from CASCADE to DO_NOTHING between Title and AccessLog
+            # because we already know these titles are not used anymore
+            # This is a hack, but it speeds up the deletion by a factor of 2x, which is still
+            # significant considering it can take hours to delete large numbers of titles
+            # from a big database
+            AccessLog._meta.get_field("target").remote_field.on_delete = models.DO_NOTHING
+
             while batch := list(islice(iterator, batch_size)):
                 _deletes, stats = Title.objects.filter(pk__in=batch).delete()
                 i += stats["publications.Title"]
