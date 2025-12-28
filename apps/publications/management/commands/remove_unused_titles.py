@@ -1,4 +1,6 @@
+from datetime import timedelta
 from itertools import islice
+from time import monotonic
 
 from django.core.management.base import BaseCommand
 from django.db.models import Exists, OuterRef
@@ -32,12 +34,18 @@ class Command(BaseCommand):
             # maintaining a reasonable memory footprint - about 500 MB in tests.
             title_ids = list(qs.values_list("pk", flat=True))
             self.stdout.write(f"Deleting {len(title_ids)} titles")
+            total = len(title_ids)
             i = 0
             batch_size = 2_000
+            start_time = monotonic()
             iterator = iter(title_ids)
             while batch := list(islice(iterator, batch_size)):
                 _deletes, stats = Title.objects.filter(pk__in=batch).delete()
                 i += stats["publications.Title"]
-                self.stderr.write(f"Deleting {i}")
+                if i:
+                    eta = timedelta(seconds=(monotonic() - start_time) / i * (total - i))
+                    self.stderr.write(
+                        f"Deleting {i} of {total} ({i / total * 100:.1f}%), ETA: {eta}"
+                    )
             total = Title.objects.count()
             self.stdout.write(f"Removed: {i}; Remaining titles: {total}")
