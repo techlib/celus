@@ -13,6 +13,7 @@ en:
   not_enabled: Not automatically harvested
   all_platforms: All platforms
   stats_tip: "Tip: you can click the stats icons to filter shown rows"
+  link_to_tooltip: "To SUSHI management"
 
 cs:
   hide_successful: Skrýt úspěšné řádky
@@ -24,6 +25,7 @@ cs:
   not_enabled: Není automaticky stahováno
   all_platforms: Všechny platformy
   stats_tip: "Tip: kliknutím na ikony můžete filtrovat zobrazené řádky"
+  link_to_tooltip: "Přejít na správu SUSHI"
 </i18n>
 
 <template>
@@ -139,6 +141,37 @@ cs:
               :loading="loading"
               class="custom_table"
             >
+              <template #item.link_to="{ item }">
+                <v-tooltip location="bottom">
+                  <template #activator="{ props }">
+                    <router-link
+                      v-bind="props"
+                      :to="{
+                        name: 'sushi-credentials-list',
+                        query: {
+                          platformFilter: item.platform.pk,
+                          counterVersion: item.counter_version,
+                        },
+                      }"
+                    >
+                      <v-icon size="x-small">fa fa-external-link-alt</v-icon>
+                    </router-link>
+                  </template>
+                  <span>
+                    {{ $t("link_to_tooltip") }}
+                  </span>
+                </v-tooltip>
+              </template>
+              <template #item.platform.name="{ item }">
+                <router-link
+                  :to="{
+                    name: 'sushi-credentials-list',
+                    query: { platformFilter: item.platform.pk },
+                  }"
+                >
+                  {{ item.platform.name }}
+                </router-link>
+              </template>
               <template
                 v-for="rtCode in usedReportTypeCodes"
                 v-slot:[`item.${rtCode}`]="{ item }"
@@ -219,28 +252,28 @@ cs:
 </template>
 
 <script>
-import axios from "axios";
-import { mapActions, mapGetters } from "vuex";
-import debounce from "lodash/debounce";
+import DatePicker from "@/components/DatePicker.vue";
+import PlatformSelector from "@/components/selectors/PlatformSelector.vue";
+import IconButton from "@/components/sushi/IconButton";
 import SushiAttemptListWidget from "@/components/sushi/SushiAttemptListWidget";
-import startOfMonth from "date-fns/startOfMonth";
-import addDays from "date-fns/addDays";
-import addMonths from "date-fns/addMonths";
-import { parseDateTime, ymDateFormat } from "@/libs/dates";
 import SushiFetchIntentionStateIcon from "@/components/sushi/SushiFetchIntentionStateIcon";
-import { intentionState } from "@/libs/intention-state";
 import {
-  ATTEMPT_SUCCESS,
-  ATTEMPT_NOT_MADE,
+  ATTEMPT_BUG,
   ATTEMPT_EMPTY_DATA,
   ATTEMPT_NOT_HARVESTABLE,
-  ATTEMPT_BUG,
+  ATTEMPT_NOT_MADE,
+  ATTEMPT_SUCCESS,
 } from "@/libs/attempt-state";
+import { parseDateTime, ymDateFormat } from "@/libs/dates";
+import { intentionState } from "@/libs/intention-state";
 import { counterVersionToStr } from "@/libs/sushi";
 import cancellation from "@/mixins/cancellation";
-import IconButton from "@/components/sushi/IconButton";
-import PlatformSelector from "@/components/selectors/PlatformSelector.vue";
-import DatePicker from "@/components/DatePicker.vue";
+import axios from "axios";
+import addDays from "date-fns/addDays";
+import addMonths from "date-fns/addMonths";
+import startOfMonth from "date-fns/startOfMonth";
+import debounce from "lodash/debounce";
+import { mapActions, mapGetters } from "vuex";
 
 export default {
   name: "SushiCredentialsMonthOverviewWidget",
@@ -314,6 +347,12 @@ export default {
     },
     headers() {
       let allHeaders = [
+        {
+          value: "link_to",
+          sortable: false,
+          align: "center",
+          width: "20px",
+        },
         {
           title: this.$i18n.t("title"),
           value: "title",
