@@ -27,22 +27,23 @@ cs:
 </i18n>
 
 <template>
-  <div>
-    <v-skeleton-loader v-if="loading" type="table"></v-skeleton-loader>
+  <div v-resize="updateWindowWidth">
+    <v-skeleton-loader
+      v-if="loading || tagClassesLoading"
+      type="table"
+    ></v-skeleton-loader>
     <v-data-table
       v-else
-      :items="visibleTags"
-      :headers="headers"
+      :items="filteredTagClasses"
+      :headers="tagClassesHeaders"
+      item-value="pk"
       density="comfortable"
-      item-key="pk"
-      item-value="name"
-      v-model:items-per-page="itemsPerPage"
-      v-model:page="page"
-      v-model:sort-by="orderBy"
+      expand-on-click
+      :row-props="tagClassRowProps"
       hide-default-footer
-      :search="search"
-      :group-by="[{ key: groupByClass ? '_group_sorter' : null }]"
-      :custom-group="groupingFn"
+      :items-per-page="-1"
+      :page="1"
+      v-model:sort-by="orderBy"
     >
       <template #top>
         <v-row v-if="optimizePerformance">
@@ -83,14 +84,6 @@ cs:
               :label="$t('labels.tag_scope')"
             ></v-select>
           </v-col>
-          <v-col class="mt-4" cols="auto" v-if="!optimizePerformance">
-            <v-switch
-              color="primary"
-              v-model="showClass"
-              density="comfortable"
-              :label="$t('labels.show_class')"
-            ></v-switch>
-          </v-col>
           <!-- the following switch is probably not very useful, let's turn off -->
           <!--v-col cols="auto">
             <v-switch
@@ -108,180 +101,152 @@ cs:
           </v-col>
         </v-row>
       </template>
-      <template #item.name="{ item }" v-if="optimizePerformance">
-        <span class="fa fa-tag pe-1" :style="{ color: item.bg_color }"></span>
-        {{ item.name }}
+      <template
+        #item.data-table-expand="{ internalItem, isExpanded, toggleExpand }"
+      >
+        <v-icon size="x-small" class="pl-4 d-flex align-center">{{
+          isExpanded(internalItem) ? "fa fa-minus" : "fa fa-plus"
+        }}</v-icon>
       </template>
-      <template #item.name="{ item }" v-else>
-        <TagChip :tag="item" :show-class="showClass" link></TagChip>
-      </template>
-      <template #item._group_sorter="{ item }" v-if="optimizePerformance">
-        {{ item.tag_class.name }}
-        <span class="text-caption text-secondary"
-          >[{{ $t(item.tag_class.scope) }}]</span
-        >
-      </template>
-      <template #item._group_sorter="{ item }" v-else>
+
+      <template #item.scope="{ item }">
         <TagClassScopeWidget
-          :scope="item.tag_class.scope"
-          class="pl-3 text-caption text-disabled"
+          v-if="item && item.scope"
+          :scope="item.scope"
+          icon-color="#a0a0a0"
+          class="opacity-70"
         ></TagClassScopeWidget>
       </template>
-      <template #item.can_see="{ item }">
-        <span class="text-caption">{{
-          tagAccessLevelToText[item.can_see]
-        }}</span>
+
+      <template #expanded-row="{ columns, item }">
+        <tr>
+          <td :colspan="columns.length">
+            <v-data-table
+              class="tag_table w-100 mb-2"
+              hide-default-footer
+              :headers="headers"
+              :items="filteredTagsForClass(item)"
+              item-key="pk"
+              item-value="name"
+              density="comfortable"
+              :items-per-page="-1"
+              :page="1"
+            >
+              <template #item.name="{ item }" v-if="optimizePerformance">
+                <span
+                  class="fa fa-tag pe-1"
+                  :style="{ color: item.bg_color }"
+                ></span>
+                {{ item.name }}
+              </template>
+              <template #item.name="{ item }" v-else>
+                <TagChip :tag="item" link></TagChip>
+              </template>
+              <template #item.can_see="{ item }">
+                <span class="text-caption">{{
+                  tagAccessLevelToText[item.can_see]
+                }}</span>
+              </template>
+              <template #item.can_assign="{ item }">
+                <span class="text-caption">{{
+                  tagAccessLevelToText[item.can_assign]
+                }}</span>
+              </template>
+              <template #item.actions="{ item }">
+                <v-btn
+                  @click="editTag(item)"
+                  size="small"
+                  icon
+                  density="comfortable"
+                  variant="text"
+                  v-if="item.user_can_modify"
+                  color="lighterIcons"
+                >
+                  <v-icon size="small">fa fa-edit</v-icon>
+                </v-btn>
+                <v-btn
+                  @click="deleteTag(item)"
+                  size="small"
+                  density="comfortable"
+                  icon
+                  color="lighterIcons"
+                  variant="text"
+                  v-if="item.user_can_modify"
+                >
+                  <v-icon size="small">fa fa-trash</v-icon>
+                </v-btn>
+              </template>
+            </v-data-table>
+          </td>
+        </tr>
       </template>
-      <template #item.can_assign="{ item }">
-        <span class="text-caption">{{
-          tagAccessLevelToText[item.can_assign]
-        }}</span>
-      </template>
+
       <template #item.actions="{ item }">
         <v-btn
-          @click="editTag(item)"
+          v-if="item && item.user_can_modify"
           size="small"
-          icon
           density="comfortable"
-          variant="text"
-          v-if="item.user_can_modify"
+          icon
           color="lighterIcons"
+          variant="text"
+          @click="editClass(item.pk)"
         >
-          <v-icon size="small">fa fa-edit</v-icon>
+          <v-icon size="small">fas fa-edit</v-icon>
         </v-btn>
         <v-btn
-          @click="deleteTag(item)"
+          v-if="item && item.user_can_modify"
           size="small"
           density="comfortable"
-          icon
           color="lighterIcons"
+          icon
           variant="text"
-          v-if="item.user_can_modify"
+          @click="deleteClass(item.pk)"
         >
           <v-icon size="small">fa fa-trash</v-icon>
         </v-btn>
-      </template>
-      <template #group-header="{ item, isGroupOpen, toggleGroup, columns }">
-        <tr class="group_header">
-          <td class="group_column">
+        <v-tooltip
+          location="bottom"
+          max-width="600px"
+          :key="'class-' + item.pk"
+        >
+          <template #activator="{ props }">
             <v-btn
-              @click="toggleGroup(item)"
-              size="x-small"
-              variant="text"
+              size="small"
               icon
+              @click="hideClass(item.pk)"
+              v-bind="props"
+              variant="text"
+              color="lighterIcons"
+              density="comfortable"
             >
-              <v-icon size="x-small">{{
-                isGroupOpen(item) ? "fa fa-minus" : "fa fa-plus"
+              <v-icon size="small">{{
+                item.hidden ? "fas fa-eye-slash" : "fas fa-eye"
               }}</v-icon>
             </v-btn>
-          </td>
-          <td class="tag_column">
-            <span class="font-weight-light pr-2"
-              >{{ $t("labels.tag_class") }}:</span
-            >
-            <span
-              class="font-weight-bold"
-              v-if="classIdToObj.has(item.items[0].raw.tag_class.pk)"
-              >{{ classIdToObj.get(item.items[0].raw.tag_class.pk).name }}</span
-            >
-          </td>
-          <td :colspan="columns.length - 3">
-            <span class="font-weight-light pr-2"
-              >{{ $t("labels.tag_scope") }}:</span
-            >
-            <span
-              class="font-weight-bold"
-              v-if="classIdToObj.has(item.items[0].raw.tag_class.pk)"
-            >
-              <TagClassScopeWidget
-                :scope="classIdToObj.get(item.items[0].raw.tag_class.pk).scope"
-                icon-color="#a0a0a0"
-                style="color: rgba(0, 0, 0, 0.6)"
-              ></TagClassScopeWidget>
-            </span>
-          </td>
-          <td>
-            <v-btn
-              v-if="
-                classIdToObj.has(item.items[0].raw.tag_class.pk) &&
-                classIdToObj.get(item.items[0].raw.tag_class.pk).user_can_modify
-              "
-              size="small"
-              density="comfortable"
+          </template>
+          <span>{{
+            item.hidden ? $t("tag_class_hidden") : $t("tag_class_visible")
+          }}</span>
+        </v-tooltip>
+        <v-tooltip
+          location="bottom"
+          max-width="600px"
+          v-if="canCreateTagsInClass(item.pk)"
+        >
+          <template #activator="{ props }">
+            <AddTagButton
+              v-bind="props"
+              :tag-class="item"
               icon
+              small
+              comfortable
               color="lighterIcons"
-              variant="text"
-              @click="editClass(item.items[0].raw.tag_class.pk)"
-            >
-              <v-icon size="small">fas fa-edit</v-icon>
-            </v-btn>
-            <v-btn
-              v-if="
-                classIdToObj.has(item.items[0].raw.tag_class.pk) &&
-                classIdToObj.get(item.items[0].raw.tag_class.pk).user_can_modify
-              "
-              size="small"
-              density="comfortable"
-              color="lighterIcons"
-              icon
-              variant="text"
-              @click="deleteClass(item.items[0].raw.tag_class.pk)"
-            >
-              <v-icon size="small">fa fa-trash</v-icon>
-            </v-btn>
-            <v-tooltip
-              location="bottom"
-              max-width="600px"
-              :key="'group-' + item.items[0].raw.tag_class.pk"
-            >
-              <template #activator="{ props }">
-                <v-btn
-                  size="small"
-                  icon
-                  @click="hideClass(item.items[0].raw.tag_class.pk)"
-                  v-bind="props"
-                  variant="text"
-                  color="lighterIcons"
-                  density="comfortable"
-                >
-                  <v-icon size="small"
-                    >{{
-                      classIdToObj.has(item.items[0].raw.tag_class.pk) &&
-                      classIdToObj.get(item.items[0].raw.tag_class.pk).hidden
-                        ? "fas fa-eye-slash"
-                        : "fas fa-eye"
-                    }}
-                  </v-icon>
-                </v-btn>
-              </template>
-              <span>{{
-                classIdToObj.has(item.items[0].raw.tag_class.pk) &&
-                classIdToObj.get(item.items[0].raw.tag_class.pk).hidden
-                  ? $t("tag_class_hidden")
-                  : $t("tag_class_visible")
-              }}</span>
-            </v-tooltip>
-            <v-tooltip
-              location="bottom"
-              max-width="600px"
-              v-if="canCreateTagsInClass(item.items[0].raw.tag_class.pk)"
-            >
-              <template #activator="{ props }">
-                <AddTagButton
-                  v-bind="props"
-                  :tag-class="classIdToObj.get(item.items[0].raw.tag_class.pk)"
-                  icon
-                  small
-                  comfortable
-                  color="lighterIcons"
-                  text
-                  @saved="fetchTags()"
-                ></AddTagButton>
-              </template>
-              {{ $t("labels.new_tag") }}
-            </v-tooltip>
-          </td>
-        </tr>
+              text
+              @saved="fetchTags()"
+            ></AddTagButton>
+          </template>
+          {{ $t("labels.new_tag") }}
+        </v-tooltip>
       </template>
     </v-data-table>
     <v-dialog v-model="showEditDialog" max-width="720px">
@@ -303,17 +268,17 @@ cs:
 </template>
 
 <script>
-import cancellation from "@/mixins/cancellation";
-import TagChip from "@/components/tags/TagChip";
 import AddTagButton from "@/components/tags/AddTagButton";
-import EditTagWidget from "@/components/tags/EditTagWidget";
-import { mapActions } from "vuex";
 import AddTagClassButton from "@/components/tags/AddTagClassButton";
-import tagAccessLevels from "@/mixins/tagAccessLevels";
 import EditTagClassWidget from "@/components/tags/EditTagClassWidget";
+import EditTagWidget from "@/components/tags/EditTagWidget";
+import TagChip from "@/components/tags/TagChip";
 import TagClassScopeWidget from "@/components/tags/TagClassScopeWidget";
 import { accessLevels } from "@/libs/tags";
+import cancellation from "@/mixins/cancellation";
 import stateTracking from "@/mixins/stateTracking";
+import tagAccessLevels from "@/mixins/tagAccessLevels";
+import { mapActions } from "vuex";
 
 export default {
   name: "TagListWidget",
@@ -341,7 +306,6 @@ export default {
       tags: [],
       loading: false,
       search: "",
-      groupByClass: true,
       editedTag: null,
       showEditDialog: false,
       tagScope: "",
@@ -349,31 +313,16 @@ export default {
       tagClassesLoading: false,
       editedTagClass: null,
       showClassEditDialog: false,
-      showClass: false,
       showSystemTags: false,
+      showPermissionColumns:
+        typeof window !== "undefined" ? window.innerWidth > 700 : true,
       // table state
-      orderBy: [{ key: null, order: this.orderDesc ? "desc" : "asc" }],
-      orderDesc: false,
-      page: 1,
-      itemsPerPage: -1,
+      orderBy: [{ key: null, order: "asc" }],
       // state tracking support
       watchedAttrs: [
         {
           name: "orderBy",
-          type: Object,
-        },
-        {
-          name: "orderDesc",
-          type: Boolean,
-        },
-        {
-          name: "page",
-          type: Number,
-        },
-        {
-          name: "itemsPerPage",
-          type: Number,
-          var: "ipp",
+          type: Array,
         },
         {
           name: "search",
@@ -384,17 +333,8 @@ export default {
           type: String,
         },
         {
-          name: "showClass",
-          type: Boolean,
-        },
-        {
           name: "showSystemTags",
           type: Boolean,
-        },
-        {
-          name: "groupByClass",
-          type: Boolean,
-          alwaysTrack: true,
         },
       ],
     };
@@ -408,22 +348,56 @@ export default {
           value: "name",
           key: "name",
           groupable: false,
+          width: "60%",
         },
         // {
         //   title: this.$i18n.t("labels.tag_class"),
         //   value: "_group_sorter",
         //   key: "_group_sorter",
         // },
+        ...(this.showPermissionColumns
+          ? [
+              {
+                title: this.$i18n.t("labels.tag_can_see"),
+                value: "can_see",
+                key: "can_see",
+                groupable: false,
+                sortable: false,
+                width: "15%",
+              },
+              {
+                title: this.$i18n.t("labels.tag_can_assign"),
+                value: "can_assign",
+                key: "can_assign",
+                groupable: false,
+                sortable: false,
+                width: "15%",
+              },
+            ]
+          : []),
         {
-          title: this.$i18n.t("labels.tag_can_see"),
-          value: "can_see",
-          key: "can_see",
+          title: this.$i18n.t("title_fields.actions"),
+          value: "actions",
+          groupable: false,
+          sortable: false,
+          align: "end",
+          width: "10%",
+        },
+      ];
+    },
+    tagClassesHeaders() {
+      return [
+        { key: "data-table-expand" },
+        {
+          title: this.$i18n.t("labels.tag_class_name"),
+          value: "name",
+          key: "name",
           groupable: false,
         },
         {
-          title: this.$i18n.t("labels.tag_can_assign"),
-          value: "can_assign",
-          key: "can_assign",
+          title: this.$i18n.t("labels.tag_scope"),
+          value: "scope",
+          key: "scope",
           groupable: false,
         },
         {
@@ -431,6 +405,7 @@ export default {
           value: "actions",
           groupable: false,
           sortable: false,
+          align: "end",
         },
       ];
     },
@@ -471,10 +446,38 @@ export default {
     optimizePerformance() {
       return this.visibleTags.length > this.performanceThreshold;
     },
+    filteredTagClasses() {
+      let out = this.visibleTagClasses || [];
+      const q = (this.search || "").trim().toLowerCase();
+      if (!q) {
+        return out;
+      }
+      const classIdsWithMatchingTags = new Set(
+        (this.visibleTags || [])
+          .filter(
+            (t) =>
+              (t?.name || "").toLowerCase().includes(q) &&
+              t?.tag_class?.pk != null,
+          )
+          .map((t) => t.tag_class.pk),
+      );
+
+      return out.filter((tc) => {
+        const classText = tc?.name.toLowerCase();
+        return classText.includes(q) || classIdsWithMatchingTags.has(tc?.pk);
+      });
+    },
   },
 
   methods: {
     ...mapActions({ showSnackbar: "showSnackbar" }),
+    updateWindowWidth() {
+      if (typeof window === "undefined") return;
+      this.showPermissionColumns = window.innerWidth > 700;
+    },
+    tagClassRowProps() {
+      return { class: "group_header" };
+    },
     async fetchTags() {
       this.loading = true;
       this.tags = [];
@@ -519,6 +522,7 @@ export default {
       if (!reply.error) {
         const goOn = await this.$confirm(
           this.$tc("delete_tag_item_count", reply.response.data.count, {
+            count: reply.response.data.count,
             tag: tag.name,
           }),
           {
@@ -546,11 +550,19 @@ export default {
     },
     async deleteClass(clsId) {
       const cls = this.classIdToObj.get(clsId);
+      // This is probably a timing/stale-state issue, can you try with it?
+      if (!cls) {
+        console.warn("tag class not found", clsId);
+        return;
+      }
       const tagCount = this.tags.filter(
         (tag) => tag.tag_class.pk === cls.pk,
       ).length;
       const goOn = await this.$confirm(
-        this.$tc("delete_tag_class_tag_count", tagCount, cls),
+        this.$tc("delete_tag_class_tag_count", tagCount, {
+          name: cls.name,
+          count: tagCount,
+        }),
         {
           title: this.$t("confirm_tag_class_delete"),
           buttonTrueText: this.$t("actions.delete"),
@@ -588,34 +600,6 @@ export default {
       this.showClassEditDialog = false;
       await Promise.all([this.fetchTags(), this.fetchTagClasses()]);
     },
-    groupingFn(items) {
-      // we want to add empty groups for tag-classes without tag,
-      // so we need a custom grouping function
-      let groups = new Map();
-      items.forEach((tag) => {
-        if (!groups.has(tag.tag_class.pk)) {
-          groups.set(tag.tag_class.pk, [tag]);
-        } else {
-          groups.get(tag.tag_class.pk).push(tag);
-        }
-      });
-      this.visibleTagClasses.forEach((tc) => {
-        if (
-          !groups.has(tc.pk) &&
-          (this.tagScope === "" || tc.scope === this.tagScope)
-        ) {
-          groups.set(tc.pk, []);
-        }
-      });
-      let out = [];
-      groups.forEach((tags, clsId) =>
-        out.push({
-          name: clsId,
-          items: tags,
-        }),
-      );
-      return out;
-    },
     async hideClass(clsId) {
       const nowHidden = this.classIdToObj.get(clsId).hidden;
       let result = await this.http({
@@ -639,9 +623,23 @@ export default {
           this.classIdToObj.get(group).can_create_tags
       );
     },
+    filteredTagsForClass(tagClass) {
+      const clsPk = tagClass.pk;
+      const q = (this.search || "").trim().toLowerCase();
+      const classMatches = q
+        ? (tagClass.name || "").toLowerCase().includes(q)
+        : false;
+
+      let out = this.visibleTags.filter((tag) => tag.tag_class.pk === clsPk);
+      if (!q || classMatches) {
+        return out;
+      }
+      return out.filter((tag) => (tag.name || "").toLowerCase().includes(q));
+    },
   },
 
   mounted() {
+    this.updateWindowWidth();
     this.fetchTags();
     this.fetchTagClasses();
   },
@@ -649,17 +647,6 @@ export default {
 </script>
 
 <style scoped lang="scss">
-:deep(
-    .v-table
-      > .v-table__wrapper
-      > table
-      > thead
-      > tr
-      > th:first-child
-      > .v-data-table-header__content
-  ) {
-  visibility: hidden;
-}
 .tag {
   padding: 0.5rem 0.75rem;
   border-radius: 1.5rem;
@@ -668,8 +655,8 @@ export default {
     font-size: 0.75rem;
   }
 }
-.group_header {
-  background: #eeeeeeee;
+:deep(.group_header) {
+  background: #eeeeeeee !important;
 }
 
 .group_column {

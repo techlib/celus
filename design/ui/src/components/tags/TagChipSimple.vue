@@ -4,7 +4,8 @@
     :key="tag.pk"
     :color="tag.bg_color"
     variant="flat"
-    class="pt-0"
+    class="pt-0 tag-chip"
+    :class="{ 'tag-chip--long': isLongText }"
     :closable="removable"
     :to="to"
     @click:close="close"
@@ -67,6 +68,9 @@ export default {
   computed: {
     text() {
       return this.tag.name;
+    },
+    isLongText() {
+      return (this.text || "").length >= 25;
     },
     color() {
       if (this.tag.bg_color === "#FFFFFF") {
@@ -144,6 +148,25 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.tag-chip {
+  height: auto;
+  min-width: 0;
+  width: fit-content;
+}
+
+.tag-chip--long {
+  min-width: 300px;
+}
+
+.tag-chip:deep(.v-chip__content) {
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+  max-width: 100%;
+  padding: 2px 10px 2px 0;
+}
+
 .chip-class {
   border-radius: 14px 0 0 14px;
   font-size: 80%;
@@ -151,6 +174,7 @@ export default {
   margin: 0 8px 0 -10px;
   line-height: 28px;
   padding: 0 4px;
+  white-space: normal;
 
   &.small {
     line-height: 20px;

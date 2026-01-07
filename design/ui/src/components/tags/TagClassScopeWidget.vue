@@ -2,7 +2,7 @@
 
 <template>
   <span>
-    <v-icon size="x-small" :color="iconColor" class="pb-1">{{
+    <v-icon size="x-small" :color="iconColor" class="mb-1 mr-1">{{
       iconName
     }}</v-icon>
     {{ $t(scope) }}
