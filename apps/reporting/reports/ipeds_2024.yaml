@@ -4,7 +4,7 @@ position: 20
 dataSources:
   - id: tr51_b1
     reportType: TR51
-    metric: Unique_Item_Requests
+    metric: Unique_Title_Requests
     filters:
       Access_Method: Regular
       Data_Type:
@@ -13,7 +13,7 @@ dataSources:
   - id: tr_b1
     fallbackFor: tr51_b1
     reportType: TR
-    metric: Unique_Item_Requests
+    metric: Unique_Title_Requests
     filters:
       Access_Method: Regular
       Data_Type: Book

@@ -4,7 +4,7 @@ position: 40
 dataSources:
   - id: tr_b1
     reportType: TR
-    metric: Unique_Item_Requests
+    metric: Unique_Title_Requests
     filters:
       Access_Method: Regular
       Data_Type: Book
