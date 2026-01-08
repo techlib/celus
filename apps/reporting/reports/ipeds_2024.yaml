@@ -28,10 +28,14 @@ dataSources:
         - Interactive_Resource
         - Sound
       Access_Method: Regular
+  - id: ir51_m1
+    reportType: IR51_M1
+    metric: Total_Item_Requests
+    fallbackFor: ir51
   - id: ir_m1
     reportType: IR_M1
     metric: Total_Item_Requests
-    fallbackFor: ir51
+    fallbackFor: ir51_m1
   - id: tr51_j
     reportType: TR51
     metric: Unique_Item_Requests
@@ -58,11 +62,18 @@ parts:
     implementationNote: "The standard specifies that COUNTER 5.1 reports should be used, but as COUNTER 5.1 was not available in 2024, we use COUNTER 5 reports as fallback. For those we use the same configuration as in 2023."
     stages:
       - id: TR_B1
-        name: TR
+        name: TR_B1
         formula: tr51_b1 | tr_b1
-      - name: IR_M1
-        formula: ir51 | ir_m1
-      - name: TR + IR_M1
+      - id: IR_M1_51
+        name: IR_M1 (COUNTER 5.1)
+        formula: ir51 | ir51_m1
+      - id: IR_M1_5
+        name: IR_M1 (COUNTER 5)
+        formula: ir_m1
+      - id: IR_M1
+        name: IR_M1 (Total)
+        formula: IR_M1_51 | IR_M1_5
+      - name: TR_B1 + IR_M1
         formula: TR_B1 + IR_M1
   - name: "61B"
     description: E-serials Usage
