@@ -42,7 +42,9 @@
     <template v-slot:chip="{ props, item }">
       <!-- tooltips on tags work strange in autocomplete and the whole tag
       sometimes disappears, so we disable the tooltip here -->
+      <!-- after reload, the item.raw is a number, so we need to check if it is an object -->
       <TagChip
+        v-if="typeof item.raw === 'object'"
         v-bind="props"
         :tag="item.raw"
         small
@@ -52,6 +54,13 @@
         :show-class="singleTag"
         @remove="unselect(item.raw.pk)"
       ></TagChip>
+      <v-chip v-else v-bind="props">
+        <v-progress-circular
+          indeterminate
+          size="16"
+          width="1"
+        ></v-progress-circular>
+      </v-chip>
     </template>
     <template #prepend v-if="tooltip">
       <v-tooltip location="bottom" max-width="480px">
@@ -79,9 +88,9 @@
 </template>
 
 <script>
-import cancellation from "@/mixins/cancellation";
-import TagChip from "@/components/tags/TagChip";
 import AddTagButton from "@/components/tags/AddTagButton.vue";
+import TagChip from "@/components/tags/TagChip";
+import cancellation from "@/mixins/cancellation";
 
 export default {
   name: "TagSelector",

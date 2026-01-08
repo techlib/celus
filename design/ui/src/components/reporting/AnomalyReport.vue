@@ -104,7 +104,7 @@ cs:
           :platforms="anomalyPlatforms"
           v-model="selectedPlatform"
           :label="t('platform')"
-          :return-object="true"
+          return-object
         ></PlatformSelector>
       </v-col>
       <v-col cols="12" sm="6" md="4" lg="3">

@@ -31,16 +31,14 @@ cs:
         <v-row>
           <v-spacer></v-spacer>
           <v-col md="4" cols="12">
-            <v-autocomplete
+            <PlatformSelector
+              :platforms="filteredPlatforms"
               v-model="filterPlatforms"
               :label="$t('title_fields.platforms')"
-              :items="filteredPlatforms"
-              item-value="pk"
-              item-title="name"
+              @update:modelValue="page = 1"
               multiple
-              clearable
-              clear-icon="fas fa-times"
-            ></v-autocomplete>
+              :badge="false"
+            ></PlatformSelector>
           </v-col>
           <v-col md="4" cols="12">
             <v-autocomplete
@@ -357,18 +355,19 @@ cs:
 </template>
 
 <script>
-import debounce from "lodash/debounce";
-import { mapActions, mapGetters, mapState } from "vuex";
-import axios from "axios";
-import AccessLogList from "./AccessLogList";
-import { isoDateTimeFormat, isoDateTimeFormatSpans } from "../libs/dates";
 import ManualUploadState from "@/components/ManualUploadState";
-import { userToString } from "../libs/user";
 import MDUChart from "@/components/MDUChart";
-import cancellation from "@/mixins/cancellation";
-import stateTracking from "@/mixins/stateTracking";
 import TableCustomSort from "@/components/tables/TableCustomSort";
 import MduHeatMap from "@/components/util/MduHeatMap";
+import cancellation from "@/mixins/cancellation";
+import stateTracking from "@/mixins/stateTracking";
+import axios from "axios";
+import debounce from "lodash/debounce";
+import { mapActions, mapGetters, mapState } from "vuex";
+import { isoDateTimeFormat, isoDateTimeFormatSpans } from "../libs/dates";
+import { userToString } from "../libs/user";
+import AccessLogList from "./AccessLogList";
+import PlatformSelector from "./selectors/PlatformSelector.vue";
 
 export default {
   name: "ManualUploadListTable",
@@ -381,6 +380,7 @@ export default {
     AccessLogList,
     TableCustomSort,
     MduHeatMap,
+    PlatformSelector,
   },
 
   data() {

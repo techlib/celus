@@ -114,22 +114,18 @@ cs:
         ></MonthEntry>
       </v-col>
       <v-col cols="auto">
-        <v-autocomplete
+        <PlatformSelector
           style="min-width: 220px"
-          :items="platformList"
+          :platforms="platformList"
           v-model="filterPlatforms"
           :label="$t('filter.platforms')"
           :loading="loadingPlatforms"
           @update:modelValue="page = 1"
           return-object
           multiple
-          closable-chips
-          chips
-          small-chips
-          :item-title="(item) => item.short_name || item.name"
-          item-value="pk"
           height="2.0rem"
-        ></v-autocomplete>
+        >
+        </PlatformSelector>
       </v-col>
     </v-row>
     <v-row>
@@ -277,16 +273,17 @@ cs:
 </template>
 
 <script>
-import cancellation from "@/mixins/cancellation";
-import { mapActions, mapGetters } from "vuex";
+import SushiFetchIntentionsListWidget from "@/components/sushi/SushiFetchIntentionsListWidget";
+import CheckMark from "@/components/util/CheckMark";
+import MonthEntry from "@/components/util/MonthEntry";
 import {
   isoDateTimeFormatSpans,
   parseDateTime,
   ymDateFormat,
 } from "@/libs/dates";
-import CheckMark from "@/components/util/CheckMark";
-import MonthEntry from "@/components/util/MonthEntry";
-import SushiFetchIntentionsListWidget from "@/components/sushi/SushiFetchIntentionsListWidget";
+import cancellation from "@/mixins/cancellation";
+import { mapActions, mapGetters } from "vuex";
+import PlatformSelector from "./selectors/PlatformSelector.vue";
 import TableCustomSort from "./tables/TableCustomSort.vue";
 
 export default {
@@ -298,6 +295,7 @@ export default {
     CheckMark,
     MonthEntry,
     TableCustomSort,
+    PlatformSelector,
   },
 
   props: {

@@ -28,10 +28,27 @@ cs:
       clearable
       clear-icon="fa fa-times"
       :loading="loading"
-      hide-selected
+      :hide-selected="dimension !== 'platform'"
+      :custom-filter="dimension !== 'platform' ? null : platformSearchFilter"
     >
       <template v-slot:item="{ props, item }">
-        <v-list-item v-bind="props" :title="item.raw.text"></v-list-item>
+        <v-list-item
+          v-if="dimension !== 'platform'"
+          v-bind="props"
+          :title="item.raw.text"
+        ></v-list-item>
+        <v-list-item v-else v-bind="props" :title="item.raw.text">
+          <template #prepend>
+            <v-checkbox-btn
+              class="ml-n3"
+              color="primary"
+              :model-value="selectedValues.includes(item.raw[dimension])"
+            ></v-checkbox-btn>
+          </template>
+          <v-list-item-subtitle class="text-caption">
+            {{ item.raw.short_name }}
+          </v-list-item-subtitle>
+        </v-list-item>
       </template>
       <template v-slot:chip="{ props, item }">
         <v-chip
@@ -235,12 +252,23 @@ export default {
       this.$emit("update:modelValue", this.selectedValues);
       this.search = ""; // reset search so that it does not hang around
     },
+    platformSearchFilter(itemTitle, queryText, item) {
+      const query = (queryText ?? "").toString().toLowerCase();
+      if (query === "") return true;
+      const text = (item?.raw?.text ?? "").toString().toLowerCase();
+      const shortName = (item?.raw?.short_name ?? "").toString().toLowerCase();
+      return text.includes(query) || shortName.includes(query);
+    },
     async updateTranslator() {
       if (this.translator) {
         await this.translator.prepareTranslation(
           this.possibleValues.map((item) => item[this.dimension]),
         );
         this.possibleValues.forEach((item) => {
+          const rec = this.translator.translateKey(item[this.dimension]);
+          if (rec && rec.short_name != null) {
+            item.short_name = rec.short_name;
+          }
           item.text =
             "" +
             (this.translator.translateKeyToString(

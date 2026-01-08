@@ -335,7 +335,7 @@ cs:
                     :label="$t('platform')"
                     :loading="loadingPlatforms"
                     return-object
-                    class="platform_select"
+                    class="platform_select pt-1"
                     ref="platformField"
                   >
                     <template
@@ -361,7 +361,10 @@ cs:
 
                   <v-tooltip location="bottom" v-if="platformRegistryLink">
                     <template #activator="{ props }">
-                      <span v-bind="props" class="align-self-end mb-5 ms-1">
+                      <span
+                        v-bind="props"
+                        class="align-self-end mb-5 ms-1 mt-2"
+                      >
                         <a
                           target="_blank"
                           :href="`${registryUrlBase}platform/${activePlatform.counter_registry_id}/`"

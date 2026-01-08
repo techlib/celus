@@ -1066,13 +1066,12 @@ import SushiReportIndicator from "@/components/sushi/SushiReportIndicator";
 import UseReportsFromPlatformDialog from "@/components/sushi/UseReportsFromPlatformDialog.vue";
 import SelectAllCheckbox from "@/components/tables/SelectAllCheckbox";
 import CheckMark from "@/components/util/CheckMark";
-import cancellation from "@/mixins/cancellation";
 import { isoDateTimeFormat } from "@/libs/dates";
 import { counterVersionToStr } from "@/libs/sushi";
 import { userToString } from "@/libs/user";
+import cancellation from "@/mixins/cancellation";
 import stateTracking from "@/mixins/stateTracking";
 import axios from "axios";
-import Cookies from "js-cookie";
 import debounce from "lodash/debounce";
 import { mapActions, mapGetters } from "vuex";
 

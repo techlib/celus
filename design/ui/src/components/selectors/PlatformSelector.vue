@@ -6,7 +6,7 @@
   <v-autocomplete
     :items="platforms"
     item-value="pk"
-    item-title="name"
+    :item-title="multiple ? 'short_name' : 'name'"
     :label="shownLabel"
     v-model="selectedPlatform"
     :loading="loading"
@@ -14,19 +14,33 @@
     :custom-filter="filter"
     :height="height"
     ref="platformSelector"
-    clear-icon="fas fa-times"
+    :clear-icon="isClearIcon ? 'fas fa-times' : null"
     density="default"
     :menu-props="{ eager: true }"
     :return-object="returnObject"
+    :multiple="multiple"
+    :chips="multiple"
+    :small-chips="multiple"
+    :closable-chips="multiple"
+    :style="style"
+    :hide-details="hideDetails"
   >
     <template v-slot:item="{ props, item }">
       <v-list-item v-bind="props" title="">
-        <div class="d-flex flex-column justify-lg-start">
-          <ItemBadge :item="item.raw" tag="span"></ItemBadge>
-          <span class="subtitle">
-            {{ item.raw.short_name }}
-          </span>
-        </div>
+        <template #prepend v-if="multiple">
+          <v-checkbox-btn
+            :model-value="isSelected(item.raw)"
+            color="primary"
+            class="ml-n3"
+          ></v-checkbox-btn>
+        </template>
+        <v-list-item-title>
+          <ItemBadge v-if="badge" :item="item.raw" tag="span"></ItemBadge>
+          <span v-else>{{ item.raw.name }}</span>
+        </v-list-item-title>
+        <v-list-item-subtitle class="text-caption">
+          {{ item.raw.short_name }}
+        </v-list-item-subtitle>
       </v-list-item>
     </template>
     <template #prepend-item>
@@ -48,12 +62,16 @@ export default {
 
   props: {
     platforms: { type: Array, required: true },
+    badge: { default: true, type: Boolean },
     loading: { default: false, type: Boolean },
-    modelValue: { default: null, type: [Number, Object] },
+    modelValue: { default: null, type: [Number, Object, Array] },
     label: { default: null, type: String },
     returnObject: { default: false, type: Boolean },
-    dense: { default: false, type: Boolean },
     height: { default: null, type: [Number, String] },
+    isClearIcon: { default: true, type: Boolean },
+    multiple: { default: false, type: Boolean },
+    style: { default: null, type: [String, Object] },
+    hideDetails: { default: false, type: Boolean },
   },
 
   data() {
@@ -81,6 +99,21 @@ export default {
     validate() {
       this.$refs.platformSelector.validate();
     },
+    isSelected(itemRaw) {
+      if (!this.multiple) {
+        return false;
+      }
+      const selected = Array.isArray(this.selectedPlatform)
+        ? this.selectedPlatform
+        : [];
+      const pk = itemRaw?.pk;
+      if (pk == null) {
+        return false;
+      }
+      return this.returnObject
+        ? selected.some((p) => p?.pk === pk)
+        : selected.includes(pk);
+    },
   },
 
   watch: {
@@ -93,10 +126,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.subtitle {
-  font-size: 80%;
-  color: rgba(0, 0, 0, 0.5);
-}
-</style>
