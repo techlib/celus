@@ -52,7 +52,13 @@ cs:
               }}
             </th>
             <td class="pe-2">
-              {{ reportDataSources[sourceId].name }}
+              <v-chip
+                label
+                :base-color="groupColor(reportDataSources[sourceId].group)"
+                variant="tonal"
+              >
+                {{ reportDataSources[sourceId].name }}
+              </v-chip>
             </td>
             <td>
               <ReportPartParams
@@ -77,6 +83,9 @@ cs:
           v-for="(stage, index) in stages"
           :key="stage.name"
           :model-value="index"
+          :base-color="stageColor(stage)"
+          :color="stageColor(stage)"
+          variant="tonal"
         >
           {{ stage.name }}
         </v-tab>
@@ -120,6 +129,7 @@ cs:
 import ReportPartParams from "@/components/special/ReportPartParams";
 import TableCustomSort from "@/components/tables/TableCustomSort";
 import { formatInteger } from "@/libs/numbers";
+import { groupColor } from "@/libs/report-groups";
 import cancellation from "@/mixins/cancellation";
 import cloneDeep from "lodash/cloneDeep";
 import { mapGetters } from "vuex";
@@ -171,6 +181,7 @@ export default {
       selectedStage: this.stages.length - 1,
       palette: ["#000000", "#9C27B0", "#4CAF50", "#3F51B5", "#E91E63"],
       orderBy: [{ key: "total", order: "desc" }],
+      groups: ["#2d5854", "#9C27B0", "#4CAF50", "#3F51B5", "#E91E63"],
     };
   },
 
@@ -282,10 +293,18 @@ export default {
 
   methods: {
     formatInteger,
+    groupColor,
     sourceColor(source) {
       return this.palette[
         this.sourcesInLastStage.indexOf(source) % this.palette.length
       ];
+    },
+    stageColor(stage) {
+      // use success color for the last stage
+      if (stage === this.lastStage) {
+        return "success";
+      }
+      return this.groupColor(stage.group);
     },
   },
 };

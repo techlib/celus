@@ -1,5 +1,13 @@
+import re
+
 from pyparsing import Word, alphanums, alphas, infix_notation, one_of, opAssoc
 from rest_framework import serializers as s
+
+
+def validate_color(value):
+    if not re.match(r"^#[0-9A-Fa-f]{6}$", value):
+        raise s.ValidationError("Invalid color format")
+    return value
 
 
 def formula_parser():
@@ -43,6 +51,7 @@ class ReportDataSourceSerializer(s.Serializer):
     metric = s.CharField(allow_null=True)
     filters = s.DictField(required=False)
     fallbackFor = s.CharField(required=False)
+    group = s.IntegerField(required=False, default=0)
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -58,6 +67,7 @@ class ReportPartStageSerializer(s.Serializer):
     name = s.CharField()
     description = s.CharField(required=False)
     formula = s.CharField(validators=[parse_formula])
+    group = s.IntegerField(required=False, default=0)
 
     def validate(self, attrs):
         attrs = super().validate(attrs)

@@ -10,6 +10,7 @@ dataSources:
       Data_Type:
         - Book
         - Reference_Work
+    group: 1
   - id: tr_b1
     fallbackFor: tr51_b1
     reportType: TR
@@ -17,8 +18,10 @@ dataSources:
     filters:
       Access_Method: Regular
       Data_Type: Book
+    group: 1
   - id: ir51
     reportType: IR51
+    name: IR (COUNTER 5.1)
     metric: Total_Item_Requests
     filters:
       Data_Type:
@@ -28,14 +31,19 @@ dataSources:
         - Interactive_Resource
         - Sound
       Access_Method: Regular
+    group: 2
   - id: ir51_m1
+    name: IR_M1 (COUNTER 5.1)
     reportType: IR51_M1
     metric: Total_Item_Requests
     fallbackFor: ir51
+    group: 2
   - id: ir_m1
+    name: IR_M1 (COUNTER 5)
     reportType: IR_M1
     metric: Total_Item_Requests
     fallbackFor: ir51_m1
+    group: 2
   - id: tr51_j
     reportType: TR51
     metric: Unique_Item_Requests
@@ -64,15 +72,19 @@ parts:
       - id: TR_B1
         name: TR_B1
         formula: tr51_b1 | tr_b1
+        group: 1
       - id: IR_M1_51
         name: IR_M1 (COUNTER 5.1)
         formula: ir51 | ir51_m1
+        group: 2
       - id: IR_M1_5
         name: IR_M1 (COUNTER 5)
         formula: ir_m1
+        group: 2
       - id: IR_M1
         name: IR_M1 (Total)
         formula: IR_M1_51 | IR_M1_5
+        group: 2
       - name: TR_B1 + IR_M1 (Total)
         formula: TR_B1 + IR_M1
   - name: "61B"

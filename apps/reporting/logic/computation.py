@@ -355,12 +355,14 @@ class ReportPartStage:
         id_: str,
         name: str,
         formula: str,
+        group: int,
         description: Optional[str] = None,
     ):
         self.report = report
         self.part = part
         self.id = id_
         self.name = name
+        self.group = group
         self.description = description
         self.formula = formula
         self.parsed_formula = parse_formula(self.formula)
@@ -376,6 +378,7 @@ class ReportPartStage:
             s.validated_data["id"],
             s.validated_data["name"],
             s.validated_data["formula"],
+            s.validated_data.get("group"),
             description=s.validated_data.get("description"),
         )
 
@@ -403,6 +406,7 @@ class ReportDataSource:
         metric: Optional[str],
         filters: Optional[dict] = None,
         fallback_for: Optional[str] = None,
+        group: int = 0,
     ):
         self.report = report
         self.id = id_
@@ -414,6 +418,7 @@ class ReportDataSource:
         # the following are computed data filled in later
         self.fallback_for_report: ReportDataSource = None
         self.report_data_: Optional[pd.DataFrame] = None
+        self.group = group
 
     @classmethod
     def from_dict(cls, data: Dict, report: Report) -> "ReportDataSource":
@@ -427,6 +432,7 @@ class ReportDataSource:
             metric=s.validated_data.get("metric"),
             filters=s.validated_data.get("filters"),
             fallback_for=s.validated_data.get("fallbackFor"),
+            group=s.validated_data.get("group"),
         )
 
     def resolve_report_type(self) -> Optional[ReportType]:

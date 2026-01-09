@@ -8,6 +8,7 @@ class ReportDataSourceSerializer(s.Serializer):
     metric = s.CharField()
     filters = s.DictField()
     fallbackFor = s.CharField(source="fallback_for")
+    group = s.IntegerField()
 
 
 class ReportPartStageSerializer(s.Serializer):
@@ -16,6 +17,7 @@ class ReportPartStageSerializer(s.Serializer):
     description = s.CharField()
     formula = s.CharField()
     usedDataSources = s.ListField(source="get_used_data_sources")
+    group = s.IntegerField()
 
 
 class ReportPartSerializer(s.Serializer):

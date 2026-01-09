@@ -8,9 +8,11 @@ dataSources:
     filters:
       Access_Method: Regular
       Data_Type: Book
+    group: 1
   - id: ir_m1
     reportType: IR_M1
     metric: Total_Item_Requests
+    group: 2
   - id: tr_j
     reportType: TR
     metric: Unique_Title_Requests
@@ -28,8 +30,10 @@ parts:
       - id: TR_B1
         name: TR
         formula: tr_b1
+        group: 1
       - name: IR_M1
         formula: ir_m1
+        group: 2
       - name: TR + IR_M1
         formula: TR_B1 + IR_M1
   - name: "61B"
