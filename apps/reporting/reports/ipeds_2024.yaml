@@ -73,7 +73,7 @@ parts:
       - id: IR_M1
         name: IR_M1 (Total)
         formula: IR_M1_51 | IR_M1_5
-      - name: TR_B1 + IR_M1
+      - name: TR_B1 + IR_M1 (Total)
         formula: TR_B1 + IR_M1
   - name: "61B"
     description: E-serials Usage
