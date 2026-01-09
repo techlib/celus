@@ -947,9 +947,6 @@ AUTO_HARVESTING_PROBABILITIES = config(
     "AUTO_HARVESTING_PROBABILITIES", cast=Csv(float), default="0.5, 0.75, 0.875, 0.95, 1.0"
 )
 
-# item support
-ENABLE_ITEMS = config("ENABLE_ITEMS", cast=bool, default=True)
-
 # maximum number of columns allowed in reporting queries
 REPORTING_MAXIMUM_POSSIBLE_COLUMNS = config(
     "REPORTINGMAXIMUM_POSSIBLE_COLUMNS", cast=int, default=200
@@ -1158,7 +1155,6 @@ EXPORTED_SETTINGS = [
     "CLICKHOUSE_EXPORT_HOST",
     "CONSORTIAL_INSTALLATION",
     "CONTACT_EMAIL",
-    "ENABLE_ITEMS",
     "ENABLE_RAW_DATA_IMPORT",
     "EXPORT_DELETING_PERIOD",
     "EXTERNAL_REGISTRATION_URL",

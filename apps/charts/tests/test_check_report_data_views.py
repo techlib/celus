@@ -14,12 +14,7 @@ from charts.models import (
 
 @pytest.mark.django_db
 class TestCheckReportDataViews:
-    @pytest.mark.parametrize(
-        "items_enabled,count",
-        ((True, len(COUNTER_REPORT_DATA_VIEWS)), (False, len(COUNTER_REPORT_DATA_VIEWS) - 4)),
-    )
-    def test_trigger(self, settings, items_enabled, count):
-        settings.ENABLE_ITEMS = items_enabled
+    def test_trigger(self):
         ChartDefinitionFactory(is_generic=True)
         assert ReportViewToChartType.objects.count() == 0
 
@@ -30,7 +25,7 @@ class TestCheckReportDataViews:
         call_command("check_report_type_dimensions", "--fix-it")
         call_command("check_report_data_views", "--fix-it")
 
-        assert ReportDataView.objects.count() == count
+        assert ReportDataView.objects.count() == len(COUNTER_REPORT_DATA_VIEWS)
         assert ReportViewToChartType.objects.count() == 0
 
         jr1_rdv = ReportDataView.objects.get(short_name="JR1")
@@ -78,8 +73,7 @@ class TestCheckReportDataViews:
         assert not tr_jr1_rdv.dimension_filters.filter(dimension=extra_dim).exists()
         assert not dr_d1_rdv.dimension_filters.filter(dimension=extra_dim).exists()
 
-    def test_c5_to_c51_charts(self, settings):
-        settings.ENABLE_ITEMS = False
+    def test_c5_to_c51_charts(self):
         ChartDefinitionFactory(is_generic=True)
         chart1 = ChartDefinitionFactory(is_generic=False)
         chart2 = ChartDefinitionFactory(is_generic=False)
@@ -97,7 +91,7 @@ class TestCheckReportDataViews:
             is_generic=True, primary_dimension=section_type, primary_implicit_dimension=None
         )
 
-        assert ReportDataView.objects.count() == 38
+        assert ReportDataView.objects.count() == len(COUNTER_REPORT_DATA_VIEWS)
         assert ReportViewToChartType.objects.count() == 0
 
         tr = ReportDataView.objects.get(base_report_type__short_name="TR", short_name="TR")
@@ -133,7 +127,7 @@ class TestCheckReportDataViews:
 
         call_command("link_charts_for_c51_based_on_c5", "--fix-it")
 
-        assert ReportDataView.objects.count() == 38
+        assert ReportDataView.objects.count() == len(COUNTER_REPORT_DATA_VIEWS)
         assert ReportViewToChartType.objects.count() == 10
 
         tr.refresh_from_db()

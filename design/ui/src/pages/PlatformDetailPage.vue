@@ -222,7 +222,7 @@ cs:
           <v-icon class="mr-2">fa fa-bars</v-icon>
           <span>{{ $t("titles") }}</span>
         </v-tab>
-        <v-tab value="items" v-if="platform && enableItems">
+        <v-tab value="items" v-if="platform">
           <v-badge
             color="error"
             dot
@@ -286,7 +286,7 @@ cs:
             </v-container>
           </section>
         </v-window-item>
-        <v-window-item value="items" v-if="platform && enableItems">
+        <v-window-item value="items" v-if="platform">
           <InterestGroupSelector class="px-4"></InterestGroupSelector>
           <ItemList
             :organization-id="selectedOrganizationId"
@@ -541,7 +541,6 @@ export default {
       showAdminStuff: "showAdminStuff",
       organizationSelected: "organizationSelected",
       clickhouseQueryActive: "clickhouseQueryActive",
-      enableItems: "enableItems",
     }),
     ...mapGetters("interest", {
       activeInterestGroups: "selectedGroupObjects",
@@ -631,11 +630,7 @@ export default {
       return this.platform || this.unconnectedPlatform;
     },
     exportableReportCodes() {
-      let out = ["PR", "DR", "TR", "IR_M1"];
-      if (this.enableItems) {
-        out.push("IR");
-      }
-      return out;
+      return ["PR", "DR", "TR", "IR_M1", "IR"];
     },
     exportableCounterReportTypes5() {
       return this.exportableCounterReportTypes(5);

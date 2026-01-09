@@ -76,11 +76,7 @@ ChartDefinitions are properly defined (with correct dimensions, names, filters, 
         stats = Counter()
         fix_it = options["fix_it"]
 
-        reports_to_check = list(COUNTER_REPORTS)
-        if not settings.ENABLE_ITEMS:
-            reports_to_check = [r for r in reports_to_check if r[2] != "IR"]
-
-        for version, rt_short_name, crt_code, name in reports_to_check:
+        for version, rt_short_name, crt_code, name in COUNTER_REPORTS:
             parser_key = rf"static\.counter{version}\.{crt_code}\.Tabular"
             if parsers := get_parsers([parser_key]):
                 parser = parsers[0][1]

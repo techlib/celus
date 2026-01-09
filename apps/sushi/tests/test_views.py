@@ -1471,10 +1471,9 @@ class TestSushiCredentialsViewSet:
             == creds_dict["counter_reports_long"][0]["code"]
         )
 
-    @pytest.mark.parametrize("items_enabled", [True, False])
     @pytest.mark.parametrize("whitelisted", [True, False])
     def test_clone_to_newer_with_whitelisted_report_type(
-        self, clients, counter_report_types, platforms, settings, items_enabled, whitelisted
+        self, clients, counter_report_types, platforms, whitelisted
     ):
         """
         Test that cloning credentials which have an IR_M1 report type
@@ -1488,7 +1487,6 @@ class TestSushiCredentialsViewSet:
         ir51 = counter_report_types["ir51"]
         ir51.requires_whitelisting = True
         ir51.save()
-        settings.ENABLE_ITEMS = items_enabled
 
         cr = CredentialsFactory(
             counter_version=5,

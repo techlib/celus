@@ -1,7 +1,6 @@
 import logging
 from collections import Counter
 
-from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db.transaction import atomic
 from logs.models import Dimension, ReportType
@@ -26,17 +25,7 @@ Checks that basic COUNTER ReportDataViews are properly defined (with correct nam
 
         report_type_names_map = {e.short_name: e for e in ReportType.objects.filter(source=None)}
 
-        if settings.ENABLE_ITEMS:
-            crdvs = COUNTER_REPORT_DATA_VIEWS
-        else:
-            crdvs = [
-                e
-                for e in COUNTER_REPORT_DATA_VIEWS
-                if e.short_name not in ["IR", "IR_A1", "IR_M1"]
-                or e.base_report_type_short_name == "IR_M1"
-            ]
-
-        for crdv in crdvs:
+        for crdv in COUNTER_REPORT_DATA_VIEWS:
             # check the report-data-view
             if rt := report_type_names_map.get(crdv.base_report_type_short_name):
                 pass
@@ -138,7 +127,9 @@ Checks that basic COUNTER ReportDataViews are properly defined (with correct nam
                 base_report_type__counterreporttype__isnull=False
             )
         }
-        in_definition = {(e.base_report_type_short_name, e.short_name) for e in crdvs}
+        in_definition = {
+            (e.base_report_type_short_name, e.short_name) for e in COUNTER_REPORT_DATA_VIEWS
+        }
         extras = set(existing.keys()) - in_definition
         if extras:
             logger.warning("Extra COUNTER ReportDataViews detected!")

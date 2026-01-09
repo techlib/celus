@@ -248,7 +248,7 @@ cs:
       class="mt-1"
     >
       <v-tab value="charts">{{ $t("charts") }}</v-tab>
-      <v-tab value="items" v-if="enableItems">{{ $t("labels.items") }}</v-tab>
+      <v-tab value="items">{{ $t("labels.items") }}</v-tab>
     </v-tabs>
     <v-tabs-window v-model="tab" class="platform-page">
       <v-tabs-window-item value="charts">
@@ -278,7 +278,7 @@ cs:
           </CounterChartSet>
         </v-container>
       </v-tabs-window-item>
-      <v-tabs-window-item value="items" v-if="enableItems">
+      <v-tabs-window-item value="items">
         <InterestGroupSelector class="px-4"></InterestGroupSelector>
         <ItemList
           :organization-id="selectedOrganization.pk"
@@ -344,7 +344,6 @@ export default {
       selectedOrganization: "selectedOrganization",
       dateRangeStart: "dateRangeStartText",
       dateRangeEnd: "dateRangeEndText",
-      enableItems: "enableItems",
     }),
     ...mapGetters("interest", {
       activeInterestGroups: "selectedGroupObjects",

@@ -58,8 +58,6 @@ class Command(BaseCommand):
             changed = False
             rep_code = convert_short_name(rep_code, cver)
 
-            # TODO these lines can be simplified once we remove ENABLE_ITEMS option
-            # and Item Reports became mandatory
             if not (rt := code_to_rt.get(rep_code)):
                 logger.warning("Can't find report type with short name '%s'", rep_code)
                 continue

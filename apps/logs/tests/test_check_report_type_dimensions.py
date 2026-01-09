@@ -8,8 +8,7 @@ from logs.models import ReportType
 
 @pytest.mark.django_db
 class TestCheckReportTypeDimensions:
-    def test_with_items_enabled(self, settings):
-        settings.ENABLE_ITEMS = True
+    def test_basic(self):
         assert ReportType.objects.count() == 0, "no report types"
         call_command("check_report_type_dimensions", "--fix-it")
         assert ReportType.objects.count() == len(COUNTER_REPORTS), "all counter report types added"
@@ -54,8 +53,7 @@ class TestCheckReportTypeDimensions:
             )
         ), "others should use titles"
 
-    def test_whitelisting(self, settings):
-        settings.ENABLE_ITEMS = True
+    def test_whitelisting(self):
         assert ReportType.objects.count() == 0, "no report types"
         call_command("check_report_type_dimensions", "--fix-it")
         ir51 = CounterReportType.objects.get(code="IR", counter_version=51)
@@ -72,50 +70,6 @@ class TestCheckReportTypeDimensions:
         call_command("check_report_type_dimensions", "--fix-it")
         ir51.refresh_from_db()
         assert ir51.requires_whitelisting
-
-    def test_with_items_disabled(self, settings):
-        settings.ENABLE_ITEMS = False
-        assert ReportType.objects.count() == 0, "no report types"
-        call_command("check_report_type_dimensions", "--fix-it")
-        assert ReportType.objects.count() == len(COUNTER_REPORTS) - 1, "IR51 not added"
-        assert not ReportType.objects.filter(short_name="IR").exists(), (
-            "IR not added (excluded for C5)"
-        )
-        assert not ReportType.objects.filter(short_name="IR51").exists(), "IR51 not added"
-        assert not ReportType.objects.get(short_name="TR51").uses_items
-        assert ReportType.objects.get(short_name="TR51").uses_titles
-        assert not ReportType.objects.get(short_name="TR").uses_items
-        assert ReportType.objects.get(short_name="TR").uses_titles
-        assert not ReportType.objects.get(short_name="IR_M1").uses_titles
-        assert ReportType.objects.get(short_name="IR_M1").uses_items
-        assert not ReportType.objects.get(short_name="IR51_M1").uses_titles
-        assert ReportType.objects.get(short_name="IR51_M1").uses_items
-
-        # check that only item report types use items
-        item_short_names = ["IR51", "IR_M1", "IR51_M1"]
-        assert all(
-            ReportType.objects.filter(short_name__in=item_short_names).values_list(
-                "uses_items", flat=True
-            )
-        ), "only IR_M1 and IR51 use items"
-        assert not any(
-            ReportType.objects.exclude(short_name__in=item_short_names).values_list(
-                "uses_items", flat=True
-            )
-        ), "others should not use items"
-
-        # check that non-title report types don't use titles and other do
-        non_title_short_names = ["PR", "PR1", "PR51", "IR_M1", "IR51_M1"]
-        assert not any(
-            ReportType.objects.filter(short_name__in=non_title_short_names).values_list(
-                "uses_titles", flat=True
-            )
-        ), "PR, PR1 and IR_M1 should not use titles"
-        assert all(
-            ReportType.objects.exclude(short_name__in=non_title_short_names).values_list(
-                "uses_titles", flat=True
-            )
-        ), "others should use titles"
 
     def test_metric_order_c5_c51(self):
         CounterReportTypeFactory(

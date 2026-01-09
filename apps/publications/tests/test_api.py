@@ -453,9 +453,7 @@ class TestPlatformAPI:
         counter_report_types,
         tr_requires_whitelisting,
         tr_whitelisted_in_kb,
-        settings,
     ):
-        settings.ENABLE_ITEMS = True
         tr = counter_report_types["tr"]
         tr.requires_whitelisting = tr_requires_whitelisting
         tr.save()
