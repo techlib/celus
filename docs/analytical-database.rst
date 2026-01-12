@@ -40,6 +40,7 @@ Each table has the same basic structure, with some report-specific columns. The 
 - ``organization__name`` (``string``) - the name of the organization that the report belongs to
 - ``platform_id`` (``integer``) - internal CELUS id of the platform that the report belongs to
 - ``platform__name`` (``string``) - the name of the platform that the report belongs to
+- ``platform__counter_registry_id`` (``string``) - the COUNTER registry ID of the platform, when available.
 - ``date`` (``date``) - the date of the usage
 - ``metric_id`` (``integer``) - internal CELUS id of the metric that the report belongs to
 - ``metric__short_name`` (``string``) - the short name of the metric, for COUNTER matches the COUNTER metric name
