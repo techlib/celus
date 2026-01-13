@@ -11,7 +11,7 @@ from core.logic.dates import date_filter_from_params, month_end
 from core.logic.type_conversion import to_bool
 from core.logic.util import text_hash
 from core.models import DataSource
-from core.permissions import SuperuserOrAdminPermission
+from core.permissions import ConsortialAdminUpdatePermission, SuperuserOrAdminPermission
 from core.tasks import async_mail_customer_care_admins
 from dal import autocomplete
 from django.conf import settings
@@ -35,7 +35,7 @@ from logs.models import (
 )
 from pycountry import subdivisions
 from recache.util import recache_queryset
-from rest_framework import status
+from rest_framework import mixins, status
 from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
@@ -52,6 +52,7 @@ from .models import COUNTRIES, Organization, UserOrganization
 from .serializers import (
     GroupedHarvestReportSerializer,
     HarvestReportSerializer,
+    OrganizationEditSerializer,
     OrganizationListSerializer,
     OrganizationSerializer,
     OrganizationSimpleSerializer,
@@ -60,8 +61,9 @@ from .serializers import (
 logger = logging.getLogger(__name__)
 
 
-class OrganizationViewSet(ReadOnlyModelViewSet):
+class OrganizationViewSet(mixins.UpdateModelMixin, ReadOnlyModelViewSet):
     serializer_class = OrganizationListSerializer
+    permission_classes = [ConsortialAdminUpdatePermission]
     histogram_bins = [
         (0, 0),
         (1, 1),
@@ -108,6 +110,13 @@ class OrganizationViewSet(ReadOnlyModelViewSet):
             .order_by("name")
             .prefetch_related("organizationaltname_set")
         )
+
+    def get_serializer_class(self):
+        if self.action in ("update", "partial_update"):
+            return OrganizationEditSerializer
+        if self.action == "retrieve":
+            return OrganizationSerializer
+        return super().get_serializer_class()
 
     @action(detail=True, url_path="sushi-credentials-versions")
     def sushi_credentials_versions(self, request, pk):

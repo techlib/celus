@@ -167,3 +167,12 @@ class OwnerPermission(BasePermission):
 
     def has_object_permission(self, request, view, obj):
         return getattr(obj, self.user_attr) == request.user
+
+
+class ConsortialAdminUpdatePermission(IsAuthenticatedWithOptional2FA):
+    def has_object_permission(self, request, view, obj):
+        if not super().has_permission(request, view):
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        return request.user.is_superuser or request.user.is_admin_of_master_organization

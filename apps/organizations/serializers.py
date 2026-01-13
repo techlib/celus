@@ -16,6 +16,7 @@ class OrganizationSerializer(ModelSerializer):
             "ext_id",
             "short_name",
             "name",
+            "description",
             "internal_id",
             "ico",
             "parent",
@@ -53,6 +54,12 @@ class GroupedHarvestReportSerializer(HarvestReportSerializer):
     pass
 
 
+class OrganizationEditSerializer(ModelSerializer):
+    class Meta:
+        model = Organization
+        fields = ("description",)
+
+
 class OrganizationListSerializer(ModelSerializer):
     is_admin = BooleanField(read_only=True)
     is_member = BooleanField(read_only=True)
@@ -68,6 +75,7 @@ class OrganizationListSerializer(ModelSerializer):
             "ext_id",
             "short_name",
             "name",
+            "description",
             "alt_names",
             "internal_id",
             "ico",

@@ -66,6 +66,9 @@ class Organization(MPTTModel):
     isni = models.CharField(
         max_length=ISNI_LENGTH, validators=[isni_validator], default="", blank=True
     )
+    description = models.TextField(
+        blank=True, default="", help_text="Text description of the organization"
+    )
 
     class Meta:
         ordering = ("name",)

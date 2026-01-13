@@ -7,6 +7,7 @@ en:
   cant_be_empty: Alias can't be empty.
   aliases_tooltip: When importing usage data for multiple organizations from one file, aliases serve as alternative names for the organization.
   add_new_alias: Add new alias
+  no_description: Enter description
 
 cs:
   aliases: Aliasy
@@ -14,6 +15,7 @@ cs:
   cant_be_empty: Alias nemůže být prázdný.
   aliases_tooltip: Při importu dat pro více organizací z jednoho souboru slouží aliasy jako alternativní názvy pro organizaci.
   add_new_alias: Přidat nový alias
+  no_description: Zadejte popis
 </i18n>
 
 <template>
@@ -67,6 +69,46 @@ cs:
               </div>
             </v-col>
             <v-col>
+              <div class="mt-5 ml-4">
+                <span class="sc caption font-weight-bold opacity-70">{{
+                  $t("labels.description")
+                }}</span>
+                <div class="d-flex align-center description-row">
+                  <v-text-field
+                    v-if="descriptionEditing[item.pk]"
+                    class="description-field"
+                    density="compact"
+                    variant="underlined"
+                    hide-details
+                    :ref="`descriptionField-${item.pk}`"
+                    v-model="descriptionEdit[item.pk]"
+                    @keydown.enter="saveDescription(item)"
+                  ></v-text-field>
+                  <span
+                    v-else
+                    class="description"
+                    :class="{ 'text-disabled': !item.description }"
+                    >{{
+                      item.description ? item.description : $t("no_description")
+                    }}</span
+                  >
+                  <v-icon
+                    size="x-small"
+                    class="ml-6 mr-5 description-edit-icon"
+                    color="primary"
+                    @click="
+                      descriptionEditing[item.pk]
+                        ? saveDescription(item)
+                        : editDescription(item)
+                    "
+                    >{{
+                      descriptionEditing[item.pk]
+                        ? "fas fa-floppy-disk"
+                        : "fas fa-edit"
+                    }}</v-icon
+                  >
+                </div>
+              </div>
               <v-list>
                 <v-list-subheader class="sc caption font-weight-bold">
                   <v-tooltip location="bottom">
@@ -214,6 +256,9 @@ export default {
       loadingCreate: {},
       loadingDelete: {},
       createForms: {},
+      descriptionEdit: {},
+      descriptionEditing: {},
+      descriptionLoading: {},
     };
   },
 
@@ -297,6 +342,37 @@ export default {
           "organization",
           this.organizations.map((item) => item.pk),
         );
+      }
+    },
+    editDescription(item) {
+      const orgId = item.pk;
+      this.descriptionEdit[orgId] = item.description ?? "";
+      this.descriptionEditing[orgId] = true;
+      this.$nextTick(() => {
+        const field = this.$refs[`descriptionField-${orgId}`];
+        if (field && typeof field.focus === "function") {
+          field.focus();
+        } else if (field?.$el?.querySelector) {
+          field.$el.querySelector("input,textarea")?.focus?.();
+        }
+      });
+    },
+    async saveDescription(item) {
+      const orgId = item.pk;
+      if (this.descriptionEditing[orgId]) {
+        this.descriptionLoading[orgId] = true;
+        const result = await this.http({
+          url: `/api/organization/${orgId}/`,
+          method: "patch",
+          data: { description: this.descriptionEdit[orgId] ?? "" },
+        });
+        this.descriptionLoading[orgId] = false;
+        if (result.error) {
+          return;
+        }
+        this.descriptionEditing[orgId] = false;
+        await this.loadOrganizations();
+        return;
       }
     },
     async deleteAlias(organization_pk, alias_pk) {
@@ -384,3 +460,25 @@ export default {
   },
 };
 </script>
+
+<style lang="scss" scoped>
+.description-row {
+  min-height: 40px;
+}
+
+.description-field {
+  flex: 1;
+}
+
+.description-edit-icon {
+  align-self: center;
+}
+
+.description {
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0.0094rem;
+  line-height: 1.5;
+  flex: 1;
+}
+</style>

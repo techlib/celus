@@ -93,6 +93,49 @@ class TestOrganizationAPI:
             {"pk": a1.pk, "name": "Alt1"},
             {"pk": a2.pk, "name": "Alt2"},
         ]
+        assert "description" in data[4]
+
+    @pytest.mark.parametrize(
+        ["user_key", "expected_status", "expects_in_list"],
+        (
+            ("master_admin", 200, True),
+            ("su", 200, True),
+            ("master_user", 403, True),
+            ("admin2", 403, True),
+            ("user2", 403, True),
+            ("admin1", 404, False),
+            ("user1", 404, False),
+        ),
+    )
+    def test_update_description(
+        self, basic1, clients, organizations, user_key, expected_status, expects_in_list
+    ):
+        org = organizations["standalone"]
+        org.description = "Original description"
+        org.save()
+
+        resp = clients[user_key].patch(
+            reverse("organization-detail", args=[org.pk]),
+            {"description": "Test description"},
+            content_type="application/json",
+        )
+        assert resp.status_code == expected_status
+
+        org.refresh_from_db()
+        if expected_status == 200:
+            assert org.description == "Test description"
+        else:
+            assert org.description == "Original description"
+
+        list_resp = clients[user_key].get(reverse("organization-list"))
+        assert list_resp.status_code == 200
+        data = list_resp.json()
+        in_list = any(e["pk"] == org.pk for e in data)
+        assert in_list is expects_in_list
+        if expects_in_list:
+            item = next(e for e in data if e["pk"] == org.pk)
+            expected_desc = "Test description" if expected_status == 200 else "Original description"
+            assert item["description"] == expected_desc
 
     def test_authorized_user_no_authorization_detail(self, authenticated_client, organizations):
         """
