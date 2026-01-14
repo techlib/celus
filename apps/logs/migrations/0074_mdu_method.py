@@ -54,7 +54,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="manualdataupload",
             constraint=models.CheckConstraint(
-                check=models.Q(
+                condition=models.Q(
                     ("method__in", ["counter", "celus"]),
                     ("report_type__isnull", True),
                     _negated=True,

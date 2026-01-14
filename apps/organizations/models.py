@@ -239,7 +239,7 @@ class UserOrganization(models.Model):
         constraints = [
             UniqueConstraint(fields=["user", "organization"], name="unique_user_organization"),
             CheckConstraint(
-                check=~(models.Q(is_admin=False) & models.Q(can_impersonate=True)),
+                condition=~(models.Q(is_admin=False) & models.Q(can_impersonate=True)),
                 name="user_org_non_admins_cant_impersonate",
             ),
         ]

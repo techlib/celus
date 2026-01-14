@@ -375,7 +375,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="tagclass",
             constraint=models.CheckConstraint(
-                check=models.Q(
+                condition=models.Q(
                     models.Q(
                         models.Q(("can_modify", 50), ("can_create_tags", 50), _connector="OR"),
                         ("owner__isnull", False),
@@ -392,7 +392,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="tagclass",
             constraint=models.CheckConstraint(
-                check=models.Q(
+                condition=models.Q(
                     models.Q(
                         models.Q(
                             ("can_create_tags__in", [20, 30]),
@@ -420,7 +420,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="tag",
             constraint=models.CheckConstraint(
-                check=models.Q(
+                condition=models.Q(
                     models.Q(
                         models.Q(("can_see", 50), ("can_assign", 50), _connector="OR"),
                         ("owner__isnull", False),
@@ -437,7 +437,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="tag",
             constraint=models.CheckConstraint(
-                check=models.Q(
+                condition=models.Q(
                     models.Q(
                         models.Q(
                             ("can_see__in", [20, 30]), ("can_assign__in", [20, 30]), _connector="OR"

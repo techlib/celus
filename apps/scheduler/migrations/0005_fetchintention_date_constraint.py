@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="fetchintention",
             constraint=models.CheckConstraint(
-                check=models.Q(start_date__lt=django.db.models.expressions.F("end_date")),
+                condition=models.Q(start_date__lt=django.db.models.expressions.F("end_date")),
                 name="timeline",
             ),
         )

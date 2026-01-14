@@ -941,7 +941,7 @@ class ManualDataUpload(SourceFileMixin, models.Model):
     class Meta:
         constraints = (
             models.CheckConstraint(
-                check=~(models.Q(method=MduMethod.CELUS) & models.Q(report_type__isnull=True)),
+                condition=~(models.Q(method=MduMethod.CELUS) & models.Q(report_type__isnull=True)),
                 name="celus-needs-report-type",
             ),
         )
@@ -1422,7 +1422,7 @@ class FlexibleReport(models.Model):
     class Meta:
         constraints = (
             models.CheckConstraint(
-                check=(
+                condition=(
                     ~(
                         models.Q(owner__isnull=False) & models.Q(owner_organization__isnull=False)
                     )  # not owner and owner_organization

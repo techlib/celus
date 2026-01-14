@@ -19,7 +19,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="platform",
             constraint=models.CheckConstraint(
-                check=models.Q(
+                condition=models.Q(
                     models.Q(("source", None), ("ext_id", None)),
                     models.Q(("source", None), _negated=True),
                     _connector="OR",

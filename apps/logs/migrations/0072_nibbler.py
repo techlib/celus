@@ -23,7 +23,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="manualdataupload",
             constraint=models.CheckConstraint(
-                check=models.Q(
+                condition=models.Q(
                     ("use_nibbler", False), ("report_type__isnull", True), _negated=True
                 ),
                 name="non-nibbler-needs-report-type",

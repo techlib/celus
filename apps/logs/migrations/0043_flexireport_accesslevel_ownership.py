@@ -22,7 +22,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="flexiblereport",
             constraint=models.CheckConstraint(
-                check=models.Q(
+                condition=models.Q(
                     ("owner__isnull", False), ("owner_organization__isnull", False), _negated=True
                 ),
                 name="only-one-owner-field",

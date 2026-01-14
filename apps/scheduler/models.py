@@ -421,7 +421,9 @@ class FetchIntention(models.Model):
 
     class Meta:
         constraints = (
-            CheckConstraint(check=models.Q(start_date__lt=models.F("end_date")), name="timeline"),
+            CheckConstraint(
+                condition=models.Q(start_date__lt=models.F("end_date")), name="timeline"
+            ),
             UniqueConstraint(
                 fields=["queue_id"],
                 name="only_one_unprocessed_within_queue",
@@ -1119,7 +1121,7 @@ class Automatic(models.Model):
 
     class Meta:
         constraints = (
-            CheckConstraint(check=models.Q(month__day=1), name="fist_month_day"),
+            CheckConstraint(condition=models.Q(month__day=1), name="fist_month_day"),
             UniqueConstraint(fields=["month", "organization"], name="unique_month_organization"),
         )
 

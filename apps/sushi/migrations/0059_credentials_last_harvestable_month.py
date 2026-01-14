@@ -44,7 +44,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="counterreportstocredentials",
             constraint=models.CheckConstraint(
-                check=models.Q(
+                condition=models.Q(
                     ("last_harvestable_month_attempt__isnull", False),
                     ("last_harvestable_month_user__isnull", False),
                     _negated=True,

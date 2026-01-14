@@ -140,7 +140,7 @@ class Platform(models.Model):
         constraints = [
             UniqueConstraint(fields=["ext_id", "source"], name="ext_id_source_not_null"),
             CheckConstraint(
-                check=(Q(source=None) & Q(ext_id=None)) | ~Q(source=None),
+                condition=(Q(source=None) & Q(ext_id=None)) | ~Q(source=None),
                 name="if_source_is_null_ext_id_should_be_null",
             ),
             UniqueConstraint(

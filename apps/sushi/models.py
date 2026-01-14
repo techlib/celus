@@ -523,7 +523,7 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
     class Meta:
         constraints = (
             CheckConstraint(
-                check=~(
+                condition=~(
                     models.Q(last_harvestable_month_attempt__isnull=False)
                     & models.Q(last_harvestable_month_user__isnull=False)
                 ),

@@ -39,7 +39,9 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="automatic",
-            constraint=models.CheckConstraint(check=models.Q(month__day=1), name="fist_month_day"),
+            constraint=models.CheckConstraint(
+                condition=models.Q(month__day=1), name="fist_month_day"
+            ),
         ),
         migrations.AddConstraint(
             model_name="automatic",

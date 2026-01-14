@@ -139,7 +139,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="taggingbatch",
             constraint=models.CheckConstraint(
-                check=models.Q(
+                condition=models.Q(
                     models.Q(("state__in", ["imported", "importing", "failed"]), _negated=True),
                     models.Q(("tag__isnull", True), ("tag_class__isnull", False)),
                     models.Q(("tag__isnull", False), ("tag_class__isnull", True)),

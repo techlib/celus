@@ -89,7 +89,7 @@ class DataSource(models.Model):
     class Meta:
         constraints = (
             models.CheckConstraint(
-                check=(
+                condition=(
                     models.Q(type=DATA_SOURCE_TYPE_KNOWLEDGEBASE)
                     & models.Q(token__isnull=False)  # token set
                     & ~models.Q(url__exact="")  # non-empty url

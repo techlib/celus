@@ -185,7 +185,7 @@ class TagClass(CreatedUpdatedMixin, models.Model):
             models.CheckConstraint(
                 # owner must be set if can_modify or can_create_tags is set to OWNER
                 name="tag_class_owner_not_null",
-                check=(
+                condition=(
                     (
                         (
                             Q(can_modify=AccessibleBy.OWNER)
@@ -207,7 +207,7 @@ class TagClass(CreatedUpdatedMixin, models.Model):
                 # owner_org must be set if can_modify or can_create_tags is set to ORG_*
                 # otherwise it must be null
                 name="tag_class_owner_org_not_null",
-                check=(
+                condition=(
                     (
                         (
                             Q(can_create_tags__in=[AccessibleBy.ORG_USERS, AccessibleBy.ORG_ADMINS])
@@ -408,7 +408,7 @@ class Tag(CreatedUpdatedMixin, models.Model):
             models.CheckConstraint(
                 # owner must be set if can_see or can_assign is set to OWNER
                 name="tag_owner_not_null",
-                check=(
+                condition=(
                     (
                         (Q(can_see=AccessibleBy.OWNER) | Q(can_assign=AccessibleBy.OWNER))
                         & Q(owner__isnull=False)
@@ -420,7 +420,7 @@ class Tag(CreatedUpdatedMixin, models.Model):
                 # owner_org must be set if can_see or can_assign is set to ORG_*
                 # otherwise it must be null
                 name="tag_owner_org_not_null",
-                check=(
+                condition=(
                     (
                         (
                             Q(can_see__in=[AccessibleBy.ORG_USERS, AccessibleBy.ORG_ADMINS])
@@ -694,7 +694,7 @@ class TaggingBatch(CreatedUpdatedMixin, models.Model):
                 # imported, importing or failed
                 # in other cases, we do not care about tag or tag_class
                 name="one_of_tag_and_tag_class_not_null",
-                check=(
+                condition=(
                     ~Q(
                         state__in=[
                             TaggingBatchState.IMPORTED,

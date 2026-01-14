@@ -27,7 +27,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="userorganization",
             constraint=models.CheckConstraint(
-                check=models.Q(("is_admin", False), ("can_impersonate", True), _negated=True),
+                condition=models.Q(("is_admin", False), ("can_impersonate", True), _negated=True),
                 name="user_org_non_admins_cant_impersonate",
             ),
         ),
