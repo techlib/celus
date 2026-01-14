@@ -10,6 +10,7 @@ en:
   context_help_tt: Click for a link to the CELUS knowledge base for this page
   click_for_more_info: Click for more information about the release
   knowledge_base: Knowledge base
+  context_help_tt_tooltip: Open CELUS knowledge base
 cs:
   releases: Vydání CELUSu
   email_not_verified: Vaše emailová adresa není ověřená
@@ -17,6 +18,7 @@ cs:
   impersonated: Právě zosobňujete jiného uživatele.
   click_for_more_info: Klikněte pro více informací o vydání
   knowledge_base: Informační báze
+  context_help_tt_tooltip: Otevřít znalostní databázi CELUSu
 </i18n>
 
 <template>
@@ -73,6 +75,22 @@ cs:
         </v-col>
       </v-row>
       <v-spacer></v-spacer>
+      <v-tooltip location="bottom">
+        <template #activator="{ props }">
+          <a
+            href="https://support.celus.net/support/solutions?source=celus-www"
+            target="_blank"
+            v-bind="props"
+            class="mt-n1"
+          >
+            <v-icon color="info" class="help_icon" size="small">
+              fas fa-book-open
+            </v-icon>
+          </a>
+        </template>
+        {{ $t("context_help_tt_tooltip") }}
+      </v-tooltip>
+      <v-spacer :class="showLanguageSelector ? 'mr-4' : ''"></v-spacer>
       <v-select
         v-if="showLanguageSelector"
         v-model="appLanguage"
@@ -117,7 +135,7 @@ cs:
         </v-badge>
         <v-tooltip location="bottom">
           <template v-slot:activator="{ props }">
-            <span v-bind="props" class="align-self-center">
+            <span v-bind="props" class="align-self-center mt-n1">
               <router-link :to="{ name: 'releases' }">
                 <v-badge
                   color="warning"
@@ -502,5 +520,13 @@ img.logow {
   width: max-content !important;
   bottom: -50px !important;
   height: 128px !important;
+}
+
+.help_icon {
+  opacity: 0.5;
+
+  &:hover {
+    opacity: 1;
+  }
 }
 </style>
