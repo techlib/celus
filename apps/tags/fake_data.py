@@ -84,6 +84,7 @@ class TitleTagFactoryExistingTitles(factory.django.DjangoModelFactory):
 class TaggingBatchFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = TaggingBatch
+        skip_postgeneration_save = True
 
     state = TaggingBatchState.INITIAL
     tag_class = None
@@ -103,6 +104,8 @@ class TaggingBatchFactory(factory.django.DjangoModelFactory):
             data_file = ContentFile(f.read())
             data_file.name = "test.csv"
         obj.source_file = data_file
+        if create:
+            obj.save()
         return data_file
 
     @factory.post_generation
@@ -116,6 +119,8 @@ class TaggingBatchFactory(factory.django.DjangoModelFactory):
         data_file = ContentFile(extracted.encode())
         data_file.name = "test.csv"
         obj.source_file = data_file
+        if create:
+            obj.save()
         return data_file
 
 

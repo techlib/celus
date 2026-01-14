@@ -41,6 +41,7 @@ class CounterReportTypeFactory(factory.django.DjangoModelFactory):
 class CredentialsFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = SushiCredentials
+        skip_postgeneration_save = True
 
     title = factory.Faker("name")
     organization = factory.SubFactory(OrganizationFactory)

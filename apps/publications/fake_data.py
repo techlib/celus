@@ -86,6 +86,7 @@ class ItemFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Item
         django_get_or_create = ("name", "doi")
+        skip_postgeneration_save = True
 
     name = factory.Faker("sentence")
     doi = maybe_blank(fake.doi)
@@ -176,6 +177,7 @@ class PlatformTitleFactory(factory.django.DjangoModelFactory):
 class TitleOverlapBatchFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = TitleOverlapBatch
+        skip_postgeneration_save = True
 
     state = TitleOverlapBatchState.INITIAL
     processing_info = factory.LazyFunction(dict)
@@ -194,4 +196,6 @@ class TitleOverlapBatchFactory(factory.django.DjangoModelFactory):
             data_file = ContentFile(f.read())
             data_file.name = "test.csv"
         obj.source_file = data_file
+        if create:
+            obj.save()
         return data_file

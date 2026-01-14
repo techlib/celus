@@ -56,6 +56,7 @@ class ReportTypeFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = ReportType
         django_get_or_create = ("short_name",)
+        skip_postgeneration_save = True
 
     name = "Counter 5 - Title report"
     short_name = "TR"
@@ -109,6 +110,10 @@ class ImportBatchFullFactory(ImportBatchFactory):
     data.
     """
 
+    class Meta:
+        model = ImportBatch
+        skip_postgeneration_save = True
+
     @factory.post_generation
     def create_accesslogs(obj, create, extracted, **kwargs):  # noqa - obj name is ok here
         if not create:
@@ -157,6 +162,7 @@ class ImportBatchFullFactory(ImportBatchFactory):
 class ManualDataUploadFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = ManualDataUpload
+        skip_postgeneration_save = True
 
     organization = factory.SubFactory(OrganizationFactory)
     platform = factory.SubFactory(PlatformFactory)
@@ -189,6 +195,10 @@ class ManualDataUploadFactory(factory.django.DjangoModelFactory):
 
 
 class ManualDataUploadFullFactory(ManualDataUploadFactory):
+    class Meta:
+        model = ManualDataUpload
+        skip_postgeneration_save = True
+
     @factory.post_generation
     def import_batches(obj, create, extracted, **kwargs):  # noqa - obj name is ok here
         if not create:

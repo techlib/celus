@@ -15,6 +15,7 @@ class HarvestFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = Harvest
+        skip_postgeneration_save = True
 
     @factory.post_generation
     def intentions(self, create, extracted, **kwargs):
@@ -49,6 +50,7 @@ class FetchIntentionQueueFactory(factory.django.DjangoModelFactory):
 class FetchIntentionFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = FetchIntention
+        skip_postgeneration_save = True
 
     harvest = factory.SubFactory(HarvestFactory)
     attempt = factory.SubFactory(
@@ -79,6 +81,9 @@ class FetchIntentionFactory(factory.django.DjangoModelFactory):
         if obj.queue and obj.pk:
             obj.queue.end = obj
             obj.queue.save()
+
+        if create and obj.queue:
+            obj.save()
 
 
 class AutomaticFactory(factory.django.DjangoModelFactory):
