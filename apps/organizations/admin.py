@@ -36,9 +36,9 @@ class OrganizationAdmin(NecronomiconAdminMixin, ImportExportMixin, TranslationAd
 
 @admin.register(models.UserOrganization)
 class UserOrganizationAdmin(admin.ModelAdmin):
-    list_display = ["user", "organization", "is_admin", "source"]
+    list_display = ["user", "organization", "is_admin", "source", "send_harvest_reports"]
     autocomplete_fields = ["user", "organization"]
-    list_filter = ["source"]
+    list_filter = ["source", "send_harvest_reports"]
     list_select_related = ["source", "organization", "user"]
     search_fields = [
         "user__username",
