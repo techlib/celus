@@ -439,8 +439,8 @@ export default {
         document.title = to.meta?.title
           ? this.$t(to.meta.title) + " – CELUS"
           : "CELUS";
-        this.helpLink = null;
         if (to.name !== old?.name) {
+          this.helpLink = null;
           this.fetchHelpLink();
         }
       },
