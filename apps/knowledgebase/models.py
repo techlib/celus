@@ -293,7 +293,7 @@ class PlatformImportAttempt(ImportAttempt):
                 .values("platform_id", "counter_report_code", "counter_version")
                 .filter(platform_id__isnull=False)
                 .annotate(
-                    urls=ArrayAgg("short_url", distinct=True, ordering=models.F("short_url").asc()),
+                    urls=ArrayAgg("short_url", distinct=True, order_by=models.F("short_url").asc()),
                     latest=models.Max("start_date"),
                 )
                 .values("platform_id", "counter_report_code", "counter_version", "urls", "latest")
