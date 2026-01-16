@@ -71,3 +71,9 @@ class ParserDefinitionSerializer(serializers.Serializer):
     possible_row_offsets = serializers.JSONField(required=True)
     lowest_nibbler_version = serializers.CharField(required=True)
     highest_nibbler_version = serializers.CharField(required=True)
+
+
+class SyncRouteOutputSerializer(serializers.Serializer):
+    created = serializers.ListField(child=serializers.CharField(), required=True)
+    skipped = serializers.ListField(child=serializers.CharField(), required=True)
+    deleted = serializers.ListField(child=serializers.CharField(), required=True)

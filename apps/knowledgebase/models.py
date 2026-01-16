@@ -14,10 +14,8 @@ from core.models import DataSource
 from core.tasks import async_mail_admins
 from django.conf import settings
 from django.contrib.postgres.aggregates import ArrayAgg
-from django.core.validators import MinLengthValidator
 from django.db import models, transaction
 from django.db.models.functions import StrIndex, Substr
-from django.db.transaction import on_commit
 from django.utils import timezone
 from logs.models import (
     Dimension,
@@ -31,6 +29,7 @@ from publications.models import Platform
 from semantic_version import Version
 from sushi.models import AttemptStatus, SushiCredentials, SushiFetchAttempt
 
+from .logic.router_sync import request_headers
 from .serializers import (
     AttemptOutputSerializer,
     ParserDefinitionSerializer,
@@ -48,78 +47,7 @@ class AuthTokenMixin:
 
     @property
     def request_headers(self) -> dict:
-        token = self.source.token if self.source.token != "$" else settings.KNOWLEDGEBASE_TOKEN
-        res = {"Authorization": f"Token {token}", "Content-Type": "application/json"}
-        res.update(self.request_headers_extra)
-        return res
-
-
-class RouterSyncAttempt(AuthTokenMixin, models.Model):
-    class Target(models.TextChoices):
-        ABSENT = "A", "absent"
-        PRESENT = "P", "present"
-
-    source = models.ForeignKey(DataSource, on_delete=models.CASCADE)
-    prefix = models.CharField(max_length=8, validators=[MinLengthValidator(8)])
-    target = models.CharField(max_length=1, choices=Target.choices, default=Target.PRESENT)
-    retries = models.PositiveIntegerField(default=0)
-    created = models.DateTimeField(auto_now_add=True)
-    updated = models.DateTimeField(auto_now=True)
-    done = models.DateTimeField(null=True, blank=True)
-    last_error = models.TextField(blank=True, default="")
-
-    @property
-    def url(self):
-        return urljoin(self.source.url, f"/router/api-key-prefix/{self.prefix}/")
-
-    def trigger(self) -> bool:
-        # Deleting prefix should not be performed before Insert
-        #
-        # So if there is a Target.PRESENT attempt which is not
-        # propagated yet, don't perform Target.ABSENT
-        if self.target == self.Target.ABSENT:
-            if RouterSyncAttempt.objects.filter(
-                prefix=self.prefix, target=self.Target.PRESENT, done__isnull=True
-            ).exists():
-                return False
-
-        res = False
-        try:
-            self.last_error = ""
-            if self.target == self.Target.PRESENT:
-                resp = requests.put(self.url, headers=self.request_headers)
-                resp.raise_for_status()
-            elif self.target == self.Target.ABSENT:
-                resp = requests.delete(self.url, headers=self.request_headers)
-                if resp.status_code != 404:  # already deleted
-                    resp.raise_for_status()
-
-            self.done = timezone.now()
-            res = True
-        except Exception as e:
-            logger.warning("An error occured: %s", e)
-            logger.debug(traceback.format_exc())
-
-            self.last_error = str(e)
-            self.retries = models.F("retries") + 1
-        finally:
-            self.save()
-
-        return res
-
-    @staticmethod
-    def propagate_prefix(prefix: str, target: "RouterSyncAttempt.Target"):
-        with transaction.atomic():
-            for source in DataSource.objects.filter(type=DataSource.TYPE_KNOWLEDGEBASE):
-                sync_attempt, _ = RouterSyncAttempt.objects.get_or_create(
-                    prefix=prefix, target=target, source=source
-                )
-                on_commit(lambda attempt=sync_attempt: attempt.plan())
-
-    def plan(self):
-        from .tasks import sync_route
-
-        sync_route.delay(self.pk)
+        return request_headers(self.source, self.request_headers_extra)
 
 
 class ImportAttempt(AuthTokenMixin, models.Model):

@@ -429,8 +429,8 @@ CELERY_TASK_ROUTES = {
     "knowledgebase.tasks.sync_parser_definitions_with_knowledgebase_task": {"queue": "celery"},
     "knowledgebase.tasks.sync_platforms_with_knowledgebase_task": {"queue": "celery"},
     "knowledgebase.tasks.sync_report_types_with_knowledgebase_task": {"queue": "celery"},
-    "knowledgebase.tasks.sync_route": {"queue": "celery"},
-    "knowledgebase.tasks.sync_routes": {"queue": "celery"},
+    "knowledgebase.tasks.sync_key_prefixes_with_knowledgebase_task": {"queue": "celery"},
+    "knowledgebase.tasks.sync_key_prefixes_with_all_knowledgebases_task": {"queue": "celery"},
     "knowledgebase.tasks.update_platforms": {"queue": "celery"},
     "knowledgebase.tasks.update_report_types": {"queue": "celery"},
     "knowledgebase.tasks.update_parser_definitions": {"queue": "celery"},
@@ -525,11 +525,6 @@ CELERY_BEAT_SCHEDULE = {
         "task": "sushi.tasks.plan_to_delete_credentials_task",
         "schedule": schedule(run_every=timedelta(minutes=5)),
         "options": {"expires": 60},
-    },
-    "knowledgebase_sync_routes": {
-        "task": "knowledgebase.tasks.sync_routes",
-        "schedule": schedule(run_every=timedelta(minutes=5)),
-        "options": {"expires": 5 * 60},
     },
     "process_outstanding_import_batch_sync_logs_task": {
         "task": "logs.tasks.process_outstanding_import_batch_sync_logs_task",
@@ -650,10 +645,10 @@ CELERY_BEAT_SCHEDULE = {
 
 if not USE_REGISTRY_AS_KNOWLEDGEBASE:
     # We are using regular knowledgebase => add the sync tasks
-    CELERY_BEAT_SCHEDULE["knowledgebase_sync_routes_task"] = {
-        "task": "knowledgebase.tasks.sync_routes",
-        "schedule": schedule(run_every=timedelta(minutes=5)),
-        "options": {"expires": 5 * 60},
+    CELERY_BEAT_SCHEDULE["sync_key_prefixes_with_all_knowledgebases_task"] = {
+        "task": "knowledgebase.tasks.sync_key_prefixes_with_all_knowledgebases_task",
+        "schedule": crontab(hour="3", minute=randmin()),  # between 3:00 and 3:59
+        "options": {"expires": 24 * 60 * 60},
     }
     CELERY_BEAT_SCHEDULE["sync_all_with_knowledgebase_task"] = {
         "task": "knowledgebase.tasks.sync_all_with_knowledgebase_task",
@@ -1172,3 +1167,6 @@ EXPORTED_SETTINGS = [
 # set environment for this process to REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 # to validate SSL certificates using the system CA bundle
 os.environ["REQUESTS_CA_BUNDLE"] = "/etc/ssl/certs/ca-certificates.crt"
+
+# How many times will celus try to push router prefixes to knowledgebase before it bails
+SYNC_ROUTERS_ERROR_LIMIT = config("SYNC_ROUTERS_ERROR_LIMIT", cast=int, default=3)

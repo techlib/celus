@@ -8,7 +8,6 @@ from unittest.mock import patch
 
 import pytest
 import requests_mock
-from api.fake_data import OrganizationAPIKeyFactory
 from core.fake_data import DataSourceFactory
 from core.models import DataSource
 from django.utils.timezone import now
@@ -27,7 +26,6 @@ from knowledgebase.models import (
     ParserDefinitionImportAttempt,
     PlatformImportAttempt,
     ReportTypeImportAttempt,
-    RouterSyncAttempt,
 )
 from test_scenarios.basic import (  # noqa - fixtures
     counter_report_types,
@@ -767,87 +765,6 @@ class TestPlatformImportAttempt:
         # TR requires whitelisting, so it will be removed if the knowledgebase is empty
         credentials.refresh_from_db()
         assert set(credentials.counter_reports.values_list("code", flat=True)) == {"DR"}
-
-
-@pytest.mark.django_db
-class TestRouterSyncAttempt:
-    def test_present_absent(self, organizations):
-        DataSourceFactory(
-            short_name="first-data-source",
-            type=DataSource.TYPE_KNOWLEDGEBASE,
-            url="https://first.data.source",
-            token="1" * 64,
-        )
-        DataSourceFactory(
-            short_name="second-data-source",
-            type=DataSource.TYPE_KNOWLEDGEBASE,
-            url="https://second.data.source",
-            token="2" * 64,
-        )
-        # Create two tokens
-        OrganizationAPIKeyFactory(organization=organizations["master"])
-        token = OrganizationAPIKeyFactory(organization=organizations["branch"])
-
-        assert (
-            RouterSyncAttempt.objects.filter(
-                target=RouterSyncAttempt.Target.PRESENT, done__isnull=True
-            ).count()
-            == 4
-        ), "Creation of two tokens should create attempts as well"
-        assert (
-            RouterSyncAttempt.objects.filter(
-                target=RouterSyncAttempt.Target.ABSENT, done__isnull=True
-            ).count()
-            == 0
-        ), "Nothing deleted"
-
-        token.delete()
-
-        assert (
-            RouterSyncAttempt.objects.filter(
-                target=RouterSyncAttempt.Target.PRESENT, done__isnull=True
-            ).count()
-            == 4
-        ), "PRESENT attempts remain the same"
-        assert (
-            RouterSyncAttempt.objects.filter(
-                target=RouterSyncAttempt.Target.ABSENT, done__isnull=True
-            ).count()
-            == 2
-        ), "Deletion of a token should add ABSENT attempt"
-
-    def test_propagate_prefix(self, organizations):
-        DataSourceFactory(
-            short_name="first-data-source",
-            type=DataSource.TYPE_KNOWLEDGEBASE,
-            url="https://first.data.source",
-            token="1" * 64,
-        )
-        DataSourceFactory(
-            short_name="second-data-source",
-            type=DataSource.TYPE_KNOWLEDGEBASE,
-            url="https://second.data.source",
-            token="2" * 64,
-        )
-
-    def test_get_token_from_settings(self, settings):
-        settings.KNOWLEDGEBASE_TOKEN = "1" * 64
-        src = DataSourceFactory(
-            short_name="kb",
-            type=DataSource.TYPE_KNOWLEDGEBASE,
-            url="https://second.data.source",
-            token="$",
-        )
-        with requests_mock.Mocker() as m:
-            m.get(re.compile(f"^{src.url}.*"), text="{}")
-            attempt1 = PlatformImportAttempt(source=src)
-            attempt1.save()
-            attempt1.perform()
-
-            assert m.called
-            assert (
-                m.last_request.headers["Authorization"] == f"Token {settings.KNOWLEDGEBASE_TOKEN}"
-            )
 
 
 @pytest.mark.django_db

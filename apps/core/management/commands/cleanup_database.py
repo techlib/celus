@@ -17,7 +17,7 @@ from django_otp.plugins.otp_email.models import EmailDevice
 from events.models import Event
 from export.models import FlexibleDataExport
 from impersonate.models import ImpersonationLog
-from knowledgebase.models import PlatformImportAttempt, RouterSyncAttempt
+from knowledgebase.models import PlatformImportAttempt
 from logs.models import (
     Dimension,
     DimensionText,
@@ -101,7 +101,6 @@ class Command(BaseCommand):
             Scheduler,
             Title,
             UserActivity,
-            RouterSyncAttempt,
             TaskResult,
             PlatformImportAttempt,
             EmailConfirmation,

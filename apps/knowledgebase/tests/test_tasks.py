@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 import requests_mock
+from core.models import DataSource
 from logs.models import Dimension, Metric, ReportInterestMetric, ReportType
 from nibbler.models import ParserDefinition
 from publications.fake_data import PlatformFactory
@@ -219,3 +220,85 @@ class TestCeleryTasks:
                 },
             ], "Post data matches"
         assert Platform.objects.filter(ext_id=328).exists(), "Platform was created"
+
+
+@pytest.mark.django_db
+class TestSyncRoutesTasks:
+    def test_sync_key_prefix_success(self, data_sources, settings):
+        """Test successful sync_key_prefix task with some skipped prefixes."""
+        settings.SYNC_ROUTERS_ERROR_LIMIT = 3
+        router_result = {"created": ["pref1"], "skipped": ["pref2"], "deleted": []}
+
+        with patch("knowledgebase.logic.router_sync.sync_key_prefix") as mock_sync:
+            mock_sync.return_value = router_result
+            with patch("knowledgebase.tasks.async_mail_admins") as mail_mock:
+                tasks.sync_key_prefixes_with_knowledgebase_task(data_sources["brain"].pk, 0)
+
+                mock_sync.assert_called_once_with(data_sources["brain"])
+                assert mail_mock.delay.called
+                assert "sharing router prefixes" in mail_mock.delay.call_args[0][0]
+
+    def test_sync_key_prefix_success_no_skipped(self, data_sources, settings):
+        """Test successful sync_key_prefix task without skipped prefixes."""
+        settings.SYNC_ROUTERS_ERROR_LIMIT = 3
+        router_result = {"created": ["pref1"], "skipped": [], "deleted": []}
+
+        with patch("knowledgebase.logic.router_sync.sync_key_prefix") as mock_sync:
+            mock_sync.return_value = router_result
+            with patch("knowledgebase.tasks.async_mail_admins") as mail_mock:
+                tasks.sync_key_prefixes_with_knowledgebase_task(data_sources["brain"].pk, 0)
+
+                mock_sync.assert_called_once()
+                assert not mail_mock.delay.called
+
+    def test_sync_key_prefix_failure_retry(self, data_sources, settings):
+        """Test sync_key_prefix task schedules retry on failure."""
+        settings.SYNC_ROUTERS_ERROR_LIMIT = 3
+
+        with patch("knowledgebase.tasks.router_sync.sync_key_prefix") as mock_sync:
+            mock_sync.return_value = None
+            with patch("knowledgebase.tasks.async_mail_admins") as mail_mock:
+                with patch(
+                    "knowledgebase.tasks.sync_key_prefixes_with_knowledgebase_task.apply_async"
+                ) as retry_mock:
+                    tasks.sync_key_prefixes_with_knowledgebase_task(data_sources["brain"].pk, 0)
+
+                    assert not mail_mock.delay.called
+                    retry_mock.assert_called_once()
+                    call_args = retry_mock.call_args
+                    assert call_args.kwargs["args"] == (data_sources["brain"].pk, 1)
+                    assert call_args.kwargs["countdown"] == 5 * 60
+
+    def test_sync_key_prefix_failure_max_retries_exceeded(self, data_sources, settings):
+        """Test sync_key_prefix task sends admin email when max retries exceeded."""
+        settings.SYNC_ROUTERS_ERROR_LIMIT = 3
+
+        with patch("knowledgebase.tasks.router_sync.sync_key_prefix") as mock_sync:
+            mock_sync.return_value = None
+            with patch("knowledgebase.tasks.async_mail_admins") as mail_mock:
+                with patch(
+                    "knowledgebase.tasks.sync_key_prefixes_with_knowledgebase_task.apply_async"
+                ) as retry_mock:
+                    tasks.sync_key_prefixes_with_knowledgebase_task(data_sources["brain"].pk, 3)
+
+                    assert mail_mock.delay.called
+                    assert "Failed to sync router prefixes" in mail_mock.delay.call_args[0][0]
+                    assert not retry_mock.called
+
+    def test_sync_key_prefixes_iterates_data_sources(self, data_sources, settings):
+        """Test sync_key_prefixes task iterates over all data sources."""
+        with patch("knowledgebase.tasks.sync_key_prefixes_with_knowledgebase_task") as mock_task:
+            tasks.sync_key_prefixes_with_all_knowledgebases_task()
+
+            call_args_list = [call[0] for call in mock_task.delay.call_args_list]
+            data_source_ids = [args[0] for args in call_args_list]
+
+            # Only TYPE_KNOWLEDGEBASE data sources should be synced
+            knowledgebase_sources = [
+                ds for ds in data_sources.values() if ds.type == DataSource.TYPE_KNOWLEDGEBASE
+            ]
+            assert len(call_args_list) == len(knowledgebase_sources)
+            for ds in knowledgebase_sources:
+                assert ds.pk in data_source_ids
+            for args in call_args_list:
+                assert args[1] == 0

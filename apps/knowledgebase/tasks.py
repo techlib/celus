@@ -1,17 +1,22 @@
+import logging
+
 import celery
 from core.context_managers import logged_task
 from core.logic.error_reporting import email_if_fails
 from core.models import DataSource
 from core.tasks import async_mail_admins
-from django.db import DatabaseError, transaction
+from django.conf import settings
+from django.db import transaction
 
+from .logic import router_sync
 from .models import (
     ImportAttempt,
     ParserDefinitionImportAttempt,
     PlatformImportAttempt,
     ReportTypeImportAttempt,
-    RouterSyncAttempt,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @celery.shared_task
@@ -131,19 +136,39 @@ def sync_all_with_knowledgebase_task():
 @celery.shared_task
 @logged_task
 @email_if_fails
-def sync_route(attempt_id: int):
+def sync_key_prefixes_with_knowledgebase_task(data_source_id: int, attempt_number: int):
     with transaction.atomic():
-        try:
-            attempt = RouterSyncAttempt.objects.select_for_update(nowait=True).get(pk=attempt_id)
-            attempt.trigger()
-        except DatabaseError:
-            # Already being processed
-            pass
+        data_source = DataSource.objects.select_for_update().get(pk=data_source_id)
+        attempt_number += 1
+        if res := router_sync.sync_key_prefix(data_source):
+            # Warn on skipped
+            if skipped := res.get("skipped", None):
+                logger.warning("Some prefixes were owned by other server(s) - %s", skipped)
+                async_mail_admins.delay(
+                    "Multiple celus servers are sharing router prefixes",
+                    f"Shared prefixes: {skipped}",
+                )
+        else:
+            if attempt_number > settings.SYNC_ROUTERS_ERROR_LIMIT:
+                logger.error("Syncing routes failed %d times: terminating", attempt_number)
+                async_mail_admins.delay(
+                    "Failed to sync router prefixes",
+                    f"{attempt_number} unsucessful attempts were made.\n\n"
+                    "Please check the sync manually.",
+                )
+            else:
+                logger.warning("Syncing routes failed %d times: planning retry", attempt_number)
+                sync_key_prefixes_with_knowledgebase_task.apply_async(
+                    args=(data_source_id, attempt_number), countdown=5 * 60
+                )  # retry in 5 mins
 
 
 @celery.shared_task
 @logged_task
 @email_if_fails
-def sync_routes():
-    for attempt in RouterSyncAttempt.objects.filter(done__isnull=True):
-        attempt.plan()
+def sync_key_prefixes_with_all_knowledgebases_task():
+    with transaction.atomic():
+        for data_source in DataSource.objects.filter(
+            type=DataSource.TYPE_KNOWLEDGEBASE
+        ).select_for_update(skip_locked=True):
+            sync_key_prefixes_with_knowledgebase_task.delay(data_source.pk, 0)

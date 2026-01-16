@@ -9,7 +9,6 @@ from .models import (
     ParserDefinitionImportAttempt,
     PlatformImportAttempt,
     ReportTypeImportAttempt,
-    RouterSyncAttempt,
 )
 
 
@@ -133,27 +132,3 @@ class ReportTypeImportAttemptAdmin(ImportAttemptAdminMixin, admin.ModelAdmin):
         transaction.on_commit(lambda: attempt.plan())
 
         return HttpResponseRedirect("../")
-
-
-@admin.register(RouterSyncAttempt)
-class RouterSyncAttemptAdmin(admin.ModelAdmin):
-    list_display = ("prefix", "source", "target", "created", "updated", "done", "retries")
-    readonly_fields = (
-        "prefix",
-        "source",
-        "target",
-        "created",
-        "updated",
-        "done",
-        "retries",
-        "last_error",
-    )
-    list_filter = ("source",)
-    actions = ("trigger",)
-
-    def trigger(self, request, queryset):
-        for attempt in queryset:
-            if not attempt.done:
-                attempt.plan()
-
-    trigger.short_description = "Trigger sync in background"
