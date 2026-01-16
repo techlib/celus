@@ -120,9 +120,17 @@ class MyUserAdmin(ExportActionMixin, UserAdmin):
         "email_verified",
         "skip_2fa",
         "org_count",
+        "send_grouped_harvest_reports",
     )
 
-    custom_fields = ("ext_id", "source", "language", "skip_2fa", "extra_data")
+    custom_fields = (
+        "ext_id",
+        "source",
+        "language",
+        "skip_2fa",
+        "extra_data",
+        "send_grouped_harvest_reports",
+    )
 
     fieldsets = (
         UserAdmin.fieldsets[:2] + (("CELUS", {"fields": custom_fields}),) + UserAdmin.fieldsets[2:]
@@ -135,6 +143,7 @@ class MyUserAdmin(ExportActionMixin, UserAdmin):
         IsAdminInAtLeastOneOrganization,
         IsAdminOfMasterOrganization,
         "skip_2fa",
+        "send_grouped_harvest_reports",
     ) + UserAdmin.list_filter
 
     actions = ["send_invitation_emails"]
