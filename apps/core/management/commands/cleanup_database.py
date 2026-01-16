@@ -31,7 +31,6 @@ from necronomicon.models import Batch, Candidate
 from organizations.models import Organization, UserOrganization
 from publications.models import Author, Item, Platform, Title
 from recache.models import CachedQuery
-from rest_framework.authtoken.models import Token
 from reversion.models import Revision, Version
 from scheduler.models import FetchIntentionQueue, Harvest, Scheduler
 from sushi.models import SushiFetchAttempt
@@ -106,7 +105,6 @@ class Command(BaseCommand):
             TaskResult,
             PlatformImportAttempt,
             EmailConfirmation,
-            Token,
             FooterImage,
             SiteLogo,
             ImpersonationLog,
@@ -125,7 +123,6 @@ class Command(BaseCommand):
             Batch,
             LastAction,
             Session,
-            Token,
             Event,
             EmailDevice,
             Item,
