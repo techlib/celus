@@ -116,8 +116,12 @@ class TestAnalyticalExport:
     def test_csv_factory(self):
         dt1 = DimensionTextFactory.create(text="translated1")
         dt2 = DimensionTextFactory.create(text="translated2")
-        dimensions = [dt1.dimension.short_name, dt2.dimension.short_name]
-        tr = ReportTypeFactory(dimensions=dimensions)
+        # Use original dimension short_names for ReportType so the DimensionText objects
+        # are correctly linked via their dimensions
+        dim_short_names = [dt1.dimension.short_name, dt2.dimension.short_name]
+        tr = ReportTypeFactory(dimensions=dim_short_names)
+        # Column names in the export are lowercased
+        dim_cols = [d.lower() for d in dim_short_names]
         ibs: list[ImportBatch] = [
             ImportBatchFullFactory(create_accesslogs__dim1=dt1.id),
             ImportBatchFullFactory(create_accesslogs__dim2=dt2.id),
@@ -131,8 +135,8 @@ class TestAnalyticalExport:
         with open(path, newline="") as fp:
             reader = csv.DictReader(fp)
             expected_header = list(backend.cols.values())
-            assert dimensions[0] in expected_header
-            assert dimensions[1] in expected_header
+            assert dim_cols[0] in expected_header
+            assert dim_cols[1] in expected_header
             assert reader.fieldnames == expected_header
 
             fields_reverse = {v: k for k, v in backend.cols.items()}
@@ -145,7 +149,7 @@ class TestAnalyticalExport:
                 # Build filter kwargs accounting for optional UUID in platform__counter_registry_id
                 q = Q()
                 for k in expected_header:
-                    if k in dimensions:
+                    if k in dim_cols:
                         continue
                     if k == "platform__counter_registry_id" and row[k] == "":
                         # UUID cannot be filtered using empty string
@@ -157,17 +161,17 @@ class TestAnalyticalExport:
 
                 # check for translations of DimensionText
                 if int(row["import_batch_id"]) == ibs[0].id:
-                    assert row[dimensions[0]] == "translated1"
-                    assert row[dimensions[1]] == ""
+                    assert row[dim_cols[0]] == "translated1"
+                    assert row[dim_cols[1]] == ""
                 elif int(row["import_batch_id"]) == ibs[1].id:
-                    assert row[dimensions[0]] == ""
-                    assert row[dimensions[1]] == "translated2"
+                    assert row[dim_cols[0]] == ""
+                    assert row[dim_cols[1]] == "translated2"
                 elif int(row["import_batch_id"]) == ibs[2].id:
-                    assert row[dimensions[0]] == "translated1"
-                    assert row[dimensions[1]] == "translated2"
+                    assert row[dim_cols[0]] == "translated1"
+                    assert row[dim_cols[1]] == "translated2"
                 else:
-                    assert row[dimensions[0]] == ""
-                    assert row[dimensions[1]] == ""
+                    assert row[dim_cols[0]] == ""
+                    assert row[dim_cols[1]] == ""
             assert count == AccessLog.objects.filter(report_type=tr).count()
 
     def test_export_with_tags(self, tag_data):

@@ -24,7 +24,7 @@ class TagClassFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = TagClass
 
-    name = factory.Faker("word")
+    name = factory.Sequence(lambda counter: f"tag-class-{counter:04d}")  # ensures uniqueness
     internal = factory.Faker("boolean")
     scope = factory.fuzzy.FuzzyChoice(TagScope.values)
     text_color = factory.Faker("safe_hex_color")

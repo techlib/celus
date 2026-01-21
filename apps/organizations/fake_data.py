@@ -13,9 +13,9 @@ class OrganizationFactory(factory.django.DjangoModelFactory):
 
     ext_id = factory.Sequence(lambda n: n)
     ico = factory.Sequence(lambda n: n)
-    name = factory.Faker("company")
+    name = factory.Sequence(lambda n: f"Organization #{n}")
     internal_id = factory.LazyAttribute(lambda x: x.name.lower().replace(" ", "_"))
-    short_name = factory.LazyAttribute(lambda x: x.name[:10])
+    short_name = factory.Sequence(lambda n: f"Org{n}")
     url = factory.Faker("url")
     fte = factory.Faker("pyint")
     address = factory.LazyAttribute(lambda x: {"street": fake.street_address()})
@@ -27,5 +27,5 @@ class OrganizationAltNameFactory(factory.django.DjangoModelFactory):
         model = OrganizationAltName
         django_get_or_create = ("name",)
 
-    name = factory.Faker("company")
+    name = factory.Sequence(lambda n: f"Organization Alt Name #{n}")
     organization = factory.SubFactory(OrganizationFactory)

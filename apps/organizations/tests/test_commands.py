@@ -173,7 +173,7 @@ class TestLoadSushiCredentialsFromXlsxCommand:
             "Academy of Management",
         ]
         for platform in platforms:
-            PlatformFactory(name=platform, knowledgebase=self.knowledgebase)
+            PlatformFactory(name=platform, short_name=platform, knowledgebase=self.knowledgebase)
 
     @pytest.fixture(autouse=True)
     def counter_reports(self):
@@ -208,7 +208,7 @@ class TestLoadSushiCredentialsFromXlsxCommand:
         assert {s.title for s in SushiCredentials.objects.all()} == {
             "title 1",
             "title 9",
-            "APA PsychI",  # auto-generated title
+            "APA PsychInfo",  # auto-generated title
         }
         assert all(s.counter_reports.count() == 1 for s in SushiCredentials.objects.all())
 

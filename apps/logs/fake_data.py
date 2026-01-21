@@ -48,8 +48,8 @@ class MetricFactory(factory.django.DjangoModelFactory):
         model = Metric
         django_get_or_create = ("short_name",)
 
-    short_name = factory.Faker("name")
-    name = factory.Faker("name")
+    short_name = factory.Sequence(lambda n: f"M{n}")
+    name = factory.Sequence(lambda n: f"Metric #{n}")
 
 
 class ReportTypeFactory(factory.django.DjangoModelFactory):
@@ -215,8 +215,8 @@ class ManualDataUploadFullFactory(ManualDataUploadFactory):
 
 
 class InterestGroupFactory(factory.django.DjangoModelFactory):
-    short_name = factory.Faker("slug")
-    name = factory.Faker("word")
+    short_name = factory.Sequence(lambda n: f"IG{n}")
+    name = factory.Sequence(lambda n: f"Interest Group #{n}")
     position = 1
     implies_availability = True
     metric = factory.SubFactory(
@@ -262,8 +262,8 @@ class DimensionFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Dimension
 
-    short_name = factory.Faker("slug")
-    name = factory.Faker("sentence")
+    short_name = factory.Sequence(lambda n: f"D{n}")
+    name = factory.Sequence(lambda n: f"Dimension #{n}")
 
 
 class DimensionTextFactory(factory.django.DjangoModelFactory):

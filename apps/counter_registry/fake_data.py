@@ -18,7 +18,7 @@ fake = Faker()
 
 class PlatformFactory(factory.django.DjangoModelFactory):
     id = factory.Faker("uuid4")
-    name = factory.Faker("sentence")
+    name = factory.Sequence(lambda n: f"Platform #{n}")
 
     class Meta:
         model = Platform

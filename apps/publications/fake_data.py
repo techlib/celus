@@ -65,7 +65,7 @@ class TitleFactory(factory.django.DjangoModelFactory):
         model = Title
         django_get_or_create = ("name", "isbn")
 
-    name = factory.Faker("sentence")
+    name = factory.Sequence(lambda n: f"Title #{n}")
     doi = maybe_blank(fake.doi)
     isbn = maybe_blank(fake.isbn13, fn_kwargs={"separator": ""})
     issn = maybe_blank(fake.bothify, fn_kwargs={"text": "####-####"})
@@ -77,7 +77,7 @@ class AuthorFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Author
 
-    name = factory.Faker("name")
+    name = factory.Sequence(lambda n: f"Author #{n}")
     isni = maybe_blank(fake.isni)
     orcid = maybe_blank(fake.isni)
 
@@ -88,7 +88,7 @@ class ItemFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("name", "doi")
         skip_postgeneration_save = True
 
-    name = factory.Faker("sentence")
+    name = factory.Sequence(lambda n: f"Item #{n}")
     doi = maybe_blank(fake.doi)
     isbn = maybe_blank(fake.isbn13, fn_kwargs={"separator": ""})
     issn = maybe_blank(fake.bothify, fn_kwargs={"text": "####-####"})
@@ -158,8 +158,8 @@ class PlatformFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("short_name", "source")
 
     ext_id = None
-    name = factory.Faker("name")
-    short_name = factory.LazyAttribute(lambda x: x.name[:10])
+    name = factory.Sequence(lambda n: f"Platform #{n}")
+    short_name = factory.Sequence(lambda n: f"P{n}")
     url = factory.Faker("url")
     source = None
 

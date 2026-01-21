@@ -56,16 +56,18 @@ def otp_devices(users):
 
 @pytest.fixture
 def organizations():
-    empty = OrganizationFactory(name="empty")
+    empty = OrganizationFactory(name="empty", short_name="empty")
     # sometimes this fixture is called twice and there is an error because the internal_id
     # is unique, we deal with it here
     try:
         master = Organization.objects.get(internal_id=settings.MASTER_ORGANIZATIONS[0])
     except Organization.DoesNotExist:
-        master = OrganizationFactory(name="master", internal_id=settings.MASTER_ORGANIZATIONS[0])
-    root = OrganizationFactory(name="root")
-    branch = OrganizationFactory(name="branch", parent=root)
-    standalone = OrganizationFactory(name="standalone")
+        master = OrganizationFactory(
+            name="master", short_name="master", internal_id=settings.MASTER_ORGANIZATIONS[0]
+        )
+    root = OrganizationFactory(name="root", short_name="root")
+    branch = OrganizationFactory(name="branch", short_name="branch", parent=root)
+    standalone = OrganizationFactory(name="standalone", short_name="standalone")
     return locals()
 
 
@@ -110,10 +112,11 @@ def identities(users):
 
 @pytest.fixture
 def platforms(data_sources):
-    empty = PlatformFactory(name="empty")
-    master = PlatformFactory(name="master", source=data_sources["api"])
+    empty = PlatformFactory(name="empty", short_name="empty")
+    master = PlatformFactory(name="master", short_name="master", source=data_sources["api"])
     brain = PlatformFactory(
         name="brain",
+        short_name="brain",
         source=data_sources["brain"],
         knowledgebase={
             "providers": [
@@ -152,13 +155,18 @@ def platforms(data_sources):
 
     root = PlatformFactory(
         name="root",
+        short_name="root",
         source=data_sources["root"],
         counter_registry_id="00000000-0000-0000-0000-000000000000",
     )
-    branch = PlatformFactory(name="branch", source=data_sources["branch"])
-    standalone = PlatformFactory(name="standalone", source=data_sources["standalone"])
+    branch = PlatformFactory(name="branch", short_name="branch", source=data_sources["branch"])
+    standalone = PlatformFactory(
+        name="standalone", short_name="standalone", source=data_sources["standalone"]
+    )
     shared = PlatformFactory(
-        name="shared", counter_registry_id="11111111-1111-1111-1111-111111111111"
+        name="shared",
+        short_name="shared",
+        counter_registry_id="11111111-1111-1111-1111-111111111111",
     )
     del data_sources
     return locals()

@@ -43,7 +43,7 @@ class CredentialsFactory(factory.django.DjangoModelFactory):
         model = SushiCredentials
         skip_postgeneration_save = True
 
-    title = factory.Faker("name")
+    title = factory.Sequence(lambda n: f"Credentials #{n}")
     organization = factory.SubFactory(OrganizationFactory)
     platform = factory.SubFactory(PlatformFactory)
     url = factory.Faker("url", schemes=["https"])

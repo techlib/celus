@@ -8,7 +8,7 @@ class EventFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Event
 
-    title = factory.Faker("sentence", nb_words=5)
+    title = factory.Sequence(lambda n: f"Event Title #{n}")
     description = factory.Faker("text")
     expiration_date = None
     importance = FuzzyChoice(EventImportance.values)
