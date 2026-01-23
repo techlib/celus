@@ -38,6 +38,20 @@ from tags.models import AccessibleBy
 from ch_export.cubes import ch_export_client
 from ch_export.fake_data import AccessLogExportFactory
 from ch_export.models import AccessLogExport, AccessLogExportBatch, AccessLogExportTask
+from test_scenarios.counter_data import (
+    counter_report_types,  # noqa - fixture
+    dimensions,  # noqa - fixture
+    dr,  # noqa - fixture
+    dr51,  # noqa - fixture
+    ir,  # noqa - fixture
+    ir51,  # noqa - fixture
+    ir51_m1,  # noqa - fixture
+    ir_m1,  # noqa - fixture
+    pr,  # noqa - fixture
+    pr51,  # noqa - fixture
+    tr,  # noqa - fixture
+    tr51,  # noqa - fixture
+)
 
 
 @pytest.mark.django_db
@@ -603,3 +617,31 @@ class TestRealAccessLogExportTaskExport:
         assert tag_other_org.id not in tags_in_db, "other organization - no export"
 
         assert all(v == 1 for v in tags_in_db.values()), "all tags should be exported exactly once"
+
+    def test_merged_tables(self, counter_report_types, organizations):
+        exp = AccessLogExportFactory.create(organization=organizations[0])
+        export_batch = exp.create_batch(start_tasks=False)
+        for rt in exp.report_types():
+            task = AccessLogExportTask.objects.create(
+                batch=export_batch, report_type=rt, task_id=f"{rt.short_name}-1"
+            )
+            task.export_to_ch()
+            task.refresh_from_db()
+
+        assert self.table_exists(exp.ch_database, "TR_merged")
+        assert self.table_exists(exp.ch_database, "DR_merged")
+        assert self.table_exists(exp.ch_database, "PR_merged")
+        assert self.table_exists(exp.ch_database, "IR_M1_merged")
+
+        # Retry to be sure that it will work for the second time
+        export_batch = exp.create_batch(start_tasks=False)
+        for rt in exp.report_types():
+            task = AccessLogExportTask.objects.create(
+                batch=export_batch, report_type=rt, task_id=f"{rt.short_name}-2"
+            )
+            task.export_to_ch()
+            task.refresh_from_db()
+        assert self.table_exists(exp.ch_database, "TR_merged")
+        assert self.table_exists(exp.ch_database, "DR_merged")
+        assert self.table_exists(exp.ch_database, "PR_merged")
+        assert self.table_exists(exp.ch_database, "IR_M1_merged")

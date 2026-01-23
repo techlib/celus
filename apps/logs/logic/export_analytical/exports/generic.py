@@ -2,6 +2,7 @@ from time import monotonic
 from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional
 
 from django.conf import settings
+from django.utils.text import slugify
 from hcube.api.models.aggregation import Count
 from hcube.api.models.transforms import StoredMap
 from organizations.models import Organization
@@ -104,9 +105,11 @@ class AnalyticalExportBackend:
             if dim_name.lower() == "platform":
                 # we want to prevent "platform" from being used as a dimension
                 # because there already is an implicit "platform" dimension
-                if dim.name != "platform":
-                    # use the long dimension name instead
-                    dim_name = dim.name.replace(" ", "_")
+                # also we want to be sure that platform.name actually contains something reasonable
+                if dim.name and dim.name.lower() != "platform":
+                    # use the long dimension name instead and try to avoid some nasty characters
+                    # because the name is going to be used as table attribute in clickhouse
+                    dim_name = slugify(dim.name).replace("-", "_")
                 else:
                     dim_name = "platform_in_counter_data"
             self.cols[f"dim{n + 1}"] = dim_name.lower()

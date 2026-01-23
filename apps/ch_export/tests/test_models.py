@@ -1,9 +1,25 @@
+from unittest.mock import patch
+
 import pytest
 from django.db import IntegrityError
 from organizations.fake_data import OrganizationFactory
 
-from ch_export.cubes import ch_export_client
-from ch_export.models import AccessLogExport
+from ch_export.cubes import ch_export_client, create_ch_merged_table
+from ch_export.models import AccessLogExport, MergableRTS
+from test_scenarios.counter_data import (
+    counter_report_types,  # noqa - fixture
+    dimensions,  # noqa - fixture
+    dr,  # noqa - fixture
+    dr51,  # noqa - fixture
+    ir,  # noqa - fixture
+    ir51,  # noqa - fixture
+    ir51_m1,  # noqa - fixture
+    ir_m1,  # noqa - fixture
+    pr,  # noqa - fixture
+    pr51,  # noqa - fixture
+    tr,  # noqa - fixture
+    tr51,  # noqa - fixture
+)
 
 
 @pytest.mark.django_db
@@ -57,3 +73,172 @@ class TestAccessLogExport:
         AccessLogExport.objects.create()
         with pytest.raises(IntegrityError):
             AccessLogExport.objects.create()
+
+    def test_report_types_includes_c5x_report_types_without_import_batches(
+        self,
+        organization,
+        counter_report_types,
+        dr,
+        dr51,
+        ir,
+        ir_m1,
+        ir51,
+        ir51_m1,
+        pr,
+        pr51,
+        tr,
+        tr51,
+    ):
+        """
+        Report types linked to C5.x CounterReportTypes should be included in report_types()
+        even without any import batches.
+        """
+
+        exp = AccessLogExport.objects.create(organization=organization)
+        report_types = exp.report_types()
+
+        for rt in [dr, dr51, ir, ir_m1, ir51, ir51_m1, pr, pr51, tr, tr51]:
+            assert rt in report_types, f"{rt} is present"
+
+
+@pytest.mark.django_db
+class TestMergableRTS:
+    @pytest.mark.parametrize(
+        "primary,secondary,fields",
+        (
+            (
+                "tr51",
+                "tr",
+                {
+                    "metric_id",
+                    "metric__short_name",
+                    "organization_id",
+                    "organization__name",
+                    "platform_id",
+                    "platform__name",
+                    "platform__counter_registry_id",
+                    "title_id",
+                    "title__name",
+                    "title__pub_type",
+                    "title__isbn",
+                    "title__issn",
+                    "title__issn_l",
+                    "title__eissn",
+                    "title__doi",
+                    "access_type",
+                    "access_method",
+                    "data_type",
+                    "yop",
+                    "publisher",
+                    "platform_in_counter_data",
+                    "value",
+                    "date",
+                    "import_batch_id",
+                },
+            ),
+            (
+                "dr51",
+                "dr",
+                {
+                    "metric_id",
+                    "metric__short_name",
+                    "organization_id",
+                    "organization__name",
+                    "platform_id",
+                    "platform__name",
+                    "platform__counter_registry_id",
+                    "title_id",
+                    "title__name",
+                    "title__pub_type",
+                    "title__isbn",
+                    "title__issn",
+                    "title__issn_l",
+                    "title__eissn",
+                    "title__doi",
+                    "access_method",
+                    "data_type",
+                    "publisher",
+                    "platform_in_counter_data",
+                    "value",
+                    "date",
+                    "import_batch_id",
+                },
+            ),
+            (
+                "pr51",
+                "pr",
+                {
+                    "metric_id",
+                    "metric__short_name",
+                    "organization_id",
+                    "organization__name",
+                    "platform_id",
+                    "platform__name",
+                    "platform__counter_registry_id",
+                    "access_method",
+                    "data_type",
+                    "platform_in_counter_data",
+                    "value",
+                    "date",
+                    "import_batch_id",
+                },
+            ),
+            (
+                "ir51_m1",
+                "ir_m1",
+                {
+                    "metric_id",
+                    "metric__short_name",
+                    "organization_id",
+                    "organization__name",
+                    "platform_id",
+                    "platform__name",
+                    "platform__counter_registry_id",
+                    "item_id",
+                    "item__name",
+                    "item__publication_date",
+                    "item__isbn",
+                    "item__issn",
+                    "item__eissn",
+                    "item__doi",
+                    "publisher",
+                    "platform_in_counter_data",
+                    "data_type",
+                    "value",
+                    "date",
+                    "import_batch_id",
+                },
+            ),
+        ),
+    )
+    def test_view_fields(self, counter_report_types, primary, secondary, fields):
+        assert (
+            set(
+                MergableRTS.view_fields(
+                    counter_report_types[primary].report_type,
+                    counter_report_types[secondary].report_type,
+                )
+            )
+            == fields
+        )
+
+
+@pytest.mark.clickhouse
+@pytest.mark.django_db
+class TestCreateChMergedTable:
+    def test_emails_admins_when_tables_missing(self, ch_export_clickhouse):
+        """When required tables don't exist, async_mail_admins should be called."""
+        exp = AccessLogExport.objects.create()
+        with patch("ch_export.cubes.async_mail_admins") as mock_mail:
+            create_ch_merged_table(
+                exp.ch_database,
+                "TR",
+                "nonexistent_primary",
+                "nonexistent_secondary",
+                ["date", "value"],
+            )
+            mock_mail.delay.assert_called_once()
+            subject, body = mock_mail.delay.call_args.args
+            assert "merged tables" in subject.lower()
+            assert "nonexistent_primary" in body
+            assert "nonexistent_secondary" in body

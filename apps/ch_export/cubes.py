@@ -1,6 +1,7 @@
 from typing import Optional
 
 from clickhouse_driver import Client
+from core.tasks import async_mail_admins
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from hcube.api.models.cube import Cube
@@ -58,6 +59,44 @@ def create_ch_export_user(db: str, username: str, password: str) -> str:
     )
     ch_export_client.execute(f"GRANT SELECT ON {db}.* TO {username}")
     return password
+
+
+def create_ch_merged_table(
+    database: str, rt_common: str, rt_primary: str, rt_secondary: str, fields: list[str]
+):
+    rt_primary_table = f"{database}.{rt_primary}"
+    rt_primary_exists = ch_export_client.execute(f"EXISTS TABLE {rt_primary_table}")[0][0] == 1
+
+    rt_secondary_table = f"{database}.{rt_secondary}"
+    rt_secondary_exists = ch_export_client.execute(f"EXISTS TABLE {rt_secondary_table}")[0][0] == 1
+    if not rt_primary_exists or not rt_secondary_exists:
+        # Tables were not created yet => bail
+        async_mail_admins.delay(
+            "Failed to created merged tables in clickhouse db export",
+            f"At least on of the tables ({rt_primary_table} or {rt_secondary_table}) "
+            "is missing in the export db thus merged table can't be created",
+        )
+        return
+
+    query = f"""\
+CREATE OR REPLACE VIEW {database}.{rt_common}_merged AS
+SELECT
+{"".join(f"    {e},\n" for e in fields)}
+    '{rt_primary}' as source_report
+FROM {database}.{rt_primary}
+
+UNION ALL
+
+SELECT
+{"".join(f"    {e},\n" for e in fields)}
+    '{rt_secondary}' as source_report
+FROM {database}.{rt_secondary}
+LEFT ANTI JOIN {database}.{rt_primary}
+    ON {rt_secondary}.date = {rt_primary}.date
+   AND {rt_secondary}.organization_id = {rt_primary}.organization_id
+   AND {rt_secondary}.platform_id = {rt_primary}.platform_id
+"""
+    ch_export_client.execute(query)
 
 
 class TitleTagCube(Cube):

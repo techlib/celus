@@ -31,10 +31,10 @@ def counter_report_types(tr, dr, pr, ir_m1, ir, tr51, dr51, pr51, ir51, ir51_m1)
     pr = CounterReportTypeFactory(counter_version=5, code=pr.short_name, report_type=pr)
     ir_m1 = CounterReportTypeFactory(counter_version=5, code=ir_m1.short_name, report_type=ir_m1)
     ir = CounterReportTypeFactory(counter_version=5, code=ir.short_name, report_type=ir)
-    tr51 = CounterReportTypeFactory(counter_version=51, code=tr51.short_name, report_type=tr51)
-    dr51 = CounterReportTypeFactory(counter_version=51, code=dr51.short_name, report_type=dr51)
-    pr51 = CounterReportTypeFactory(counter_version=51, code=pr51.short_name, report_type=pr51)
-    ir51 = CounterReportTypeFactory(counter_version=51, code=ir51.short_name, report_type=ir51)
+    tr51 = CounterReportTypeFactory(counter_version=51, code="TR", report_type=tr51)
+    dr51 = CounterReportTypeFactory(counter_version=51, code="DR", report_type=dr51)
+    pr51 = CounterReportTypeFactory(counter_version=51, code="PR", report_type=pr51)
+    ir51 = CounterReportTypeFactory(counter_version=51, code="IR", report_type=ir51)
     ir51_m1 = CounterReportTypeFactory(counter_version=51, code="IR_M1", report_type=ir51_m1)
     return locals()
 
@@ -100,15 +100,15 @@ def metrics():
 
 @pytest.fixture
 def dimensions():
-    Access_Type = DimensionFactory(short_name="Access_Type")
-    Access_Method = DimensionFactory(short_name="Access_Method")
-    Data_Type = DimensionFactory(short_name="Data_Type")
-    Parent_Data_Type = DimensionFactory(short_name="Parent_Data_Type")
-    Section_Type = DimensionFactory(short_name="Section_Type")
-    YOP = DimensionFactory(short_name="YOP")
-    Publisher = DimensionFactory(short_name="Publisher")
-    Platform = DimensionFactory(short_name="Platform")
-    Article_Version = DimensionFactory(short_name="Article_Version")
+    Access_Type = DimensionFactory(short_name="Access_Type", name="Access Type")
+    Access_Method = DimensionFactory(short_name="Access_Method", name="Access Method")
+    Data_Type = DimensionFactory(short_name="Data_Type", name="Data Type")
+    Parent_Data_Type = DimensionFactory(short_name="Parent_Data_Type", name="Parent Data Type")
+    Section_Type = DimensionFactory(short_name="Section_Type", name="Section Type")
+    YOP = DimensionFactory(short_name="YOP", name="Year Of Publication")
+    Publisher = DimensionFactory(short_name="Publisher", name="Publisher")
+    Platform = DimensionFactory(short_name="Platform", name="Platform")
+    Article_Version = DimensionFactory(short_name="Article_Version", name="Article Version")
 
     return locals()
 
@@ -216,6 +216,8 @@ def tr(dimensions):
             dimensions["Publisher"],
             dimensions["Platform"],
         ],
+        uses_titles=True,
+        uses_items=False,
     )
 
 
@@ -230,6 +232,8 @@ def dr(dimensions):
             dimensions["Publisher"],
             dimensions["Platform"],
         ],
+        uses_titles=True,
+        uses_items=False,
     )
 
 
@@ -239,6 +243,8 @@ def pr(dimensions):
         name="Counter 5 - Platform Report",
         short_name="PR",
         dimensions=[dimensions["Access_Method"], dimensions["Data_Type"], dimensions["Platform"]],
+        uses_titles=False,
+        uses_items=False,
     )
 
 
@@ -248,6 +254,8 @@ def ir_m1(dimensions):
         name="Counter 5 - Multimedia Item Report 1",
         short_name="IR_M1",
         dimensions=[dimensions["Publisher"], dimensions["Platform"]],
+        uses_titles=False,
+        uses_items=True,
     )
 
 
@@ -266,6 +274,8 @@ def ir(dimensions):
             dimensions["YOP"],
             dimensions["Article_Version"],
         ],
+        uses_titles=True,
+        uses_items=True,
     )
 
 
@@ -282,6 +292,8 @@ def tr51(dimensions):
             dimensions["Publisher"],
             dimensions["Platform"],
         ],
+        uses_titles=True,
+        uses_items=False,
     )
 
 
@@ -296,6 +308,8 @@ def dr51(dimensions):
             dimensions["Publisher"],
             dimensions["Platform"],
         ],
+        uses_titles=True,
+        uses_items=False,
     )
 
 
@@ -305,6 +319,8 @@ def pr51(dimensions):
         name="Counter 5.1 - Platform Report",
         short_name="PR51",
         dimensions=[dimensions["Access_Method"], dimensions["Data_Type"], dimensions["Platform"]],
+        uses_titles=False,
+        uses_items=False,
     )
 
 
@@ -323,6 +339,8 @@ def ir51(dimensions):
             dimensions["YOP"],
             dimensions["Article_Version"],
         ],
+        uses_titles=True,
+        uses_items=True,
     )
 
 
@@ -332,6 +350,8 @@ def ir51_m1(dimensions):
         name="Counter 5.1 - Multimedia Item Report 1",
         short_name="IR51_M1",
         dimensions=[dimensions["Publisher"], dimensions["Platform"], dimensions["Data_Type"]],
+        uses_titles=False,
+        uses_items=True,
     )
 
 

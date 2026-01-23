@@ -1,6 +1,7 @@
 import datetime
 import secrets
 import traceback
+from enum import StrEnum
 from io import StringIO
 from typing import TYPE_CHECKING, Optional
 
@@ -11,14 +12,55 @@ from django.db import models, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
+from logs.logic.export_analytical.exports.generic import AnalyticalExportBackend
+from logs.logic.export_analytical.exports.hcube import sanitize_identifier
 from logs.models import ImportBatch, ReportType
+from sushi.models import CounterReportType, CounterVersionChoices
 from tags.models import AccessibleBy, OrganizationTag, PlatformTag, Tag, TitleTag
 
-from ch_export.cubes import OrganizationTagCube, PlatformTagCube, TitleTagCube
+from ch_export.cubes import (
+    OrganizationTagCube,
+    PlatformTagCube,
+    TitleTagCube,
+    create_ch_merged_table,
+)
 from ch_export.helpers import SmarterStringIO
 
 if TYPE_CHECKING:
     from logs.logic.export_analytical.exports.hcube import HCubeExport
+
+
+class MergableRTS(StrEnum):
+    TR = "TR"
+    DR = "DR"
+    PR = "PR"
+    IR_M1 = "IR_M1"
+
+    @classmethod
+    def view_fields(self, rt1, rt2):
+        def fields(rt):
+            aeb = AnalyticalExportBackend(report_type=rt1)
+            return [sanitize_identifier(e) for e in aeb.cols.values()]
+
+        fields1 = fields(rt1)
+        fields2 = set(fields(rt2))
+        return [e for e in fields1 if e in fields2]
+
+    @classmethod
+    def mergable_reports(cls) -> list[tuple[CounterReportType, CounterReportType]]:
+        """Returns reports which can be merged.
+
+        returns: list of tuples [(primary, secondary)] - [(TR-51, TR-5), ...]
+        """
+        res = []
+        prev = None
+        for crt in CounterReportType.objects.filter(
+            counter_version__in=CounterVersionChoices.c5x()
+        ).order_by("code", "counter_version"):
+            if prev and prev.code == crt.code and crt.code in cls:
+                res.append((crt, prev))
+            prev = crt
+        return res
 
 
 class AccessLogExport(CreatedUpdatedMixin, models.Model):
@@ -109,11 +151,20 @@ class AccessLogExport(CreatedUpdatedMixin, models.Model):
         # interest reporttype does not have import batches associated with it,
         # so we need to include it explicitly
 
+        # white listed RTs are always exported - regardless if they have data or not
+        # this makes sure basic COUNTER reports always exist and may be used in views
+        white_listed_rt_ids = list(
+            CounterReportType.objects.filter(
+                counter_version__in=CounterVersionChoices.c5x()
+            ).values_list("report_type_id", flat=True)
+        )
+
         ib_qs = ImportBatch.objects.filter(record_count__gt=0)
         if self.organization:
             ib_qs = ib_qs.filter(organization=self.organization)
 
         condition = Exists(ib_qs.filter(report_type=OuterRef("pk")))
+        condition |= Q(pk__in=white_listed_rt_ids)
         if interest_rt := ReportType.objects.get_interest_rt_no_create():
             condition |= Q(pk=interest_rt.pk)
         return ReportType.objects.exclude_materialized().filter(condition)
@@ -358,6 +409,8 @@ class AccessLogExportTask(models.Model):
         ]
 
     def export_to_ch(self):
+        from logs.logic.export_analytical.exports.hcube import sanitize_identifier  # noqa - slow import
+
         with transaction.atomic():
             AccessLogExportTask.objects.filter(pk=self.pk).select_for_update().get()  # lock self
             self.refresh_from_db()
@@ -377,11 +430,24 @@ class AccessLogExportTask(models.Model):
         finally:
             self.finished = timezone.now()
             self.save()
-            # If all tasks in the batch finished, trigger tag refresh
+            # If all tasks in the batch finished, created merged views
+            # and trigger tag refresh
             if not self.batch.tasks.filter(finished__isnull=True).exists():
                 from .tasks import refresh_export_tags_task
 
                 refresh_export_tags_task.apply_async((self.batch.pk,), countdown=2)
+
+                for primary, secondary in MergableRTS.mergable_reports():
+                    code = primary.code
+                    primary_table = sanitize_identifier(primary.report_type.short_name)
+                    secondary_table = sanitize_identifier(secondary.report_type.short_name)
+                    create_ch_merged_table(
+                        self.batch.export.ch_database,
+                        code,
+                        primary_table,
+                        secondary_table,
+                        MergableRTS.view_fields(primary.report_type, secondary.report_type),
+                    )
 
     def create_exporter(self, stderr_stream: Optional[StringIO] = None) -> "HCubeExport":
         from logs.logic.export_analytical import HCubeExport  # noqa - slow import
