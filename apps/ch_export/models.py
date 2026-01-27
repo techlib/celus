@@ -29,7 +29,6 @@ class AccessLogExport(CreatedUpdatedMixin, models.Model):
         blank=True,
         help_text="When empty, it represents export for the whole consortium",
     )
-    settings = models.JSONField(default=dict, blank=True)
     enabled = models.BooleanField(default=True)
     ch_database = models.CharField(max_length=128, blank=True)
     ch_password = models.CharField(max_length=128, blank=True)
@@ -191,15 +190,12 @@ class AccessLogExportBatch(models.Model):
             return "completed"
 
     def visibility_tag_qs(self):
-        no_internal_tags = self.export.settings.get("_default", {}).get("no_internal_tags", False)
         filters = Q(can_see=AccessibleBy.EVERYBODY)
         if self.export.organization:
             filters |= Q(can_see=AccessibleBy.ORG_ADMINS, owner_org=self.export.organization)
             filters |= Q(can_see=AccessibleBy.ORG_USERS, owner_org=self.export.organization)
         else:
             filters |= Q(can_see=AccessibleBy.CONS_ADMINS)
-        if no_internal_tags:
-            filters &= Q(tag_class__internal=False)
         return Tag.objects.prefetch_related("tag_class").filter(filters)
 
     def refresh_export_tags(self, backend=None, organization=None):
@@ -224,11 +220,16 @@ class AccessLogExportBatch(models.Model):
 
         title_count = 0
         buf = []
-        for title_id, tag_id, tag_name, tag_class_id, tag_class_name in (
+        for title_id, tag_id, tag_name, tag_class_id, tag_class_name, tag_class_internal in (
             TitleTag.objects.filter(tag__in=tag_qs)
             .select_related("tag", "tag__tag_class")
             .values_list(
-                "target_id", "tag_id", "tag__name", "tag__tag_class_id", "tag__tag_class__name"
+                "target_id",
+                "tag_id",
+                "tag__name",
+                "tag__tag_class_id",
+                "tag__tag_class__name",
+                "tag__tag_class__internal",
             )
             .iterator()
         ):
@@ -239,6 +240,7 @@ class AccessLogExportBatch(models.Model):
                     tag__name=tag_name,
                     tag_class_id=tag_class_id,
                     tag_class__name=tag_class_name,
+                    internal=tag_class_internal,
                 )
             )
             title_count += 1
@@ -258,11 +260,16 @@ class AccessLogExportBatch(models.Model):
             backend.delete_records(OrganizationTagCube.query())
 
             buf = []
-            for org_id, tag_id, tag_name, tag_class_id, tag_class_name in (
+            for org_id, tag_id, tag_name, tag_class_id, tag_class_name, tag_class_internal in (
                 OrganizationTag.objects.filter(tag__in=tag_qs)
                 .select_related("tag", "tag__tag_class")
                 .values_list(
-                    "target_id", "tag_id", "tag__name", "tag__tag_class_id", "tag__tag_class__name"
+                    "target_id",
+                    "tag_id",
+                    "tag__name",
+                    "tag__tag_class_id",
+                    "tag__tag_class__name",
+                    "tag__tag_class__internal",
                 )
                 .iterator()
             ):
@@ -273,6 +280,7 @@ class AccessLogExportBatch(models.Model):
                         tag__name=tag_name,
                         tag_class_id=tag_class_id,
                         tag_class__name=tag_class_name,
+                        internal=tag_class_internal,
                     )
                 )
                 org_count += 1
@@ -295,11 +303,16 @@ class AccessLogExportBatch(models.Model):
         backend.delete_records(PlatformTagCube.query())
 
         buf = []
-        for platform_id, tag_id, tag_name, tag_class_id, tag_class_name in (
+        for platform_id, tag_id, tag_name, tag_class_id, tag_class_name, tag_class_internal in (
             PlatformTag.objects.filter(tag__in=tag_qs)
             .select_related("tag", "tag__tag_class")
             .values_list(
-                "target_id", "tag_id", "tag__name", "tag__tag_class_id", "tag__tag_class__name"
+                "target_id",
+                "tag_id",
+                "tag__name",
+                "tag__tag_class_id",
+                "tag__tag_class__name",
+                "tag__tag_class__internal",
             )
             .iterator()
         ):
@@ -310,6 +323,7 @@ class AccessLogExportBatch(models.Model):
                     tag__name=tag_name,
                     tag_class_id=tag_class_id,
                     tag_class__name=tag_class_name,
+                    internal=tag_class_internal,
                 )
             )
             platform_count += 1
@@ -375,8 +389,6 @@ class AccessLogExportTask(models.Model):
 
         return HCubeExport(
             table=sanitize_identifier(self.report_type.short_name),
-            **self.batch.export.settings.get("_default", {}),
-            **self.batch.export.settings.get(self.report_type.short_name, {}),
             report_type=self.report_type,
             organization=self.batch.export.organization,
             cube_backend=self.batch.export.ch_backend(),

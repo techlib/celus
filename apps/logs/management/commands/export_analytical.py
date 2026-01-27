@@ -123,8 +123,6 @@ class Command(BaseCommand):
                 organization=options["organization"],
                 platform=options["platform"],
                 force_overwrite=options["force"],
-                tags=options["tags"],
-                no_internal_tags=options["no_internal_tags"],
             ).export()
         except KeyboardInterrupt:
             self.stderr.write("\nCancelled by user")

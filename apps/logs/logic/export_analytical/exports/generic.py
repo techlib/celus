@@ -1,15 +1,11 @@
-from functools import cached_property
-from itertools import groupby
 from time import monotonic
-from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional
 
 from django.conf import settings
-from django.db.models import Q
 from hcube.api.models.aggregation import Count
 from hcube.api.models.transforms import StoredMap
 from organizations.models import Organization
 from publications.models import Platform
-from tags.models import AccessibleBy, Tag, TitleTag
 
 from logs.cubes import AccessLogCube, ch_backend
 from logs.models import AccessLog, DimensionText, ReportType
@@ -81,8 +77,6 @@ class AnalyticalExportBackend:
         organization: Optional[Organization] = None,
         platform: Optional[Platform] = None,
         force: bool = False,
-        tags: bool = False,
-        no_internal_tags: bool = False,
         output=None,
         **kwargs,
     ):
@@ -90,8 +84,6 @@ class AnalyticalExportBackend:
         self.organization = organization
         self.platform = platform
         self.force = force
-        self.tags = tags
-        self.no_internal_tags = no_internal_tags
         self.output = output
         self.stderr = kwargs.get("stderr", Noop)
         self.style = kwargs.get("style", Noop)
@@ -105,18 +97,6 @@ class AnalyticalExportBackend:
 
         if self.rt.uses_items:
             self.cols.update(self.ITEM_COLS)
-
-        if self.tags:
-            # Only include title tags when the report type uses titles
-            if self.rt.uses_titles:
-                self._tag_cols.append("tags")
-                if not self.no_internal_tags:
-                    self._tag_cols.append("internal_tags")
-            if not self.organization:
-                self._tag_cols.append("organization_tags")
-            if not self.platform:
-                self._tag_cols.append("platform_tags")
-            self.cols.update({k: k for k in self._tag_cols})
 
         for n, dim in enumerate(self.rt.dimensions_sorted):
             dim_name = dim.short_name
@@ -150,82 +130,8 @@ class AnalyticalExportBackend:
             dim_text_maps[f"dim{i + 1}"] = d
         return dim_text_maps
 
-    @cached_property
-    def title_tags_dict(self) -> Optional[Dict[int, Tuple[str, bool]]]:
-        if not self.tags:
-            return None
-
-        tag_qs = Tag.objects.prefetch_related("tag_class")
-        filters = Q(can_see=AccessibleBy.EVERYBODY)
-        if self.organization:
-            filters |= Q(can_see=AccessibleBy.ORG_ADMINS, owner_org=self.organization)
-            filters |= Q(can_see=AccessibleBy.ORG_USERS, owner_org=self.organization)
-        else:
-            filters |= Q(can_see=AccessibleBy.CONS_ADMINS)
-        if self.no_internal_tags:
-            filters &= Q(tag_class__internal=False)
-        tag_qs = tag_qs.filter(filters)
-
-        tags_dict: Dict[int, str] = {tag.id: tag.full_name for tag in tag_qs}
-
-        title_tag_qs = TitleTag.objects.filter(tag__in=tag_qs)
-        title_tags = title_tag_qs.values_list("target_id", "tag_id").order_by("target_id")
-
-        internal = set()
-        if not self.no_internal_tags:
-            internal = set(tag_qs.filter(tag_class__internal=True).values_list("id", flat=True))
-        return {
-            title_id: [(tags_dict[tag_id], tag_id in internal) for _, tag_id in tag_ids]
-            for title_id, tag_ids in groupby(title_tags, key=lambda x: x[0])
-        }
-
-    @cached_property
-    def org_tags_dict(self):
-        return {
-            org.id: [
-                org_tag.tag.full_name
-                for org_tag in org.organizationtag_set.all()
-                if org_tag.tag.can_see <= AccessibleBy.CONS_ADMINS
-            ]
-            for org in Organization.objects.prefetch_related("organizationtag_set").all()
-        }
-
-    @cached_property
-    def platform_tags_dict(self):
-        return {
-            platform.id: [
-                plat_tag.tag.full_name
-                for plat_tag in platform.platformtag_set.all()
-                if plat_tag.tag.can_see <= AccessibleBy.CONS_ADMINS
-            ]
-            for platform in Platform.objects.prefetch_related("platformtag_set").all()
-        }
-
     def from_list(self, lst: Optional[List]):
         return [] if lst is None else lst
-
-    def get_tags(self, title_id, org_id, platform_id):
-        title_tags_dict = self.title_tags_dict
-        if title_tags_dict is None:
-            return {}
-        row = {
-            "tags": (
-                self.from_list([tag for tag, internal in title_tags_dict[title_id] if not internal])
-                if title_id and title_id in title_tags_dict
-                else self.from_list(None)
-            )
-        }
-        if not self.no_internal_tags:
-            row["internal_tags"] = (
-                self.from_list([tag for tag, internal in title_tags_dict[title_id] if internal])
-                if title_id and title_id in title_tags_dict
-                else self.from_list(None)
-            )
-        if not self.organization:
-            row["organization_tags"] = self.from_list(self.org_tags_dict[org_id])
-        if not self.platform:
-            row["platform_tags"] = self.from_list(self.platform_tags_dict[platform_id])
-        return row
 
     def _export(self, progress_monitor: Optional[Callable[[int, int], None]] = None) -> int:
         self.stderr.write("Waiting for DB...")
@@ -249,15 +155,6 @@ class AnalyticalExportBackend:
                 row_dict[target_k] = getattr(row, k)
                 if (dim_text_map := dim_text_maps.get(k)) and (val := row_dict[target_k]):
                     row_dict[target_k] = dim_text_map[val]
-
-            if self.tags:
-                row_dict.update(
-                    self.get_tags(
-                        row_dict.get("title_id", None),
-                        row_dict["organization_id"],
-                        row_dict["platform_id"],
-                    )
-                )
 
             self._export_row(row_dict)  # order
 

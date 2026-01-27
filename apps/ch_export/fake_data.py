@@ -9,5 +9,4 @@ class AccessLogExportFactory(factory.django.DjangoModelFactory):
         model = AccessLogExport
 
     organization = factory.SubFactory(OrganizationFactory)
-    settings = factory.LazyFunction(lambda: {})
     enabled = True

@@ -7,7 +7,7 @@ from ch_export.models import AccessLogExport, AccessLogExportBatch
 from core.fake_data import UserFactory
 from django.db.models import Q
 from tags.fake_data import TagClassFactory, TagFactory
-from tags.models import AccessibleBy, OrganizationTag, PlatformTag, TitleTag
+from tags.models import AccessibleBy, OrganizationTag, PlatformTag, Tag, TitleTag
 
 from logs.cubes import ch_backend
 from logs.fake_data import DimensionTextFactory, ImportBatchFullFactory, ReportTypeFactory
@@ -174,32 +174,6 @@ class TestAnalyticalExport:
                     assert row[dim_cols[1]] == ""
             assert count == AccessLog.objects.filter(report_type=tr).count()
 
-    def test_export_with_tags(self, tag_data):
-        tr = tag_data["tr"]
-        access_logs = tag_data["access_logs"]
-
-        path = "/tmp/analytical_export_test_tags.csv"
-        backend = CsvExport(output=path, force_overwrite=True, report_type=tr, tags=True)
-        backend.export()
-
-        with open(path, newline="") as fp:
-            reader = csv.DictReader(fp)
-            assert "tags" in reader.fieldnames
-            assert "internal_tags" in reader.fieldnames
-            assert "platform_tags" in reader.fieldnames
-            assert "organization_tags" in reader.fieldnames
-
-            for row in reader:
-                if row["title_id"] == str(access_logs[0].target_id):
-                    assert row["tags"] == "Test Tag Class / Tag1"
-                    assert row["internal_tags"] == "INTERNAL TAG CLASS / INTERNAL TAG"
-                    assert row["platform_tags"] == "Test Tag Class / Tag1"
-                    assert row["organization_tags"] == "Test Tag Class / Tag1"
-                elif row["title_id"] == str(access_logs[1].target_id):
-                    assert row["tags"] == "Test Tag Class / Tag1,Test Tag Class / Tag2"
-                else:
-                    assert row["tags"] == ""
-
     def test_parquet_slicer(self, flexible_slicer_test_data):
         path = "/tmp/analytical_export_test_slicer.parquet"
         ParquetExport(
@@ -243,29 +217,6 @@ class TestAnalyticalExport:
             f"Expected strings for platform__counter_registry_id,\
             got {[type(x) for x in plat_cr_ids[:3]]}"
         )
-
-    def test_parquet_with_tags(self, tag_data):
-        tr = tag_data["tr"]
-        access_logs = tag_data["access_logs"]
-
-        path = "/tmp/analytical_export_test_tags.parquet"
-        backend = ParquetExport(output=path, force_overwrite=True, report_type=tr, tags=True)
-        backend.export()
-
-        table = pq.read_table(path)
-        assert "tags" in table.column_names
-
-        # Check tags for specific titles
-        title_ids = table.column("title_id").to_pylist()
-        tags = table.column("tags").to_pylist()
-
-        for i, title_id in enumerate(title_ids):
-            if title_id == access_logs[0].target_id:
-                assert tags[i] == ["Test Tag Class / Tag1"]
-            elif title_id == access_logs[1].target_id:
-                assert tags[i] == ["Test Tag Class / Tag1", "Test Tag Class / Tag2"]
-            else:
-                assert tags[i] == []
 
 
 @pytest.mark.clickhouse
@@ -318,54 +269,9 @@ class TestHCubeExport:
         export = HCubeExport(cube_backend=ch_backend, table=export_table, report_type=rt)
         assert export.export() == 0, "exporting twice shouldn't update anything"
 
-    def test_hcube_title_tags(self, tag_data, export_table):
-        """
-        Test that correct title tags are exported and that no internal tags are exported
-        with "no_internal_tags": True.
-        """
-        tr = tag_data["tr"]
-        access_logs = tag_data["access_logs"]
-
-        # Export the main data
-        export = HCubeExport(cube_backend=ch_backend, table=export_table, report_type=tr)
-        export.export()
-
-        # Populate tag tables using the batch refresh method
-        export_obj = AccessLogExport(
-            organization=None, settings={"_default": {"no_internal_tags": True}}
-        )
-        batch = AccessLogExportBatch(export=export_obj)
-
-        # Call refresh_export_tags with the test backend
-        batch.refresh_export_tags(backend=export.cube_backend, organization=None)
-
-        # Query title_tags table and verify it's populated correctly
-        title_tags_map = {}
-        for row in export.cube_backend.get_records(TitleTagCube.query()):
-            if row.title_id not in title_tags_map:
-                title_tags_map[row.title_id] = []
-            title_tags_map[row.title_id].append(f"{row.tag_class__name} / {row.tag__name}")
-
-        # Sort tags for consistent comparison
-        for title_id in title_tags_map:
-            title_tags_map[title_id].sort()
-
-        # Verify tags match expectations
-        assert access_logs[0].target_id in title_tags_map
-        assert title_tags_map[access_logs[0].target_id] == ["Test Tag Class / Tag1"]
-
-        assert access_logs[1].target_id in title_tags_map
-        assert title_tags_map[access_logs[1].target_id] == [
-            "Test Tag Class / Tag1",
-            "Test Tag Class / Tag2",
-        ]
-
-        # only owner tag - should not appear
-        assert access_logs[2].target_id not in title_tags_map
-
     def test_hcube_title_tags_internal(self, tag_data, export_table):
         """
-        Test that internal tags are also exported with "no_internal_tags": False.
+        Test that internal tags are also exported and have `internal` flag set to True.
         """
         tr = tag_data["tr"]
         access_logs = tag_data["access_logs"]
@@ -375,9 +281,7 @@ class TestHCubeExport:
         export.export()
 
         # Populate tag tables using the batch refresh method
-        export_obj = AccessLogExport(
-            organization=None, settings={"_default": {"no_internal_tags": False}}
-        )
+        export_obj = AccessLogExport(organization=None)
         batch = AccessLogExportBatch(export=export_obj)
 
         # Call refresh_export_tags with the test backend
@@ -385,9 +289,11 @@ class TestHCubeExport:
 
         # Query title_tags table and verify it's populated correctly
         title_tags_map = {}
+        internal_tags = Tag.objects.filter(tag_class__internal=True).values_list("id", flat=True)
         for row in export.cube_backend.get_records(TitleTagCube.query()):
             if row.title_id not in title_tags_map:
                 title_tags_map[row.title_id] = []
+            assert row.internal == (row.tag_id in internal_tags), "Internal tag flag is not correct"
             title_tags_map[row.title_id].append(f"{row.tag_class__name} / {row.tag__name}")
 
         # Sort tags for consistent comparison
@@ -418,7 +324,7 @@ class TestHCubeExport:
         export.export()
 
         # Populate tag tables using the batch refresh method
-        export_obj = AccessLogExport(organization=None, settings={})
+        export_obj = AccessLogExport(organization=None)
         batch = AccessLogExportBatch(export=export_obj)
         batch.refresh_export_tags(backend=export.cube_backend, organization=None)
 
@@ -449,7 +355,7 @@ class TestHCubeExport:
 
         # Populate tag tables using the batch refresh method
         # Create minimal export objects to use the refresh method
-        export_obj = AccessLogExport(organization=None, settings={})
+        export_obj = AccessLogExport(organization=None)
         batch = AccessLogExportBatch(export=export_obj)
 
         # Call refresh_export_tags with the test backend
@@ -481,7 +387,7 @@ class TestHCubeExport:
 
         # Populate tag tables using the batch refresh method
         # Create minimal export objects to use the refresh method
-        export_obj = AccessLogExport(organization=None, settings={})
+        export_obj = AccessLogExport(organization=None)
         batch = AccessLogExportBatch(export=export_obj)
 
         # Call refresh_export_tags with the test backend
@@ -514,7 +420,7 @@ class TestHCubeExport:
         export.export()
 
         # Populate tag tables using the batch refresh method
-        export_obj = AccessLogExport(organization=organization, settings={})
+        export_obj = AccessLogExport(organization=organization)
         batch = AccessLogExportBatch(export=export_obj)
         batch.refresh_export_tags(backend=export.cube_backend, organization=organization)
 

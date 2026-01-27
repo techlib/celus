@@ -4,7 +4,7 @@ from clickhouse_driver import Client
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from hcube.api.models.cube import Cube
-from hcube.api.models.dimensions import IntDimension, StringDimension
+from hcube.api.models.dimensions import BooleanDimension, IntDimension, StringDimension
 from hcube.backends.clickhouse import ClickhouseCubeBackend
 from logs.logic.export_analytical.exports.hcube import assert_valid_identifier, sanitize_identifier
 
@@ -61,11 +61,16 @@ def create_ch_export_user(db: str, username: str, password: str) -> str:
 
 
 class TitleTagCube(Cube):
-    title_id = IntDimension(signed=False, bits=32)
-    tag_id = IntDimension(signed=False, bits=32)
-    tag__name = StringDimension(clickhouse={"low_cardinality": True})
-    tag_class_id = IntDimension(signed=False, bits=32)
-    tag_class__name = StringDimension(clickhouse={"low_cardinality": True})
+    title_id = IntDimension(signed=False, bits=32, help_text="Internal CELUS id of the title")
+    tag_id = IntDimension(signed=False, bits=32, help_text="Internal CELUS id of the tag")
+    tag__name = StringDimension(clickhouse={"low_cardinality": True}, help_text="Name of the tag")
+    tag_class_id = IntDimension(
+        signed=False, bits=32, help_text="Internal CELUS id of the tag class"
+    )
+    tag_class__name = StringDimension(
+        clickhouse={"low_cardinality": True}, help_text="Name of the tag class"
+    )
+    internal = BooleanDimension(help_text="Whether the tag is internal")
 
     class Clickhouse:
         table_name = "title_tags"
@@ -76,11 +81,18 @@ class TitleTagCube(Cube):
 
 
 class OrganizationTagCube(Cube):
-    organization_id = IntDimension(signed=False, bits=32)
-    tag_id = IntDimension(signed=False, bits=32)
-    tag__name = StringDimension(clickhouse={"low_cardinality": True})
-    tag_class_id = IntDimension(signed=False, bits=32)
-    tag_class__name = StringDimension(clickhouse={"low_cardinality": True})
+    organization_id = IntDimension(
+        signed=False, bits=32, help_text="Internal CELUS id of the organization"
+    )
+    tag_id = IntDimension(signed=False, bits=32, help_text="Internal CELUS id of the tag")
+    tag__name = StringDimension(clickhouse={"low_cardinality": True}, help_text="Name of the tag")
+    tag_class_id = IntDimension(
+        signed=False, bits=32, help_text="Internal CELUS id of the tag class"
+    )
+    tag_class__name = StringDimension(
+        clickhouse={"low_cardinality": True}, help_text="Name of the tag class"
+    )
+    internal = BooleanDimension(help_text="Whether the tag is internal")
 
     class Clickhouse:
         table_name = "organization_tags"
@@ -91,11 +103,16 @@ class OrganizationTagCube(Cube):
 
 
 class PlatformTagCube(Cube):
-    platform_id = IntDimension(signed=False, bits=32)
-    tag_id = IntDimension(signed=False, bits=32)
-    tag__name = StringDimension(clickhouse={"low_cardinality": True})
-    tag_class_id = IntDimension(signed=False, bits=32)
-    tag_class__name = StringDimension(clickhouse={"low_cardinality": True})
+    platform_id = IntDimension(signed=False, bits=32, help_text="Internal CELUS id of the platform")
+    tag_id = IntDimension(signed=False, bits=32, help_text="Internal CELUS id of the tag")
+    tag__name = StringDimension(clickhouse={"low_cardinality": True}, help_text="Name of the tag")
+    tag_class_id = IntDimension(
+        signed=False, bits=32, help_text="Internal CELUS id of the tag class"
+    )
+    tag_class__name = StringDimension(
+        clickhouse={"low_cardinality": True}, help_text="Name of the tag class"
+    )
+    internal = BooleanDimension(help_text="Whether the tag is internal")
 
     class Clickhouse:
         table_name = "platform_tags"

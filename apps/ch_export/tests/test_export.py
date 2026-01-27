@@ -524,15 +524,28 @@ class TestRealAccessLogExportTaskExport:
             "value",  # metric is last
         ]
 
-    def test_export_with_tags_one_organization(self, tr51_mdu_with_data):
+    @pytest.mark.parametrize(
+        "export_organization,tag_org_admins_exported,tag_org_users_exported,tag_cons_admins_exported",
+        [("one_org", True, True, False), ("consortium", False, False, True)],
+        ids=["one_organization", "whole_consortium"],
+    )
+    def test_export_with_tags(
+        self,
+        tr51_mdu_with_data,
+        export_organization,
+        tag_org_admins_exported,
+        tag_org_users_exported,
+        tag_cons_admins_exported,
+    ):
         """
-        Test how specific tags are exported one organization.
+        Test how specific tags are exported for one-organization vs whole-consortium exports.
         """
         mdu = tr51_mdu_with_data
         organization = mdu.organization
 
         user = UserFactory.create()
-        UserOrganization.objects.create(user=user, organization=organization, is_admin=True)
+        if export_organization == "one_org":
+            UserOrganization.objects.create(user=user, organization=organization, is_admin=True)
         su = UserFactory.create(is_superuser=True)
 
         # create tags
@@ -561,7 +574,8 @@ class TestRealAccessLogExportTaskExport:
         tag_other_org.tag(titles[5], su)
 
         # create the export
-        exp = AccessLogExportFactory.create(organization=organization)
+        exp_org = organization if export_organization == "one_org" else None
+        exp = AccessLogExportFactory.create(organization=exp_org)
         export_batch = exp.create_batch(start_tasks=False)
         export_batch.refresh_export_tags()
 
@@ -572,72 +586,17 @@ class TestRealAccessLogExportTaskExport:
                 f"SELECT tag_id, COUNT(*) FROM {exp.ch_database}.title_tags GROUP BY tag_id"
             )
         }
-        # only tags that are visible to everybody and organization users/admins are exported
         assert tag_everybody.id in tags_in_db, "everybody can see - should be exported"
         assert tag_personal.id not in tags_in_db, "personal tag - should not be exported"
-        assert tag_org_admins.id in tags_in_db, "organization admins can see - should be exported"
-        assert tag_org_users.id in tags_in_db, "organization users can see - should be exported"
-        assert tag_cons_admins.id not in tags_in_db, "only consortium admins can see - no export"
+        assert (tag_org_admins.id in tags_in_db) is tag_org_admins_exported, (
+            "organization admins tag export depends on scope"
+        )
+        assert (tag_org_users.id in tags_in_db) is tag_org_users_exported, (
+            "organization users tag export depends on scope"
+        )
+        assert (tag_cons_admins.id in tags_in_db) is tag_cons_admins_exported, (
+            "consortium admins tag export depends on scope"
+        )
         assert tag_other_org.id not in tags_in_db, "other organization - no export"
-
-        assert all(v == 1 for v in tags_in_db.values()), "all tags should be exported exactly once"
-
-    def test_export_with_tags_whole_consortium(self, tr51_mdu_with_data):
-        """
-        Test how specific tags are exported for a whole consortium export.
-        """
-        mdu = tr51_mdu_with_data
-        organization = mdu.organization
-
-        user = UserFactory.create()
-        su = UserFactory.create(is_superuser=True)
-
-        # create tags
-        titles = list(Title.objects.all())
-        assert len(titles) == 11, "11 titles in the database"
-        tag_everybody = TagForTitleFactory.create(name="Tag1", can_see=AccessibleBy.EVERYBODY)
-        tag_personal = TagForTitleFactory.create(
-            name="Tag2", can_see=AccessibleBy.OWNER, owner=user
-        )
-        tag_org_users = TagForTitleFactory.create(
-            name="Tag3", can_see=AccessibleBy.ORG_USERS, owner_org=organization
-        )
-        tag_org_admins = TagForTitleFactory.create(
-            name="Tag4", can_see=AccessibleBy.ORG_ADMINS, owner_org=organization
-        )
-        tag_cons_admins = TagForTitleFactory.create(name="Tag5", can_see=AccessibleBy.CONS_ADMINS)
-        tag_other_org = TagForTitleFactory.create(
-            name="Tag6", can_see=AccessibleBy.ORG_USERS, owner_org=OrganizationFactory()
-        )
-        # tag some titles
-        tag_everybody.tag(titles[0], su)
-        tag_personal.tag(titles[1], su)
-        tag_org_users.tag(titles[2], su)
-        tag_org_admins.tag(titles[3], su)
-        tag_cons_admins.tag(titles[4], su)
-        tag_other_org.tag(titles[5], su)
-
-        # create the export
-        exp = AccessLogExportFactory.create(organization=None)
-        assert not exp.organization, "consortium export"
-        export_batch = exp.create_batch(start_tasks=False)
-        export_batch.refresh_export_tags()
-
-        # check the exported data
-        tags_in_db = {
-            row[0]: row[1]
-            for row in ch_export_client.execute(
-                f"SELECT tag_id, COUNT(*) FROM {exp.ch_database}.title_tags GROUP BY tag_id"
-            )
-        }
-        # only tags that are visible to everybody and organization users/admins are exported
-        assert tag_everybody.id in tags_in_db, "everybody can see - should be exported"
-        assert tag_personal.id not in tags_in_db, "personal tag - should not be exported"
-        assert tag_org_admins.id not in tags_in_db, "organization specific - no export"
-        assert tag_org_users.id not in tags_in_db, "organization specific - no export"
-        assert tag_cons_admins.id in tags_in_db, (
-            "only consortium admins can see - should be exported"
-        )
-        assert tag_other_org.id not in tags_in_db, "organization - no export"
 
         assert all(v == 1 for v in tags_in_db.values()), "all tags should be exported exactly once"
