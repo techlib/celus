@@ -56,7 +56,7 @@ dataSources:
 parts:
   - name: Question 18
     description: Number of successful full-text article requests (journals)
-    explanation: "COUNTER 5.1 TR report is used to get information about journal usage - regardless of licensing. If it is not available, COUNTER 5 TR report is used instead."
+    explanation: "COUNTER 5.1 TR report with filters for TR_J3 is used to get information about journal usage. If it is not available, COUNTER 5 TR report with filters for TR_J3 is used instead."
     stages:
       - id: tr_stage
         name: TR
@@ -64,7 +64,7 @@ parts:
 
   - name: Question 19
     description: Number of regular searches (databases)
-    explanation: "COUNTER 5.1 reports (DR51 and PR51) are used to get information about searches. If they are not available, COUNTER 5 reports (DR and PR) are used instead."
+    explanation: "COUNTER 5.1 reports (DR51 and PR51) with corresponding filters for DR_D1 and PR_P1 are used to get information about searches. If they are not available, COUNTER 5 reports (DR and PR) with corresponding filters are used instead."
     stages:
       - id: counter51_stage
         name: COUNTER 5.1
@@ -79,7 +79,7 @@ parts:
 
   - name: Question 20
     description: Number of federated searches (databases)
-    explanation: "COUNTER 5.1 DR report is used to get information about federated searches. If it is not available, COUNTER 5 DR report is used instead."
+    explanation: "COUNTER 5.1 DR report with filters for DR_D1 is used to get information about federated searches. If it is not available, COUNTER 5 DR report with filters for DR_D1 is used instead."
     implementationNote: 'The specification states that "Metric options include "Searches_Federated", "Total_Item_Requests for full text databases", and "Total_Item_Investigations for non-full text databases"." CELUS cannot automatically assign the database type to decide which metric to use, so only "Searches_Federated" is reported.'
     stages:
       - id: dr_stage
