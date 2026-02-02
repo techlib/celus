@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import connection
 from hcube.api.backend import CubeBackend
 from hcube.api.models.cube import Cube
-from hcube.api.models.dimensions import DateDimension, IntDimension
+from hcube.api.models.dimensions import ArrayDimension, DateDimension, IntDimension, StringDimension
 from hcube.api.models.materialized_views import AggregatingMaterializedView
 from hcube.api.models.metrics import IntMetric
 from hcube.backends.clickhouse import ClickhouseCubeBackend, IndexDefinition
@@ -88,12 +88,37 @@ class AccessLogCube(Cube):
             (
                 "title",
                 "publications_title",
-                ("name", "issn", "eissn", "issn_l", "doi", "isbn", "pub_type"),
+                (
+                    "name",
+                    "issn",
+                    "eissn",
+                    "issn_l",
+                    "doi",
+                    "isbn",
+                    "pub_type",
+                    {
+                        "name": "proprietary_ids",
+                        "type": ArrayDimension(dimension=StringDimension()),
+                        "null_value": "",
+                    },
+                ),
             ),
             (
                 "item",
                 "publications_item",
-                ("name", "issn", "eissn", "doi", "isbn", ("publication_date", "Date")),
+                (
+                    "name",
+                    "issn",
+                    "eissn",
+                    "doi",
+                    "isbn",
+                    ("publication_date", "Date"),
+                    {
+                        "name": "proprietary_ids",
+                        "type": ArrayDimension(dimension=StringDimension()),
+                        "null_value": "",
+                    },
+                ),
             ),
             ("organization", "organizations_organization", ("short_name", "name")),
             ("platform", "publications_platform", ("short_name", "name", "counter_registry_id")),
@@ -109,9 +134,13 @@ class AccessLogCube(Cube):
                 key="id",
                 layout="hashed",
                 attrs=[
-                    DictionaryAttr(name=attr_name[0], type=attr_name[1])
-                    if isinstance(attr_name, tuple)
-                    else DictionaryAttr(name=attr_name, type="String")
+                    (
+                        DictionaryAttr(**attr_name)
+                        if isinstance(attr_name, dict)
+                        else DictionaryAttr(name=attr_name[0], type=attr_name[1])
+                        if isinstance(attr_name, tuple)
+                        else DictionaryAttr(name=attr_name, type="String")
+                    )
                     for attr_name in attrs
                 ],
             )

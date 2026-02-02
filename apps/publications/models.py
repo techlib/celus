@@ -332,7 +332,7 @@ class Title(CreatedUpdatedMixin, PubTypeMixin, models.Model):
     )
     issn_l = models.CharField(max_length=9, blank=True, default="")
     doi = models.CharField(max_length=250, blank=True, default="")
-    proprietary_ids = models.JSONField(default=list)
+    proprietary_ids = ArrayField(models.TextField(), default=list, blank=True)
     uris = models.JSONField(default=list)
 
     class Meta:
@@ -415,7 +415,7 @@ class Item(CreatedUpdatedMixin, PubTypeMixin, models.Model):
         max_length=9, blank=True, default="", db_index=True, help_text="ISSN of electronic version"
     )
     uris = models.JSONField(default=list, blank=True)
-    proprietary_ids = models.JSONField(default=list, blank=True)
+    proprietary_ids = ArrayField(models.TextField(), default=list, blank=True)
 
     class Meta:
         ordering = ("name", "publication_date")

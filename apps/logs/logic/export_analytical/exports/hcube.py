@@ -97,6 +97,10 @@ def get_dynamic_cube(
             title__eissn = StringDimension(help_text="e-ISSN of the title")
             title__issn_l = StringDimension(help_text="ISSN-L of the title")
             title__doi = StringDimension(help_text="DOI of the title")
+            title__proprietary_ids = ArrayDimension(
+                dimension=StringDimension(clickhouse={"low_cardinality": True}),
+                help_text="Proprietary IDs of the title",
+            )
 
         if "item_id" in cols.values():
             item_id = IntDimension(signed=False, bits=32, help_text="Internal CELUS id of the item")
@@ -106,6 +110,10 @@ def get_dynamic_cube(
             item__issn = StringDimension(help_text="ISSN of the item")
             item__eissn = StringDimension(help_text="e-ISSN of the item")
             item__doi = StringDimension(help_text="DOI of the item")
+            item__proprietary_ids = ArrayDimension(
+                dimension=StringDimension(clickhouse={"low_cardinality": True}),
+                help_text="Proprietary IDs of the item",
+            )
 
         # explicit dimensions
         for col, translated in cols.items():
@@ -115,6 +123,13 @@ def get_dynamic_cube(
                 locals()[translated] = StringDimension(
                     clickhouse={"low_cardinality": True}, help_text=help_text
                 )
+                # Add yop__number right after yop dimension
+                if translated == "yop":
+                    locals()["yop__number"] = IntDimension(
+                        signed=False,
+                        bits=16,
+                        help_text="Numerical representation of Year of Publication (YOP)",
+                    )
 
         value = IntMetric(signed=False, bits=32, help_text="Value of the metric - the usage count")
         import_batch_id = IntDimension(
@@ -153,7 +168,13 @@ def get_dynamic_cube(
             engine = "MergeTree"
             use_lightweight_deletes = True
 
-    if set(cols.values()) != (set(ExportCube._dimensions.keys()) | set(ExportCube._metrics.keys())):
+    # Validate that requested columns match the cube definition
+    expected_cols = set(cols.values())
+    # Add yop__number to expected columns if yop exists (it's a computed column)
+    if "yop" in cols.values():
+        expected_cols.add("yop__number")
+
+    if expected_cols != (set(ExportCube._dimensions.keys()) | set(ExportCube._metrics.keys())):
         raise ValueError("the requested columns do not match the cube")
     return ExportCube
 
@@ -224,6 +245,7 @@ class HCubeExport(AnalyticalExportBackend):
             raise
 
         self.cols = {k: sanitize_identifier(v) for k, v in self.cols.items()}
+
         assert_valid_identifier(self.table)
         dim_help_texts = self._get_dim_help_texts()
         self.cube = get_dynamic_cube(self.table, self.cols, dim_help_texts=dim_help_texts)
@@ -251,6 +273,10 @@ class HCubeExport(AnalyticalExportBackend):
             else:
                 self._col_defaults.append(None)
 
+        if self._has_yop:
+            self._col_names.append("yop__number")
+            self._col_defaults.append(0)  # Default value for computed yop__number
+
     def _get_dim_help_texts(self) -> Dict[str, str]:
         dim_help_texts: Dict[str, str] = {}
         for i, dim in enumerate(self.rt.dimensions_sorted):
@@ -264,7 +290,7 @@ class HCubeExport(AnalyticalExportBackend):
         # fill empty values
         for i, col in enumerate(self._col_names):
             # deal with empty values (mostly 0 instead of None from original query)
-            if not row[col]:
+            if not row.get(col):
                 row[col] = self._col_defaults[i]
 
         self.batch.append(row)

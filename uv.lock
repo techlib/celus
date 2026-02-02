@@ -223,7 +223,7 @@ requires-dist = [
     { name = "djangorestframework", specifier = "~=3.16.0" },
     { name = "djangorestframework-api-key", specifier = ">=3.0.0,<4" },
     { name = "drf-nested-routers", specifier = "~=0.95.0" },
-    { name = "hcube", specifier = "==1.0.0" },
+    { name = "hcube", specifier = "==1.0.1" },
     { name = "isbnlib", specifier = ">=3.10.3,<4" },
     { name = "lz4", specifier = "~=4.4.4" },
     { name = "mrml", specifier = "~=0.2.0" },
@@ -1118,7 +1118,7 @@ wheels = [
 
 [[package]]
 name = "hcube"
-version = "1.0.0"
+version = "1.0.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "clickhouse-driver" },
@@ -1126,9 +1126,9 @@ dependencies = [
     { name = "psycopg2-binary" },
     { name = "python-decouple" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ab/80/0d3ec9e70eaf1823e0a63e51ae9d4b90566a03da108583dda36a93afe61f/hcube-1.0.0.tar.gz", hash = "sha256:6f34617ee8128c2fe78c1385d8ccc95fc838a20f8a1c2a155c41bcbf3ece0471", size = 35717, upload-time = "2025-11-20T09:50:14.59Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/55/78/f062dd2fb93f78c41ebe08746b582f4a6a93129ee0bec7c94f241e511475/hcube-1.0.1.tar.gz", hash = "sha256:760fb14b409f18d731445e44bb2ffcb828a87110a91e9d76b4770aa4b2376503", size = 35716, upload-time = "2026-01-29T09:09:02.844Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f9/bf/f1eed21592b193e35d4976561506c1964eedf8219e5144f0403fe0eecf6b/hcube-1.0.0-py3-none-any.whl", hash = "sha256:bf2ff5ae833aeb433fab43c393edd1f5c0ecae693a4d4584bcdc20805cb09b4e", size = 42524, upload-time = "2025-11-20T09:50:13.428Z" },
+    { url = "https://files.pythonhosted.org/packages/90/39/d07810d88c538e4d0a124ff573e768f7aabe9161077d6928432f1cc89359/hcube-1.0.1-py3-none-any.whl", hash = "sha256:ab17a18f9b811fee55f804eccf4bf62411a20ccba5b6bb03656a9a41a062ad1f", size = 42698, upload-time = "2026-01-29T09:09:01.801Z" },
 ]
 
 [[package]]

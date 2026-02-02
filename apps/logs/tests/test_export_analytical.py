@@ -17,6 +17,7 @@ from logs.logic.export_analytical import (
     ParquetExport,
     convert_list_to_csv_row,
 )
+from logs.logic.export_analytical.exports.generic import AnalyticalExportBackend
 from logs.models import AccessLog, ImportBatch
 from test_scenarios.basic import *  # noqa - fixtures
 
@@ -54,6 +55,43 @@ def tag_data():
 
     other_tags(access_logs)
     return locals()
+
+
+@pytest.mark.parametrize(
+    "yop_str,expected",
+    [
+        # Empty / falsy values
+        ("", 0),
+        (None, 0),
+        # Exactly 4 digits — valid year
+        ("2020", 2020),
+        ("0001", 1),
+        ("9999", 9999),
+        # any number — valid
+        ("202", 202),
+        ("12345", 12345),
+        ("1", 1),
+        # Non-numeric strings
+        ("abc", 0),
+        # Mixed text with exactly 4 digits embedded
+        ("Year: 2021", 2021),
+        ("2023 Acme", 2023),
+        ("a1234b", 1234),
+        ("1234a", 1234),
+        ("a1234", 1234),
+        # Mixed text with more than 4 consecutive digits — invalid
+        ("abc12345def", 0),
+        ("12345a", 0),
+        ("a12345", 0),
+        # mixed text with less than 4 digits — invalid
+        ("123a", 0),
+        ("a123", 0),
+        ("a123b6", 0),
+    ],
+    ids=lambda val: repr(val),
+)
+def test_extract_yop_number(yop_str, expected):
+    assert AnalyticalExportBackend._extract_yop_number(yop_str) == expected
 
 
 def test_convert_list_to_csv_row():
@@ -99,7 +137,7 @@ class TestAnalyticalExport:
             header = (
                 "metric_id,metric__short_name,organization_id,organization__name,platform_id,"
                 "platform__name,platform__counter_registry_id,title_id,title__name,title__pub_type,"
-                "title__isbn,title__issn,title__eissn,title__issn_l,title__doi,dim1name,dim2name,value,date,import_batch_id".split(
+                "title__isbn,title__issn,title__eissn,title__issn_l,title__doi,title__proprietary_ids,dim1name,dim2name,value,date,import_batch_id".split(
                     ","
                 )
             )
@@ -145,6 +183,8 @@ class TestAnalyticalExport:
             # we're dealing with 100 rows from ImportBatches, so it's not slow
             count = 0
             INT_HEADERS = {h for h in expected_header if h.endswith("_id") and "__" not in h}
+            # Array columns that need special handling
+            ARRAY_COLS = {"title__proprietary_ids", "item__proprietary_ids"}
             for row in reader:
                 count += 1
                 # Build filter kwargs accounting for optional UUID in platform__counter_registry_id
@@ -156,6 +196,14 @@ class TestAnalyticalExport:
                         # UUID cannot be filtered using empty string
                         q &= Q(**{f"{fields_reverse[k]}__isnull": True})
                         continue
+                    elif k in ARRAY_COLS:
+                        # Array columns: empty string means empty array
+                        if row[k] == "" or row[k] is None:
+                            q &= Q(**{f"{fields_reverse[k]}": []})
+                        else:
+                            q &= Q(
+                                **{f"{fields_reverse[k]}": [x.strip() for x in row[k].split("|")]}
+                            )
                     else:
                         q &= Q(**{fields_reverse[k]: int(row[k]) if k in INT_HEADERS else row[k]})
                 assert AccessLog.objects.filter(q).count() == 1, "row not found in db"
@@ -187,7 +235,7 @@ class TestAnalyticalExport:
         expected_columns = (
             "metric_id,metric__short_name,organization_id,organization__name,platform_id,"
             "platform__name,platform__counter_registry_id,title_id,title__name,title__pub_type,title__isbn,title__issn,"
-            "title__eissn,title__issn_l,title__doi,dim1name,dim2name,value,date,import_batch_id".split(
+            "title__eissn,title__issn_l,title__doi,title__proprietary_ids,dim1name,dim2name,value,date,import_batch_id".split(
                 ","
             )
         )
@@ -207,6 +255,7 @@ class TestAnalyticalExport:
         title_ids = table.column("title_id").to_pylist()
         values = table.column("value").to_pylist()
         plat_cr_ids = table.column("platform__counter_registry_id").to_pylist()
+        prop_ids = table.column("title__proprietary_ids").to_pylist()
         assert all(isinstance(x, int) for x in metric_ids), (
             f"Expected integers for metric_id, got {[type(x) for x in metric_ids[:3]]}"
         )
@@ -220,6 +269,46 @@ class TestAnalyticalExport:
             f"Expected strings for platform__counter_registry_id,\
             got {[type(x) for x in plat_cr_ids[:3]]}"
         )
+        assert all(isinstance(x, list) for x in prop_ids), (
+            f"Expected lists for title__proprietary_ids, got {[type(x) for x in prop_ids[:3]]}"
+        )
+
+    def test_csv_yop_number_column(self, tmp_path):
+        # Report type with a single YOP dimension
+        tr = ReportTypeFactory(dimensions=["YOP"])
+        ImportBatchFullFactory(report_type=tr)
+
+        path = tmp_path / "analytical_export_test_yop.csv"
+        CsvExport(output=str(path), force_overwrite=True, report_type=tr).export()
+
+        with path.open(newline="") as fp:
+            reader = csv.DictReader(fp)
+            header = reader.fieldnames
+
+        # Both columns should be present and yop__number should follow yop
+        assert "yop" in header
+        assert "yop__number" in header
+        assert header[header.index("yop") + 1] == "yop__number"
+
+    def test_parquet_yop_number_column(self, tmp_path):
+        # Report type with a single YOP dimension
+        tr = ReportTypeFactory(dimensions=["YOP"])
+        ImportBatchFullFactory(report_type=tr)
+
+        path = tmp_path / "analytical_export_test_yop.parquet"
+        ParquetExport(output=str(path), force_overwrite=True, report_type=tr).export()
+
+        table = pq.read_table(path)
+        cols = list(table.column_names)
+
+        # Both columns should be present and yop__number should follow yop
+        assert "yop" in cols
+        assert "yop__number" in cols
+        assert cols[cols.index("yop") + 1] == "yop__number"
+
+        # And it should be an integer column
+        yop_numbers = table.column("yop__number").to_pylist()
+        assert all(isinstance(v, int) for v in yop_numbers)
 
 
 @pytest.mark.clickhouse

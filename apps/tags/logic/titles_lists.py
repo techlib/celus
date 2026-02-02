@@ -125,7 +125,7 @@ class TitleListReader(abc.ABC):
         ]
         # then proprietary_ids which are a bit different as they are stored as lists
         if filters["proprietary_ids"]:
-            q_filters.append(Q(proprietary_ids__has_any_keys=list(filters["proprietary_ids"])))
+            q_filters.append(Q(proprietary_ids__overlap=list(filters["proprietary_ids"])))
 
         if q_filters:
             for title_rec in (

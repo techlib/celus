@@ -1,3 +1,4 @@
+import re
 from time import monotonic
 from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional
 
@@ -54,6 +55,7 @@ class AnalyticalExportBackend:
         "target__eissn": "title__eissn",
         "target__issn_l": "title__issn_l",
         "target__doi": "title__doi",
+        "target__proprietary_ids": "title__proprietary_ids",
     }
 
     # Item columns (included when report_type.uses_items is True)
@@ -65,6 +67,7 @@ class AnalyticalExportBackend:
         "item__isbn": "item__isbn",
         "item__issn": "item__issn",
         "item__eissn": "item__eissn",
+        "item__proprietary_ids": "item__proprietary_ids",
     }
 
     # Columns to append after dimensions
@@ -116,12 +119,35 @@ class AnalyticalExportBackend:
 
         # Add append columns at the end
         self.cols.update(self.APPEND_COLS)
+        # Track whether YOP column exists
+        self._has_yop = "yop" in self.cols.values()
 
     def _pre_export(self, cols: Iterable[str]):
         pass
 
     def _export_row(self, row: Dict[str, Any]):
         pass
+
+    @staticmethod
+    def _extract_yop_number(yop_str: str) -> int:
+        """Extract a numeric year from YOP string, or return 0 if invalid."""
+        if not yop_str:
+            return 0
+
+        stripped = yop_str.strip()
+        if not stripped:
+            return 0
+
+        if stripped.isdigit():
+            return int(stripped)
+
+        # Try to find exactly 4 consecutive digits
+        # See test_extract_yop_number for details
+        match = re.search(r"(?<!\d)\d{4}(?!\d)", stripped)
+        if match:
+            return int(match.group())
+
+        return 0
 
     def get_dim_texts(self) -> Dict[str, Dict[int, str]]:
         dim_text_maps = {}
@@ -159,6 +185,8 @@ class AnalyticalExportBackend:
                 row_dict[target_k] = getattr(row, k)
                 if (dim_text_map := dim_text_maps.get(k)) and (val := row_dict[target_k]):
                     row_dict[target_k] = dim_text_map[val]
+                if self._has_yop and target_k == "yop":
+                    row_dict["yop__number"] = self._extract_yop_number(row_dict.get("yop", ""))
 
             self._export_row(row_dict)  # order
 
@@ -221,12 +249,14 @@ class AnalyticalExportBackend:
             target__issn_l=StoredMap("target_id", "title", "issn_l"),
             target__doi=StoredMap("target_id", "title", "doi"),
             target__pub_type=StoredMap("target_id", "title", "pub_type"),
+            target__proprietary_ids=StoredMap("target_id", "title", "proprietary_ids"),
             item__name=StoredMap("item_id", "item", "name"),
             item__issn=StoredMap("item_id", "item", "issn"),
             item__eissn=StoredMap("item_id", "item", "eissn"),
             item__isbn=StoredMap("item_id", "item", "isbn"),
             item__doi=StoredMap("item_id", "item", "doi"),
             item__publication_date=StoredMap("item_id", "item", "publication_date"),
+            item__proprietary_ids=StoredMap("item_id", "item", "proprietary_ids"),
             platform__name=StoredMap("platform_id", "platform", "name"),
             platform__counter_registry_id=StoredMap(
                 "platform_id", "platform", "counter_registry_id"

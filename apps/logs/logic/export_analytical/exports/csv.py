@@ -35,12 +35,26 @@ class CsvExport(AnalyticalExportBackend):
         self._cols = []
 
     def _pre_export(self, cols):
-        self._cols = cols
-        self._writer.writerow(cols)
+        self._cols = list(cols)
+        # Insert yop__number right after yop if it exists
+        if self._has_yop:
+            yop_index = self._cols.index("yop")
+            self._cols.insert(yop_index + 1, "yop__number")
+        self._writer.writerow(self._cols)
 
     def _export_row(self, row: Dict[str, Any]):
+        out = []
+        for k in self._cols:
+            v = row.get(k)
+            # If we get a list (tags, title__proprietary_ids, item__proprietary_ids, ...)
+            # serialize it as "id1 | id2 | id3"
+            if isinstance(v, list):
+                v = " | ".join(str(x) for x in v)
+            # remap empty values to None unless it's the value column
+            out.append(v or (None if k != "value" else 0))
+        self._writer.writerow(out)
         # remap empty values to None unless it's the value column
-        self._writer.writerow([row[k] or (None if k != "value" else 0) for k in self._cols])
+        # self._writer.writerow([row[k] or (None if k != "value" else 0) for k in self._cols])
 
     def from_list(self, lst: Optional[List]):
         if lst is None:

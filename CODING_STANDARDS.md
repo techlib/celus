@@ -32,8 +32,8 @@ CELUS is a Django-based web application for harvesting and visualization of usag
 
 ### Setup
 
-- Use Poetry for dependency management: `poetry install`
-- Run tests with: `poetry run pytest`
+- Use Poetry for dependency management: `uv init`
+- Run tests with: `uv run pytest`
 - Use Python 3.9+ (as specified in pyproject.toml)
 
 ### Code Quality Tools

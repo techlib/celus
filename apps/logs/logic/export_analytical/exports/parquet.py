@@ -29,11 +29,21 @@ class ParquetExport(AnalyticalExportBackend):
     def _pre_export(self, cols):
         # Remember the exact column order for stable row writing
         self._cols = list(cols)
+        if self._has_yop:
+            yop_index = self._cols.index("yop")
+            self._cols.insert(yop_index + 1, "yop__number")
 
         # Create schema based on column types
         schema_fields = []
         for col in self._cols:
-            if col in ("internal_tags", "tags", "organization_tags", "platform_tags"):
+            if col in (
+                "internal_tags",
+                "tags",
+                "organization_tags",
+                "platform_tags",
+                "title__proprietary_ids",
+                "item__proprietary_ids",
+            ):
                 # Tags will be list of strings
                 schema_fields.append(pa.field(col, pa.list_(pa.string())))
             elif col in [
@@ -43,6 +53,7 @@ class ParquetExport(AnalyticalExportBackend):
                 "target_id",
                 "title_id",
                 "import_batch_id",
+                "yop__number",
             ]:
                 schema_fields.append(pa.field(col, pa.int32()))
             elif col == "value":
