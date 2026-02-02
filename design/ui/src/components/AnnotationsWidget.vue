@@ -19,20 +19,31 @@ cs:
         <v-expansion-panel-title>
           <span>
             <v-icon
-              v-if="annot.level === 'important'"
-              color="warning"
+              :color="annot.level === 'important' ? 'warning' : 'info'"
               class="mr-3"
               size="small"
-              icon="fa fa-exclamation-triangle"
+              :icon="
+                annot.level === 'important'
+                  ? 'fa fa-exclamation-triangle'
+                  : 'fa fa-info-circle'
+              "
             ></v-icon>
-            <v-icon
-              v-else
-              color="info"
-              class="mr-3"
-              size="small"
-              icon="fa fa-info-circle"
-            ></v-icon>
-            <span>{{ annot.subject }}</span>
+
+            <v-tooltip
+              v-if="annot.short_message || annot.message"
+              location="bottom right"
+            >
+              <template #activator="{ props }">
+                <span v-bind="props">{{ annot.subject }}</span>
+              </template>
+              <div>
+                <div v-if="annot.short_message">
+                  {{ shortenText(annot.short_message) }}
+                </div>
+                <div v-if="annot.message">{{ shortenText(annot.message) }}</div>
+              </div>
+            </v-tooltip>
+            <span v-else>{{ annot.subject }}</span>
           </span>
         </v-expansion-panel-title>
         <v-expansion-panel-text>
@@ -119,8 +130,8 @@ cs:
 </template>
 
 <script>
-import { mapActions, mapGetters, mapState } from "vuex";
 import axios from "axios";
+import { mapActions, mapGetters, mapState } from "vuex";
 import AnnotationCreateModifyWidget from "./AnnotationCreateModifyWidget";
 
 export default {
@@ -193,6 +204,12 @@ export default {
       this.selectedAnnotation = annot;
       this.showAddDialog = true;
     },
+    shortenText(text, length = 120) {
+      if (text.length > length) {
+        return text.substring(0, length) + "…";
+      }
+      return text;
+    },
   },
   mounted() {
     this.fetchAnnotations();
@@ -204,3 +221,10 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+/* Let hover reach children (e.g. tooltip) - Vuetify 3 overlay blocks pointer events */
+.v-expansion-panel-title :deep(.v-expansion-panel-title__overlay) {
+  pointer-events: none;
+}
+</style>
