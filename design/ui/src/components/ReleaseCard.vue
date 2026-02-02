@@ -30,7 +30,7 @@
         </template>
       </span>
     </v-card-title>
-    <v-card-text class="pb-0 pl-10">
+    <v-card-text class="pb-0 pl-4">
       <p v-html="textHtml" class="markdown text-medium-emphasis"></p>
     </v-card-text>
     <v-card-actions>
@@ -59,9 +59,9 @@
 </template>
 
 <script>
-import { marked } from "marked";
-import { mapState } from "vuex";
 import DateWithTooltip from "@/components/util/DateWithTooltip";
+import { markdownToHtml } from "@/libs/markdown";
+import { mapState } from "vuex";
 
 export default {
   name: "ReleaseCard",
@@ -92,15 +92,7 @@ export default {
       appLanguage: "appLanguage",
     }),
     textHtml() {
-      const renderer = new marked.Renderer();
-      renderer.link = (href, title, text) =>
-        `<a target="_blank" href="${href}" title="${title}">${text}</a>`;
-
-      return marked.parse(this.getTheRightContent(this.release.text), {
-        breaks: false,
-        gfm: true,
-        renderer: renderer,
-      });
+      return markdownToHtml(this.getTheRightContent(this.release.text));
     },
   },
 };

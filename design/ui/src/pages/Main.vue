@@ -23,14 +23,14 @@
 </template>
 
 <script>
-import { mapActions, mapGetters, mapState } from "vuex";
-import InvalidUserPage from "./InvalidUserPage";
-import EmailNotVerified from "./EmailNotVerified";
-import StandardLayout from "./StandardLayout";
-import BootUpWidget from "@/components/BootUpWidget";
 import LoginDialog from "@/components/account/LoginDialog";
 import OtpDialog from "@/components/account/OtpDialog";
+import BootUpWidget from "@/components/BootUpWidget";
 import NewCelusVersionDialog from "@/components/NewCelusVersionDialog";
+import { mapActions, mapGetters, mapState } from "vuex";
+import EmailNotVerified from "./EmailNotVerified";
+import InvalidUserPage from "./InvalidUserPage";
+import StandardLayout from "./StandardLayout";
 
 export default {
   name: "Dashboard",
@@ -192,6 +192,9 @@ ul.no-bullets {
   h4 {
     margin-top: 1.5rem;
     margin-bottom: 0.5rem;
+  }
+  p {
+    margin-bottom: 1rem;
   }
 }
 

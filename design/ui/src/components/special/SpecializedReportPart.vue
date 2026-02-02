@@ -39,9 +39,11 @@ cs:
     </v-expansion-panel-title>
     <v-expansion-panel-text>
       <v-sheet>
-        <p v-if="explanation" class="explanation font-weight-light mb-4">
-          {{ explanation }}
-        </p>
+        <div
+          v-if="explanation"
+          class="explanation font-weight-light mb-4 markdown"
+          v-html="markdownToHtml(explanation)"
+        ></div>
         <table class="overview" v-if="lastStage">
           <tr v-for="sourceId in lastStage.usedDataSources" :key="sourceId">
             <th>
@@ -128,6 +130,7 @@ cs:
 <script>
 import ReportPartParams from "@/components/special/ReportPartParams";
 import TableCustomSort from "@/components/tables/TableCustomSort";
+import { markdownToHtml } from "@/libs/markdown";
 import { formatInteger } from "@/libs/numbers";
 import { groupColor } from "@/libs/report-groups";
 import cancellation from "@/mixins/cancellation";
@@ -292,6 +295,7 @@ export default {
   },
 
   methods: {
+    markdownToHtml,
     formatInteger,
     groupColor,
     sourceColor(source) {

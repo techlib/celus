@@ -54,11 +54,11 @@ cs:
 </template>
 
 <script>
-import axios from "axios";
-import { marked } from "marked";
-import LargeSpinner from "@/components/util/LargeSpinner";
-import { mapActions } from "vuex";
 import DateWithTooltip from "@/components/util/DateWithTooltip";
+import LargeSpinner from "@/components/util/LargeSpinner";
+import { markdownToHtml } from "@/libs/markdown";
+import axios from "axios";
+import { mapActions } from "vuex";
 
 export default {
   name: "ChangeLogPage",
@@ -72,6 +72,7 @@ export default {
     };
   },
   methods: {
+    markdownToHtml,
     swapCharacters(string) {
       return string.toLowerCase().replace(" ", "-").replace(/\./g, "_");
     },
@@ -89,18 +90,6 @@ export default {
           color: "error",
         });
       }
-    },
-    markdownToHtml(content) {
-      const renderer = new marked.Renderer();
-      renderer.link = (href, title, text) =>
-        `<a target="_blank" href="${href}" title="${title}">${text}</a>`;
-
-      let html = marked.parse(content, {
-        breaks: false,
-        gfm: true,
-        renderer: renderer,
-      });
-      return html;
     },
   },
   mounted() {

@@ -8,7 +8,7 @@
       class="mb-4"
       variant="tonal"
     >
-      {{ definition.generalInfo }}
+      <div v-html="markdownToHtml(definition.generalInfo)"></div>
     </v-alert>
 
     <v-card v-if="usedOrganization" class="mb-6">
@@ -48,6 +48,7 @@
 
 <script>
 import SpecializedReportPart from "@/components/special/SpecializedReportPart";
+import { markdownToHtml } from "@/libs/markdown";
 import cancellation from "@/mixins/cancellation";
 import { mapGetters } from "vuex";
 
@@ -101,6 +102,7 @@ export default {
   },
 
   methods: {
+    markdownToHtml,
     async loadResults() {
       this.loading = true;
       let result = await this.http({

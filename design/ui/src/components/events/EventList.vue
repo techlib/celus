@@ -222,10 +222,11 @@ import {
   isoDateTimeFormatSpans,
   parseDateTime,
 } from "@/libs/dates";
+import { markdownToHtml } from "@/libs/markdown";
 import cancellation from "@/mixins/cancellation";
 import stateTracking from "@/mixins/stateTracking";
 import debounce from "lodash/debounce";
-import { marked } from "marked";
+
 import { mapActions, mapState } from "vuex";
 
 export default {
@@ -428,6 +429,7 @@ export default {
     parseDateTime,
     isoDateFormat,
     isoDateTimeFormatSpans,
+    markdownToHtml,
     ...mapActions({ loadEvents: "loadEvents", showSnackbar: "showSnackbar" }),
     fetchEvents: debounce(async function () {
       // we debounce here because we want to wait for all the computed
@@ -508,18 +510,6 @@ export default {
       }
       this.fetchEvents();
       this.selectedEvents = [];
-    },
-    markdownToHtml(content) {
-      const renderer = new marked.Renderer();
-      renderer.link = (href, title, text) =>
-        `<a target="_blank" href="${href}" title="${title}">${text}</a>`;
-
-      let html = marked.parse(content, {
-        breaks: false,
-        gfm: true,
-        renderer: renderer,
-      });
-      return html;
     },
     async loadEventsStat() {
       return await this.loadEvents({
