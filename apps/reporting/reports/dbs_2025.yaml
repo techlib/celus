@@ -1,9 +1,7 @@
 name: Deutsche Bibliotheksstatistik (DBS) - 2025
 description: Report for the German National Library Statistic - 2025 version
 generalInfo: |
-  Bitte nicht vergessen: Non-COUNTER-Daten, die nicht in Celus geladen sind, müssen manuell
-  hinzugezählt werden. Derzeit betrifft das z.B. GBI/Genios WISO, Kohlhammer, VR. Das betrifft
-  auch Datenbanken auf eigenen Servern (Repositorien).
+  DBS-Fragebogen und Erläuterungen unter: https://service-wiki.hbz-nrw.de/x/BYA9BQ (Stand: Berichtsjahr 2025)
 position: 65
 dataSources:
   # for question 180
@@ -21,24 +19,46 @@ dataSources:
     filters:
       Data_Type:
         - Book
+        - Patent
+        - Reference_Work
+        - Report
+        - Standard
+        - Thesis_or_Dissertation
+        - Other
+
   - id: tr_b1_titles
     fallbackFor: tr51_b1_titles
     reportType: TR
     metric: Unique_Title_Requests
     filters:
-      Data_Type: Book
+      Data_Type:
+        - Book
+        - Report
+        - Thesis_or_Dissertation
+        - Other
 
   - id: tr51_b1_items
     reportType: TR51
     metric: Unique_Item_Requests
     filters:
-      Data_Type: Book
+      Data_Type:
+        - Book
+        - Patent
+        - Reference_Work
+        - Report
+        - Standard
+        - Thesis_or_Dissertation
+        - Other
   - id: tr_b1_items
     fallbackFor: tr51_b1_items
     reportType: TR
     metric: Unique_Item_Requests
     filters:
-      Data_Type: Book
+      Data_Type:
+        - Book
+        - Report
+        - Thesis_or_Dissertation
+        - Other
 
   # for question 184.1
   - id: tr51_b1_controlled_titles
@@ -78,6 +98,9 @@ dataSources:
         - Journal
         - Conference
         - Newspaper_Or_Newsletter
+      Access_Type:
+        - Controlled
+        - Open
   - id: tr_j
     fallbackFor: tr51_j
     reportType: TR
@@ -87,6 +110,9 @@ dataSources:
         - Journal
         - Other
         - Newspaper_Or_Newsletter
+      Access_Type:
+        - Controlled
+        - OA_Gold
 parts:
   - name: "180 - Suchanfragen in Datenbanken und Plattformen"
     explanation: |
@@ -98,8 +124,8 @@ parts:
       Servern aufliegen hat, sind Statistiken für diese Titel durch die Bibliothek selbst zu
       ermitteln.
     stages:
-      - name: PR & PR51
-        formula: pr | pr51
+      - name: PR51 & PR
+        formula: pr51 | pr
 
   - name: "183 - Vollanzeigen von Zeitschriftenartikeln"
     explanation: |
@@ -113,7 +139,12 @@ parts:
       ist die Auslieferung eines internetbasierten Dokuments oder Dokumentteils
       (z.B. eines Zeitschriftenartikels, digitalen Einzeldokuments oder eines Kapitels
       daraus einschließlich evtl. eingebetteter Elemente wie Grafiken und Verweise).
-      Das Dokumentformat (z.B. pdf, html, ps) ist dabei unerheblich."
+      Das Dokumentformat (z.B. pdf, html, ps) ist dabei unerheblich.
+
+      Zugriffe auf Open Access-Artikel, die eindeutig der eigenen Einrichtung zuzuordnen sind,
+      sollen ebenfalls gezählt werden. Liegen COUNTER-Zugriffszahlen vor, soll der Metric Type
+      "Unique_Item_Requests" verwendet werden. Hierzu kann der COUNTER 5-Report TR_J3
+      (Journal Usage by Access Type) verwendet werden, der auch Zugriffe auf Gold-OA-Artikel enthält.
     implementationNote: |
       Bei Verwendung von COUTER 5.0 Daten werden auch die Unique Item Request des Data Types
       „Other“ mitgezählt, um die Nutzung der Conference Proceedings abbilden zu können.
