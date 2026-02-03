@@ -532,6 +532,9 @@ def reprocess_mdu_task(mdu_id):
         logger.error(f"MDU #{mdu_id} for reprocessing does not exist")
     else:
         mdu.unprocess()
+        # import_manual_upload_data does not work without the state being `IMPORTING`
+        mdu.state = MduState.IMPORTING
+        mdu.save()
         import_manual_upload_data.delay(mdu.pk, mdu.user_id)
 
 
