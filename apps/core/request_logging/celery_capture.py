@@ -55,7 +55,7 @@ def create_celery_task_log_dict(
         "task_name": task.__name__,
         "task_args": [str(arg) for arg in args] if args else [],
         "task_kwargs": {k: str(v) for k, v in kwargs.items()} if kwargs else {},
-        "status": state,
+        "status": state or "",
     }
 
 

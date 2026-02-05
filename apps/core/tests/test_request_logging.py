@@ -193,6 +193,16 @@ class TestRequestLogging:
             assert rec.api_key_org_id == api_key.organization_id
             assert rec.api_key_prefix == api_key.prefix
 
+    @pytest.mark.parametrize("state,expected_status", [(None, ""), ("SUCCESS", "SUCCESS")])
+    def test_celery_capture_log_create_status_not_null(self, state, expected_status):
+        """
+        Test that create_celery_task_log_dict never returns None for status field.
+        This prevents ClickHouse from receiving null status values.
+        """
+        out = create_celery_task_log_dict(task_id=1, task=Mock(__name__="test_task"), state=state)
+        assert out["status"] == expected_status
+        assert out["status"] is not None
+
     @pytest.mark.parametrize("has_task_result", [True, False])
     def test_celery_capture_log_create(self, has_task_result):
         if has_task_result:
