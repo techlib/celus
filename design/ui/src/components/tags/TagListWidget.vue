@@ -124,7 +124,7 @@ cs:
             <v-data-table
               class="tag_table w-100 mb-2"
               hide-default-footer
-              :headers="headers"
+              :headers="headersForTags(filteredTagsForClass(item))"
               :items="filteredTagsForClass(item)"
               item-key="pk"
               item-value="name"
@@ -143,38 +143,66 @@ cs:
                 <TagChip :tag="item" link></TagChip>
               </template>
               <template #item.can_see="{ item }">
-                <span class="text-caption">{{
-                  tagAccessLevelToText[item.can_see]
-                }}</span>
+                <v-tooltip v-if="shouldShowOwnerOrg(item)" location="bottom">
+                  <template #activator="{ props }">
+                    <span v-bind="props" class="text-caption">
+                      {{ tagAccessLevelToText[item.can_see] }}
+                    </span>
+                  </template>
+                  {{ ownerOrgName(item.owner_org) }}
+                </v-tooltip>
+                <span v-else class="text-caption">
+                  {{ tagAccessLevelToText[item.can_see] }}
+                </span>
               </template>
               <template #item.can_assign="{ item }">
-                <span class="text-caption">{{
+                <v-tooltip v-if="shouldShowOwnerOrg(item)" location="bottom">
+                  <template #activator="{ props }">
+                    <span v-bind="props" class="text-caption">
+                      {{ tagAccessLevelToText[item.can_assign] }}
+                    </span>
+                  </template>
+                  {{ ownerOrgName(item.owner_org) }}
+                </v-tooltip>
+                <span class="text-caption" v-else>{{
                   tagAccessLevelToText[item.can_assign]
                 }}</span>
               </template>
               <template #item.actions="{ item }">
-                <v-btn
-                  @click="editTag(item)"
-                  size="small"
-                  icon
-                  density="comfortable"
-                  variant="text"
-                  v-if="item.user_can_modify"
-                  color="lighterIcons"
+                <template
+                  v-if="
+                    !isSystemTag(item) &&
+                    item.user_can_modify &&
+                    visibleActionsForConsortialAdmin(item)
+                  "
                 >
-                  <v-icon size="small">fa fa-edit</v-icon>
-                </v-btn>
-                <v-btn
-                  @click="deleteTag(item)"
-                  size="small"
-                  density="comfortable"
-                  icon
-                  color="lighterIcons"
-                  variant="text"
-                  v-if="item.user_can_modify"
+                  <v-btn
+                    @click="editTag(item)"
+                    size="small"
+                    icon
+                    density="comfortable"
+                    variant="text"
+                    color="lighterIcons"
+                  >
+                    <v-icon size="small">fa fa-edit</v-icon>
+                  </v-btn>
+                  <v-btn
+                    @click="deleteTag(item)"
+                    size="small"
+                    density="comfortable"
+                    icon
+                    color="lighterIcons"
+                    variant="text"
+                  >
+                    <v-icon size="small">fa fa-trash</v-icon>
+                  </v-btn>
+                </template>
+                <span
+                  v-else-if="shouldShowOwnerOrg(item)"
+                  class="text-caption opacity-70"
                 >
-                  <v-icon size="small">fa fa-trash</v-icon>
-                </v-btn>
+                  {{ ownerOrgName(item.owner_org) }}
+                </span>
               </template>
             </v-data-table>
           </td>
@@ -183,7 +211,11 @@ cs:
 
       <template #item.actions="{ item }">
         <v-btn
-          v-if="item && item.user_can_modify"
+          v-if="
+            item &&
+            item.user_can_modify &&
+            visibleActionsForConsortialAdmin(item)
+          "
           size="small"
           density="comfortable"
           icon
@@ -194,7 +226,11 @@ cs:
           <v-icon size="small">fas fa-edit</v-icon>
         </v-btn>
         <v-btn
-          v-if="item && item.user_can_modify"
+          v-if="
+            item &&
+            item.user_can_modify &&
+            visibleActionsForConsortialAdmin(item)
+          "
           size="small"
           density="comfortable"
           color="lighterIcons"
@@ -231,7 +267,10 @@ cs:
         <v-tooltip
           location="bottom"
           max-width="600px"
-          v-if="canCreateTagsInClass(item.pk)"
+          v-if="
+            canCreateTagsInClass(item.pk) &&
+            visibleActionsForConsortialAdmin(item)
+          "
         >
           <template #activator="{ props }">
             <AddTagButton
@@ -342,48 +381,7 @@ export default {
 
   computed: {
     headers() {
-      return [
-        {
-          title: this.$i18n.t("labels.tag_name"),
-          value: "name",
-          key: "name",
-          groupable: false,
-          width: "60%",
-        },
-        // {
-        //   title: this.$i18n.t("labels.tag_class"),
-        //   value: "_group_sorter",
-        //   key: "_group_sorter",
-        // },
-        ...(this.showPermissionColumns
-          ? [
-              {
-                title: this.$i18n.t("labels.tag_can_see"),
-                value: "can_see",
-                key: "can_see",
-                groupable: false,
-                sortable: false,
-                width: "15%",
-              },
-              {
-                title: this.$i18n.t("labels.tag_can_assign"),
-                value: "can_assign",
-                key: "can_assign",
-                groupable: false,
-                sortable: false,
-                width: "15%",
-              },
-            ]
-          : []),
-        {
-          title: this.$i18n.t("title_fields.actions"),
-          value: "actions",
-          groupable: false,
-          sortable: false,
-          align: "end",
-          width: "10%",
-        },
-      ];
+      return this.headersForTags(this.visibleTags);
     },
     tagClassesHeaders() {
       return [
@@ -471,6 +469,97 @@ export default {
 
   methods: {
     ...mapActions({ showSnackbar: "showSnackbar" }),
+    isSystemTag(tag) {
+      return tag?.can_assign === accessLevels.SYSTEM;
+    },
+    hasAnyTagActionsForTags(tags) {
+      return (tags || []).some(
+        (t) =>
+          t?.user_can_modify &&
+          this.visibleActionsForConsortialAdmin(t) &&
+          !this.isSystemTag(t),
+      );
+    },
+    tagClassUsesOrganizationColumn(tagClass) {
+      const tags = this.filteredTagsForClass(tagClass);
+      const hasAnyNonSystemTags = (tags || []).some(
+        (t) => !this.isSystemTag(t),
+      );
+      return !this.hasAnyTagActionsForTags(tags) && hasAnyNonSystemTags;
+    },
+    shouldShowOwnerOrg(tag) {
+      return (
+        tag?.owner_org != null &&
+        !this.isSystemTag(tag) &&
+        this.tagClassUsesOrganizationColumn(tag?.tag_class)
+      );
+    },
+    headersForTags(tags) {
+      const hasAnyTagActions = this.hasAnyTagActionsForTags(tags);
+      const hasAnyNonSystemTags = (tags || []).some(
+        (t) => !this.isSystemTag(t),
+      );
+      const showOrgColumn = !hasAnyTagActions && hasAnyNonSystemTags;
+      return [
+        {
+          title: this.$i18n.t("labels.tag_name"),
+          value: "name",
+          key: "name",
+          groupable: false,
+          width: "60%",
+        },
+        ...(this.showPermissionColumns
+          ? [
+              {
+                title: this.$i18n.t("labels.tag_can_see"),
+                value: "can_see",
+                key: "can_see",
+                groupable: false,
+                sortable: false,
+                width: "15%",
+              },
+              {
+                title: this.$i18n.t("labels.tag_can_assign"),
+                value: "can_assign",
+                key: "can_assign",
+                groupable: false,
+                sortable: false,
+                width: "15%",
+              },
+            ]
+          : []),
+        {
+          title: hasAnyTagActions
+            ? this.$i18n.t("title_fields.actions")
+            : showOrgColumn
+              ? this.$t("organization")
+              : "",
+          value: "actions",
+          groupable: false,
+          sortable: false,
+          align: "end",
+          width: "10%",
+        },
+      ];
+    },
+    ownerOrgName(ownerOrgId) {
+      if (ownerOrgId == null) return "";
+      const organizations = this.$store?.state?.organizations || null;
+      const org = organizations ? organizations[ownerOrgId] : null;
+      if (!org) return String(ownerOrgId);
+      return org.name;
+    },
+    visibleActionsForConsortialAdmin(item) {
+      const user = this.$store?.state?.user || {};
+      if (
+        user.is_admin_of_master_organization ||
+        user.is_user_of_master_organization ||
+        user.is_superuser
+      ) {
+        return item?.owner_org == null;
+      }
+      return true;
+    },
     updateWindowWidth() {
       if (typeof window === "undefined") return;
       this.showPermissionColumns = window.innerWidth > 700;
