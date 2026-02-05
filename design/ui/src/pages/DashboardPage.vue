@@ -154,7 +154,9 @@ cs:
                 "
               ></div>
             </div>
-            <LargeSpinner v-else></LargeSpinner>
+            <div v-else class="d-flex justify-center align-start">
+              <LargeSpinner></LargeSpinner>
+            </div>
           </v-card-text>
         </v-card>
       </v-col>
@@ -196,19 +198,19 @@ cs:
 </template>
 
 <script>
+import TopTenDashboardWidget from "@/components/TopTenDashboardWidget";
 import APIChart from "@/components/charts/APIChart";
-import { mapActions, mapGetters, mapState } from "vuex";
+import SushiStatusChart from "@/components/charts/SushiStatusChart";
+import SushiStatsDashboardWidget from "@/components/sushi/SushiStatsDashboardWidget";
 import LargeSpinner from "@/components/util/LargeSpinner";
+import { ymDateFormat } from "@/libs/dates";
 import { formatInteger, smartFormatFloat } from "@/libs/numbers";
 import { pubTypes } from "@/libs/pub-types";
-import TopTenDashboardWidget from "@/components/TopTenDashboardWidget";
-import SushiStatusChart from "@/components/charts/SushiStatusChart";
-import startOfMonth from "date-fns/startOfMonth";
-import addDays from "date-fns/addDays";
-import { ymDateFormat } from "@/libs/dates";
-import SushiStatsDashboardWidget from "@/components/sushi/SushiStatsDashboardWidget";
 import cancellation from "@/mixins/cancellation";
 import OverallCoverageDashboardWidget from "@/pages/OverallCoverageDashboardWidget.vue";
+import addDays from "date-fns/addDays";
+import startOfMonth from "date-fns/startOfMonth";
+import { mapActions, mapGetters, mapState } from "vuex";
 
 export default {
   name: "DashboardPage",
