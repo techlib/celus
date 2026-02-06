@@ -7,6 +7,7 @@ from core.models import SourceFileMixin
 from django.conf import ImproperlyConfigured
 from django.core.files.storage.memory import ContentFile
 from django.core.management import call_command
+from django.utils import timezone
 from logs.fake_data import (
     ImportBatchFullFactory,
     InterestGroupFactory,
@@ -19,6 +20,7 @@ from logs.logic.export_analytical.exports.generic import AnalyticalExportBackend
 from logs.logic.export_analytical.exports.hcube import get_dynamic_cube
 from logs.models import (
     AccessLog,
+    ImportBatch,
     MduMethod,
     MduState,
     ReportInterestMetric,
@@ -167,6 +169,14 @@ class TestRealAccessLogExportTaskExport:
     @classmethod
     def table_count(cls, db, table):
         return ch_export_client.execute(f"SELECT COUNT(*) FROM {db}.{table}")[0][0]
+
+    @classmethod
+    def assert_last_update_between(cls, db, table, before, after):
+        last_updates = ch_export_client.execute(f"SELECT last_update FROM {db}.{table}")
+        assert last_updates, "There should be records in the exported table"
+        assert all(before <= row[0] <= after for row in last_updates), (
+            f"last_update should be between {before} and {after}"
+        )
 
     def test_basic_sync(self):
         ib = ImportBatchFullFactory.create()
@@ -439,6 +449,7 @@ class TestRealAccessLogExportTaskExport:
             "publisher",
             "platform_in_counter_data",
             "import_batch_id",
+            "last_update",
             "value",  # metric is last
         ]
         # check comments
@@ -497,6 +508,7 @@ class TestRealAccessLogExportTaskExport:
             "access_method",
             "wtf",  # made up column - should be removed after sync
             "import_batch_id",
+            "last_update",
             "value",  # metric is last
         ]
 
@@ -543,6 +555,7 @@ class TestRealAccessLogExportTaskExport:
             "publisher",
             "platform_in_counter_data",
             "import_batch_id",
+            "last_update",
             "value",  # metric is last
         ]
 
@@ -706,3 +719,62 @@ class TestRealAccessLogExportTaskExport:
             assert yop_number == expected, (
                 f"yop={yop_str!r} should convert to yop__number={expected}, got {yop_number}"
             )
+
+    @pytest.mark.parametrize(
+        "timezone_name", ["UTC", "Europe/Prague", "America/New_York", "Asia/Tokyo"]
+    )
+    def test_modified_import_batch_re_exported(self, settings, timezone_name):
+        """
+        Test that when an import batch is modified after export (simulated by
+        updating last_clickhoused), it gets re-exported.
+        """
+        settings.TIME_ZONE = timezone_name
+
+        ib = ImportBatchFullFactory.create()
+        exp = AccessLogExportFactory.create(organization=ib.organization)
+        table = ib.report_type.short_name
+
+        # First export
+        task1 = AccessLogExportTask.objects.create(
+            batch=exp.create_batch(start_tasks=False), report_type=ib.report_type, task_id="1"
+        )
+        before1 = timezone.now()
+        task1.export_to_ch()
+        after1 = timezone.now()
+
+        ib.refresh_from_db()
+        assert task1.stats["new_ibs_count"] == 1
+        assert task1.stats.get("modified_ibs_count", 0) == 0
+        assert before1 <= task1.finished <= after1
+        self.assert_last_update_between(exp.ch_database, table, before1, after1)
+
+        # Second export - no changes, should not re-export
+        task2 = AccessLogExportTask.objects.create(
+            batch=exp.create_batch(start_tasks=False), report_type=ib.report_type, task_id="2"
+        )
+        before2 = timezone.now()
+        task2.export_to_ch()
+        after2 = timezone.now()
+        assert task2.stats["new_ibs_count"] == 0
+        assert task2.stats.get("modified_ibs_count", 0) == 0
+        assert before2 <= task2.finished <= after2
+        # last_update unchanged - still within task1's window
+        self.assert_last_update_between(exp.ch_database, table, before1, after1)
+
+        # Simulate modification by setting last_clickhoused after last sync
+        future_time = timezone.now()
+        ImportBatch.objects.filter(pk=ib.pk).update(last_clickhoused=future_time)
+
+        # Third export - should detect modification and re-export
+        task3 = AccessLogExportTask.objects.create(
+            batch=exp.create_batch(start_tasks=False), report_type=ib.report_type, task_id="3"
+        )
+        before3 = timezone.now()
+        task3.export_to_ch()
+        after3 = timezone.now()
+
+        assert task3.stats["modified_ibs_count"] == 1, "Modified batch should be detected"
+        assert task3.stats["deleted_ibs_count"] == 0, "Nothing deleted"
+        assert task3.stats["new_ibs_count"] == 0, "Nothing created"
+        assert before3 <= task3.finished <= after3
+        self.assert_last_update_between(exp.ch_database, table, before3, after3)

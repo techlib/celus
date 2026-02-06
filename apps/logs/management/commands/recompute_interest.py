@@ -211,9 +211,14 @@ def add_interest_to_clickhouse(
                 out += len(to_write)
                 to_write = []
                 logger.debug("Wrote %d records to clickhouse", out)
+
+        # Update last_clickhoused
+        ImportBatch.objects.filter(pk__in=batch).update(last_clickhoused=now())
+
     if to_write:
         ch_backend.store_records(AccessLogCube, to_write)
         out += len(to_write)
+
     logger.info("Wrote %d records to clickhouse in %.2f s", out, monotonic() - start)
     return out
 

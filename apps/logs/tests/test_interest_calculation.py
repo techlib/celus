@@ -42,6 +42,7 @@ from logs.models import (
     AccessLog,
     Dimension,
     DimensionText,
+    ImportBatch,
     InterestConfig,
     InterestDimensionValueMapping,
     InterestProfile,
@@ -1334,9 +1335,16 @@ class TestRecomputeInterestCLI:
                 == 0
             )
 
+        before = now()
         call_command("recompute_interest", "-f")
+        after = now()
 
         assert AccessLog.objects.count() == 3, "two normal, one interest"
+        assert ImportBatch.objects.count() == 1, "one import batch"
+        if clickhouse_on_off:
+            assert all(before < ib.last_clickhoused < after for ib in ImportBatch.objects.all()), (
+                "make sure that last_clickoused of IB is properly set"
+            )
         assert AccessLog.objects.filter(report_type=interest_rt).count() == 1, "one interest log"
         al = AccessLog.objects.filter(report_type=interest_rt).first()
         assert al.value == 1 if interest_profile == "unique" else 2

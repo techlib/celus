@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 2
 requires-python = ">=3.12.3, <4"
 resolution-markers = [
     "python_full_version >= '3.13'",
@@ -223,7 +223,7 @@ requires-dist = [
     { name = "djangorestframework", specifier = "~=3.16.0" },
     { name = "djangorestframework-api-key", specifier = ">=3.0.0,<4" },
     { name = "drf-nested-routers", specifier = "~=0.95.0" },
-    { name = "hcube", specifier = "==1.0.1" },
+    { name = "hcube", specifier = "==1.1.0" },
     { name = "isbnlib", specifier = ">=3.10.3,<4" },
     { name = "lz4", specifier = "~=4.4.4" },
     { name = "mrml", specifier = "~=0.2.0" },
@@ -1118,7 +1118,7 @@ wheels = [
 
 [[package]]
 name = "hcube"
-version = "1.0.1"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "clickhouse-driver" },
@@ -1126,9 +1126,9 @@ dependencies = [
     { name = "psycopg2-binary" },
     { name = "python-decouple" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/55/78/f062dd2fb93f78c41ebe08746b582f4a6a93129ee0bec7c94f241e511475/hcube-1.0.1.tar.gz", hash = "sha256:760fb14b409f18d731445e44bb2ffcb828a87110a91e9d76b4770aa4b2376503", size = 35716, upload-time = "2026-01-29T09:09:02.844Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/73/3c/b55d5a77a2f4ebb73efebf94ebfabcf9b7c5f711c32d869622ef3b05ae8d/hcube-1.1.0.tar.gz", hash = "sha256:90e8243286bf8a950498a482c683fff7ccd19889ed59f6f3eabd5a4d1eb05b98", size = 35887, upload-time = "2026-02-20T07:13:44.62Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/90/39/d07810d88c538e4d0a124ff573e768f7aabe9161077d6928432f1cc89359/hcube-1.0.1-py3-none-any.whl", hash = "sha256:ab17a18f9b811fee55f804eccf4bf62411a20ccba5b6bb03656a9a41a062ad1f", size = 42698, upload-time = "2026-01-29T09:09:01.801Z" },
+    { url = "https://files.pythonhosted.org/packages/2a/fd/d68b0897b4bd6cfd77be55b043ee631c2707f2acaa78750b74d161def6c6/hcube-1.1.0-py3-none-any.whl", hash = "sha256:55cdc6d6595de9c9868626251cb674d44485a46d8bb1bbd5b56ed83df909fcf3", size = 42812, upload-time = "2026-02-20T07:13:43.476Z" },
 ]
 
 [[package]]

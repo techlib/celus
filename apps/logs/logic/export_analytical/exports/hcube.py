@@ -15,6 +15,7 @@ from hcube.api.models.cube import Cube
 from hcube.api.models.dimensions import (
     ArrayDimension,
     DateDimension,
+    DateTimeDimension,
     Dimension,
     IntDimension,
     StringDimension,
@@ -24,6 +25,7 @@ from hcube.backends.clickhouse import ClickhouseCubeBackend, IndexDefinition
 from hcube.backends.postgres import PostgresCubeBackend
 
 from logs.cubes import AccessLogCube, ch_backend
+from logs.models import ImportBatch
 
 from .generic import AnalyticalExportBackend
 
@@ -144,6 +146,8 @@ def get_dynamic_cube(
                     dimension=StringDimension(clickhouse={"low_cardinality": True})
                 )
 
+        last_update = DateTimeDimension(help_text="Timestamp of the last sync")
+
         class Clickhouse:
             table_name = tn
             primary_key = ["organization_id", "platform_id", "date", "metric_id"]
@@ -167,7 +171,7 @@ def get_dynamic_cube(
             use_lightweight_deletes = True
 
     # Validate that requested columns match the cube definition
-    expected_cols = set(cols.values())
+    expected_cols = set(cols.values()) | {"last_update"}
     # Add yop__number to expected columns if yop exists (it's a computed column)
     if "yop" in cols.values():
         expected_cols.add("yop__number")
@@ -218,6 +222,7 @@ class HCubeExport(AnalyticalExportBackend):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+        self._export_timestamp = now()
         self.cube: Optional[Type[Cube]] = None
         self.record: Optional[namedtuple] = None
         self.batch: List[Optional[namedtuple]] = []
@@ -226,8 +231,10 @@ class HCubeExport(AnalyticalExportBackend):
         self.tags = False
 
         self.import_batch_ids: Optional[List[int]] = None
+        self.affected_import_batch_ids: List[int] = []
         self.cube_backend: Optional[CubeBackend] = None
         self.table: Optional[str] = None
+        self.last_synced = kwargs.get("last_synced")
         try:
             if isinstance(self.output, str) and self.output:
                 self.cube_backend, self.table = url_to_hcube_connection(self.output)
@@ -298,6 +305,7 @@ class HCubeExport(AnalyticalExportBackend):
             if not row.get(col):
                 row[col] = self._col_defaults[i]
 
+        row["last_update"] = self._export_timestamp
         self.batch.append(row)
         self.stats["new_records_count"] += 1
         if len(self.batch) >= self.batch_size:
@@ -333,22 +341,35 @@ class HCubeExport(AnalyticalExportBackend):
             for i in self.cube_backend.get_records(self.cube.query().group_by("import_batch_id"))
         }
         logger.debug("Remote import batch IDs: %d", len(remote_ibs))
-        to_delete = list(remote_ibs - local_ibs)
+        to_delete = remote_ibs - local_ibs
         logger.debug("To delete: %d - extra in CH", len(to_delete))
         logger.debug("To add: %d - extra in local", len(local_ibs - remote_ibs))
-        logger.debug("Common ibs: %d", len(local_ibs & remote_ibs))
+        common_ibs = local_ibs & remote_ibs
+        logger.debug("Common ibs: %d", len(common_ibs))
+
+        # Check common ibs whether and update is required
+        mod_ib_query = ImportBatch.objects.filter(pk__in=common_ibs, last_clickhoused__isnull=False)
+        if self.last_synced:
+            mod_ib_query = mod_ib_query.filter(last_clickhoused__gt=self.last_synced)
+        modified_ibs = set(mod_ib_query.values_list("pk", flat=True))
+
+        self.affected_import_batch_ids = list((local_ibs - remote_ibs) | modified_ibs)
+        logger.debug("Common modified ibs: %d", len(modified_ibs))
+        to_delete |= modified_ibs
 
         self.stats["new_ibs_count"] = len(local_ibs - remote_ibs)
+        self.stats["modified_ibs_count"] = len(modified_ibs)
         if remote_ibs:
             # set a filter to only export new import batches, unless we are doing a full export
-            self.import_batch_ids = list(local_ibs - remote_ibs)
+            self.import_batch_ids = self.affected_import_batch_ids
 
+        to_delete = list(to_delete)
         if to_delete:
             self.stderr.write(f"Deleting {len(to_delete)} import batches from cube...")
             self.cube_backend.delete_records(
                 self.cube.query().filter(import_batch_id__in=to_delete)
             )
-            self.stats["deleted_ibs_count"] = len(to_delete)
+            self.stats["deleted_ibs_count"] = len(to_delete) - len(modified_ibs)
 
     def export(self, progress_monitor: Optional[Callable[[int, int], None]] = None):
         if not settings.CLICKHOUSE_QUERY_ACTIVE:

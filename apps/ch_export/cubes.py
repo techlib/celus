@@ -5,7 +5,12 @@ from core.tasks import async_mail_admins
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from hcube.api.models.cube import Cube
-from hcube.api.models.dimensions import BooleanDimension, IntDimension, StringDimension
+from hcube.api.models.dimensions import (
+    BooleanDimension,
+    DateTimeDimension,
+    IntDimension,
+    StringDimension,
+)
 from hcube.backends.clickhouse import ClickhouseCubeBackend
 from logs.logic.export_analytical.exports.hcube import assert_valid_identifier, sanitize_identifier
 
@@ -110,6 +115,7 @@ class TitleTagCube(Cube):
         clickhouse={"low_cardinality": True}, help_text="Name of the tag class"
     )
     internal = BooleanDimension(help_text="Whether the tag is internal")
+    last_update = DateTimeDimension(help_text="Timestamp of the last sync")
 
     class Clickhouse:
         table_name = "title_tags"
@@ -132,6 +138,7 @@ class OrganizationTagCube(Cube):
         clickhouse={"low_cardinality": True}, help_text="Name of the tag class"
     )
     internal = BooleanDimension(help_text="Whether the tag is internal")
+    last_update = DateTimeDimension(help_text="Timestamp of the last sync")
 
     class Clickhouse:
         table_name = "organization_tags"
@@ -152,6 +159,7 @@ class PlatformTagCube(Cube):
         clickhouse={"low_cardinality": True}, help_text="Name of the tag class"
     )
     internal = BooleanDimension(help_text="Whether the tag is internal")
+    last_update = DateTimeDimension(help_text="Timestamp of the last sync")
 
     class Clickhouse:
         table_name = "platform_tags"

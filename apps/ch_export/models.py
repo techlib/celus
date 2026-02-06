@@ -9,7 +9,7 @@ from core.models import CreatedUpdatedMixin
 from django.conf import settings
 from django.core.cache import cache
 from django.db import models, transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, Max, OuterRef, Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from logs.logic.export_analytical.exports.generic import AnalyticalExportBackend
@@ -262,6 +262,8 @@ class AccessLogExportBatch(models.Model):
         if organization is None:
             organization = self.export.organization
 
+        timestamp = timezone.now()
+
         tag_qs = self.visibility_tag_qs()
 
         # Title tags
@@ -292,6 +294,7 @@ class AccessLogExportBatch(models.Model):
                     tag_class_id=tag_class_id,
                     tag_class__name=tag_class_name,
                     internal=tag_class_internal,
+                    last_update=timestamp,
                 )
             )
             title_count += 1
@@ -332,6 +335,7 @@ class AccessLogExportBatch(models.Model):
                         tag_class_id=tag_class_id,
                         tag_class__name=tag_class_name,
                         internal=tag_class_internal,
+                        last_update=timestamp,
                     )
                 )
                 org_count += 1
@@ -375,6 +379,7 @@ class AccessLogExportBatch(models.Model):
                     tag_class_id=tag_class_id,
                     tag_class__name=tag_class_name,
                     internal=tag_class_internal,
+                    last_update=timestamp,
                 )
             )
             platform_count += 1
@@ -453,12 +458,21 @@ class AccessLogExportTask(models.Model):
         from logs.logic.export_analytical import HCubeExport  # noqa - slow import
         from logs.logic.export_analytical.exports.hcube import sanitize_identifier  # noqa - slow import
 
+        last_synced = (
+            AccessLogExportTask.objects.filter(
+                report_type=self.report_type, batch__export=self.batch.export
+            )
+            .filter(error="", finished__isnull=False)
+            .aggregate(last_finished=Max("finished"))["last_finished"]
+        )
+
         return HCubeExport(
             table=sanitize_identifier(self.report_type.short_name),
             report_type=self.report_type,
             organization=self.batch.export.organization,
             cube_backend=self.batch.export.ch_backend(),
             stderr=stderr_stream,
+            last_synced=last_synced,
         )
 
     @property

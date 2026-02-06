@@ -131,6 +131,7 @@ def sync_import_batch_interest_with_clickhouse(import_batch: ImportBatch, batch_
         else:
             sync_log.state = ImportBatchSyncLog.STATE_NO_CHANGE
             sync_log.save()
+            ImportBatch.objects.filter(pk=import_batch.pk).update(last_clickhoused=now())
         return out
     elif sync_log.state == ImportBatchSyncLog.STATE_DELETE:
         # the import batch should be deleted, let's get out of here, we do not need to sync
@@ -223,6 +224,9 @@ def delete_import_batch_from_clickhouse(import_batch_id: int):
         on_commit(error)
     else:
         # delete the sync log - it is not of any use anymore
+        # Update last_clickhoused in order to reflect that data in CH
+        # were deleted
+        ImportBatch.objects.filter(pk=sync_log.import_batch_id).update(last_clickhoused=now())
         sync_log.delete()
 
 

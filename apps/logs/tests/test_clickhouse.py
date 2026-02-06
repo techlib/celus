@@ -17,6 +17,7 @@ from logs.logic.clickhouse import (
     ComparisonResult,
     compare_db_with_clickhouse,
     compare_titles_with_clickhouse,
+    delete_import_batch_from_clickhouse,
     process_one_import_batch_sync_log,
     resync_import_batch_with_clickhouse,
     sync_accesslogs_with_clickhouse_superfast,
@@ -162,6 +163,52 @@ class TestClickhouseSync:
         # retry to check no more syncs will be done
         assert sync_accesslogs_with_clickhouse_superfast() == 0, "no more syncs"
 
+    def test_one_import_batch_sync_sets_last_clickhoused_interest(
+        self, counter_records, organizations, report_type_nd, interest_rt
+    ):
+        """
+        When interest is synced successfully, the last_clickhoused field should be set.
+        """
+        from logs.logic.clickhouse import sync_import_batch_interest_with_clickhouse
+
+        *_, ibs = self._prepare_counter_records(
+            counter_records, organizations, report_type_nd, interest_rt
+        )
+        for ib in ibs:
+            ib.refresh_from_db()
+            assert ib.last_clickhoused is not None
+            # Interest sync is scheduled via on_commit, which doesn't run in transaction tests.
+            # We call it explicitly to test the last_clickhoused update.
+            last_clickhoused_before = ib.last_clickhoused
+            sync_import_batch_interest_with_clickhouse(ib)
+            ib.refresh_from_db()
+            assert ib.last_clickhoused is not None
+            assert ib.last_clickhoused >= last_clickhoused_before
+
+    def test_add_interest_to_clickhouse_updates_last_clickhoused(
+        self, counter_records, organizations, report_type_nd, interest_rt
+    ):
+        """
+        When interest data is added to clickhouse via add_interest_to_clickhouse,
+        last_clickhoused should be updated on the related import batches.
+        """
+        from logs.management.commands.recompute_interest import add_interest_to_clickhouse
+
+        *_, ibs = self._prepare_counter_records(
+            counter_records, organizations, report_type_nd, interest_rt
+        )
+        ib_ids = [ib.pk for ib in ibs]
+        # reset last_clickhoused to test that add_interest_to_clickhouse updates it
+        ImportBatch.objects.filter(pk__in=ib_ids).update(last_clickhoused=None)
+        for ib in ibs:
+            ib.refresh_from_db()
+            assert ib.last_clickhoused is None
+        # call add_interest_to_clickhouse
+        add_interest_to_clickhouse(interest_rt, ib_ids)
+        for ib in ibs:
+            ib.refresh_from_db()
+            assert ib.last_clickhoused is not None
+
     def test_one_import_batch_sync_interest_calculation(
         self, counter_records, organizations, report_type_nd, interest_rt
     ):
@@ -206,6 +253,27 @@ class TestClickhouseSync:
         ch_recs = list(ch_backend.get_records(AccessLogCube.query()))
         assert len(ch_recs) == 0, "all records should be deleted from clickhouse"
         assert ImportBatchSyncLog.objects.count() == 0, "sync log was removed as well"
+
+    def test_delete_import_batch_from_clickhouse_updates_last_clickhoused(
+        self, counter_records, organizations, report_type_nd, interest_rt
+    ):
+        """
+        When data is deleted from clickhouse but the ImportBatch still exists in postgres,
+        last_clickhoused should be updated to reflect the change.
+        """
+        *_, ibs = self._prepare_counter_records(
+            counter_records, organizations, report_type_nd, interest_rt
+        )
+        ib = ibs[0]
+        ib.refresh_from_db()
+        last_clickhoused_before = ib.last_clickhoused
+        assert last_clickhoused_before is not None
+        # directly call delete_import_batch_from_clickhouse - ImportBatch stays in postgres
+        delete_import_batch_from_clickhouse(ib.pk)
+        ib.refresh_from_db()
+        assert ib.last_clickhoused is not None
+        assert ib.last_clickhoused >= last_clickhoused_before
+        assert ImportBatchSyncLog.objects.filter(import_batch_id=ib.pk).count() == 0
 
     def test_import_batch_outdated_sync_logs(
         self, counter_records, organizations, report_type_nd, interest_rt

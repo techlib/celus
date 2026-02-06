@@ -222,7 +222,7 @@ AUTH_USER_MODEL = "core.User"
 # https://docs.djangoproject.com/en/2.2/topics/i18n/
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "Europe/Prague"
+TIME_ZONE = config("TIME_ZONE", default="Europe/Prague")
 USE_I18N = True
 USE_L10N = True
 USE_TZ = True

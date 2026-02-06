@@ -1,11 +1,13 @@
 import csv
+from datetime import timedelta
 
 import pyarrow.parquet as pq
 import pytest
 from ch_export.cubes import OrganizationTagCube, PlatformTagCube, TitleTagCube
-from ch_export.models import AccessLogExport, AccessLogExportBatch
+from ch_export.models import AccessLogExport, AccessLogExportBatch, AccessLogExportTask
 from core.fake_data import UserFactory
 from django.db.models import Q
+from django.utils import timezone
 from tags.fake_data import TagClassFactory, TagFactory
 from tags.models import AccessibleBy, OrganizationTag, PlatformTag, Tag, TitleTag
 
@@ -359,7 +361,19 @@ class TestHCubeExport:
             assert "last update: " in comment, "Expected the comment to be set on the table"
             assert rt.name in comment, "Expected the report type name to be in the comment"
 
-        export = HCubeExport(cube_backend=ch_backend, table=export_table, report_type=rt)
+        # Create AccessLogExportTask records to mark the first export as done,
+        # so the second export correctly detects no modifications
+        sync_time = timezone.now()
+        for org in flexible_slicer_test_data["organizations"]:
+            ale = AccessLogExport.objects.create(organization=org)
+            batch = AccessLogExportBatch.objects.create(export=ale)
+            AccessLogExportTask.objects.create(
+                batch=batch, report_type=rt, finished=sync_time, error=""
+            )
+
+        export = HCubeExport(
+            cube_backend=ch_backend, table=export_table, report_type=rt, last_synced=sync_time
+        )
         assert export.export() == 0, "exporting twice shouldn't update anything"
 
     def test_hcube_title_tags_internal(self, tag_data, export_table):
@@ -513,8 +527,20 @@ class TestHCubeExport:
         first_count = export1.export()
         assert first_count > 0
 
+        # Create AccessLogExportTask records to mark the first export as done,
+        # so the second export correctly detects no modifications
+        sync_time = timezone.now()
+        for org in flexible_slicer_test_data["organizations"]:
+            ale = AccessLogExport.objects.create(organization=org)
+            batch = AccessLogExportBatch.objects.create(export=ale)
+            AccessLogExportTask.objects.create(
+                batch=batch, report_type=rt, finished=sync_time, error=""
+            )
+
         # Second export with same schema — should be incremental (no new data)
-        export2 = HCubeExport(cube_backend=ch_backend, table=export_table, report_type=rt)
+        export2 = HCubeExport(
+            cube_backend=ch_backend, table=export_table, report_type=rt, last_synced=sync_time
+        )
         assert export2.export() == 0, "No changes, so nothing should be exported"
 
         # Simulate a schema change by dropping a column from the ClickHouse table.
@@ -560,3 +586,132 @@ class TestHCubeExport:
                 == 1
             )
         assert not exists
+
+    def test_hcube_modified_import_batches_re_exported(self, export_table):
+        """
+        Test that modified import batches are deleted from remote and re-exported.
+        """
+        tr = ReportTypeFactory()
+        ibs = [ImportBatchFullFactory(report_type=tr) for _ in range(2)]
+
+        # First export
+        export = HCubeExport(cube_backend=ch_backend, table=export_table, report_type=tr)
+        export.export()
+        initial_count = sum(1 for _ in ch_backend.get_records(export.cube.query()))
+        assert set(export.affected_import_batch_ids) == {ib.pk for ib in ibs}, (
+            "affected import batches are populated"
+        )
+
+        # Create finished AccessLogExportTasks for each organization to simulate a previous
+        # successful export. The finished time must be after last_clickhoused of all ibs
+        # so they appear as already synced.
+        sync_time = timezone.now()
+        for ib in ibs:
+            ale = AccessLogExport.objects.create(organization=ib.organization)
+            batch = AccessLogExportBatch.objects.create(export=ale)
+            AccessLogExportTask.objects.create(
+                batch=batch, report_type=tr, finished=sync_time, error=""
+            )
+
+        # Simulate modification of one import batch by setting last_clickhoused after
+        # the last export task finished time
+        future_time = timezone.now() + timedelta(seconds=1)
+        ImportBatch.objects.filter(pk=ibs[0].pk).update(last_clickhoused=future_time)
+
+        # Second export
+        export2 = HCubeExport(
+            cube_backend=ch_backend, table=export_table, report_type=tr, last_synced=sync_time
+        )
+        count = export2.export()
+
+        # The modified batch should have been re-exported
+        assert count > 0, "Modified import batch should have been re-exported"
+        assert set(export2.affected_import_batch_ids) == {ibs[0].pk}
+        assert export2.stats.get("modified_ibs_count", 0) == 1
+        assert export2.stats.get("deleted_ibs_count", 0) == 0
+
+        # Verify data is still in remote
+        final_count = sum(1 for _ in ch_backend.get_records(export2.cube.query()))
+        assert final_count == initial_count, "Data count should remain the same after re-export"
+
+    def test_hcube_tag_cubes_have_last_update(self, tag_data, export_table):
+        """
+        After refresh_export_tags(), all rows in each tag cube should have a last_update
+        that is a recent datetime, and all rows within a cube share the same timestamp.
+        """
+        tr = tag_data["tr"]
+
+        export = HCubeExport(cube_backend=ch_backend, table=export_table, report_type=tr)
+        export.export()
+
+        export_obj = AccessLogExport(organization=None)
+        batch = AccessLogExportBatch(export=export_obj)
+
+        # Truncate microseconds because ClickHouse DateTime64 has millisecond precision
+        before = timezone.now().replace(microsecond=0)
+        batch.refresh_export_tags(backend=export.cube_backend, organization=None)
+        after = timezone.now()
+
+        for cube_cls in [TitleTagCube, OrganizationTagCube, PlatformTagCube]:
+            timestamps = set()
+            for row in export.cube_backend.get_records(cube_cls.query()):
+                assert row.last_update is not None
+                assert before <= row.last_update.replace(tzinfo=before.tzinfo) <= after
+                timestamps.add(row.last_update)
+            if timestamps:
+                assert len(timestamps) == 1, (
+                    f"All rows in {cube_cls.__name__} should share the same last_update"
+                )
+
+        # Retry to be sure that last_update values are updated
+        before = timezone.now().replace(microsecond=0)
+        batch.refresh_export_tags(backend=export.cube_backend, organization=None)
+        after = timezone.now()
+
+        for cube_cls in [TitleTagCube, OrganizationTagCube, PlatformTagCube]:
+            timestamps = set()
+            for row in export.cube_backend.get_records(cube_cls.query()):
+                assert row.last_update is not None
+                assert before <= row.last_update.replace(tzinfo=before.tzinfo) <= after
+                timestamps.add(row.last_update)
+            if timestamps:
+                assert len(timestamps) == 1, (
+                    f"All rows in {cube_cls.__name__} should share the same last_update"
+                )
+
+    def test_hcube_export_rows_have_last_update(self, export_table):
+        """
+        After HCubeExport.export(), rows in the dynamic cube should have last_update set.
+        """
+        tr = ReportTypeFactory()
+        ImportBatchFullFactory(report_type=tr)
+
+        # Truncate microseconds because ClickHouse DateTime64 has millisecond precision
+        before = timezone.now().replace(microsecond=0)
+        export = HCubeExport(cube_backend=ch_backend, table=export_table, report_type=tr)
+        export.export()
+        after = timezone.now()
+
+        rows = list(ch_backend.get_records(export.cube.query()))
+        assert len(rows) > 0
+        timestamps = set()
+        for row in rows:
+            assert row.last_update is not None
+            assert before <= row.last_update.replace(tzinfo=before.tzinfo) <= after
+            timestamps.add(row.last_update)
+        assert len(timestamps) == 1, "All rows should share the same last_update"
+
+        # Retry to be sure that last_update values are updated
+        before = timezone.now().replace(microsecond=0)
+        export = HCubeExport(cube_backend=ch_backend, table=export_table, report_type=tr)
+        export.export()
+        after = timezone.now()
+
+        rows = list(ch_backend.get_records(export.cube.query()))
+        assert len(rows) > 0
+        timestamps = set()
+        for row in rows:
+            assert row.last_update is not None
+            assert before <= row.last_update.replace(tzinfo=before.tzinfo) <= after
+            timestamps.add(row.last_update)
+        assert len(timestamps) == 1, "All rows should share the same last_update"

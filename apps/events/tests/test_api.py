@@ -1,6 +1,7 @@
+from datetime import datetime
+
 import pytest
 from django.urls import reverse
-from django.utils import timezone
 from freezegun import freeze_time
 from publications.fake_data import PlatformFactory
 
@@ -34,9 +35,7 @@ class TestEventListAPI:
         assert e1["description"] == event.description
         assert e1["importance"] == event.importance
         assert e1["category"] == event.category
-        assert (
-            e1["created"] == event.created.astimezone(timezone.get_current_timezone()).isoformat()
-        )
+        assert datetime.fromisoformat(e1["created"]) == event.created
         assert e1["read"] is read
 
     def test_user_events_list_full(self, admin_client, admin_user, django_assert_max_num_queries):
