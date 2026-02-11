@@ -1084,6 +1084,7 @@ class TestInterestRecomputationDetection:
         assert report_type.pk != report_type2.pk
         # now define the interest
         ib1 = ImportBatchFactory(
+            date="2025-01-01",
             organization=organization,
             platform=platform,
             report_type=report_type,
@@ -1095,6 +1096,7 @@ class TestInterestRecomputationDetection:
             report_type=report_type, metric=hit_metric, interest_group=ig
         )
         ImportBatchFactory(
+            date="2025-02-01",
             organization=organization,
             platform=platform,
             report_type=report_type,
