@@ -992,9 +992,7 @@ class TopTitleInterestViewSet(ReadOnlyModelViewSet):
                 .order_by(f"-{interest_type_name}")
             )
             if date_filter:
-                query.filter(**date_filter)
-            if pub_type_arg:
-                raise ValueError("pub_type filter not supported in CH yet")
+                query = query.filter(**date_filter)
             ch_result = list(ch_backend.get_records(query[:10]))
             title_pks = [rec.target_id for rec in ch_result]
             pk_to_title = {title.pk: title for title in Title.objects.filter(pk__in=title_pks)}
@@ -1012,8 +1010,6 @@ class TopTitleInterestViewSet(ReadOnlyModelViewSet):
             if org_filters:
                 filters.update(extend_query_filter(org_filters, "accesslog__"))
             if pub_type_arg:
-                if self.request.USE_CLICKHOUSE:
-                    print("`pub_type` filter not supported in ClickHouse yet.")
                 filters["pub_type"] = pub_type_arg
             # date filter
             date_filter = extend_query_filter(date_filter, "accesslog__")
@@ -1086,9 +1082,7 @@ class TopItemInterestViewSet(ReadOnlyModelViewSet):
                 .order_by(f"-{interest_type_name}")
             )
             if date_filter:
-                query.filter(**date_filter)
-            if pub_type_arg:
-                raise ValueError("pub_type filter not supported in CH yet")
+                query = query.filter(**date_filter)
             ch_result = list(ch_backend.get_records(query[:10]))
             item_pks = [rec.item_id for rec in ch_result]
             pk_to_item = {item.pk: item for item in Item.objects.filter(pk__in=item_pks)}
@@ -1106,8 +1100,6 @@ class TopItemInterestViewSet(ReadOnlyModelViewSet):
             if org_filters:
                 filters.update(extend_query_filter(org_filters, "accesslog__"))
             if pub_type_arg:
-                if self.request.USE_CLICKHOUSE:
-                    print("`pub_type` filter not supported in ClickHouse yet.")
                 filters["pub_type"] = pub_type_arg
             date_filter = extend_query_filter(date_filter, "accesslog__")
 
@@ -1251,6 +1243,24 @@ class ItemViewSet(ReadOnlyModelViewSet):
     filter_backends = [SearchFilter, PkMultiValueFilterBackend, OrderByFilter, PubTypeFilter]
     search_fields = ["name", "doi", "issn", "eissn", "isbn", "authors__name"]
     pagination_class = StandardResultsSetPagination
+
+    @action(detail=True, url_path="platforms")
+    def platforms(self, request, pk, organization_pk=None):
+        """List platforms that have access logs for this item."""
+        item = get_object_or_404(Item.objects.all(), pk=pk)
+        org_pk = (
+            organization_pk
+            if organization_pk is not None
+            else self.kwargs.get("organization_pk", -1)
+        )
+        org_filter = organization_filter_from_org_id(org_pk, self.request.user)
+        date_filter_params = date_filter_from_params(self.request.GET, key_start="accesslog__")
+        platforms = Platform.objects.filter(
+            accesslog__item=item,
+            **date_filter_params,
+            **extend_query_filter(org_filter, "accesslog__"),
+        ).distinct()
+        return Response(PlatformSerializer(platforms, many=True).data)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

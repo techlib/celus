@@ -2,6 +2,25 @@
 
 <i18n lang="yaml" src="@/locales/common.yaml"></i18n>
 
+<i18n lang="yaml">
+en:
+  available_from_platforms: Available from platforms
+  this_item_on_platform: Link to this item on the selected platform
+  this_item_no_platform: Link to all data for this item without platform filter
+  current_platform: Current platform
+  no_platform: Regardless of platform
+  not_available_from_any_platform: This item did not appear on any platform in the selected time period.
+  try_larger_window: Try selecting a broader date range.
+cs:
+  available_from_platforms: Dostupné na platformách
+  this_item_on_platform: Odkaz na tuto jednotku na uvedené platformě
+  this_item_no_platform: Odkaz na souhrná data pro tuto jednotku bez ohledu na platformu
+  current_platform: Právě zobrazovaná platforma
+  no_platform: Bez ohledu na platformu
+  not_available_from_any_platform: Tato jednotka se v zvoleném časovém období neobjevila na žádné platformě.
+  try_larger_window: Zkuste vybrat širší časové období.
+</i18n>
+
 <template>
   <v-container fluid class="ml-0 px-2 px-sm-2">
     <v-row no-gutters>
@@ -148,6 +167,116 @@
               >
             </td>
           </tr>
+        </table>
+      </v-col>
+      <v-col cols="auto" v-if="availableFromPlatforms !== null">
+        <table class="overview-card elevation-2">
+          <tbody>
+            <tr class="header">
+              <th colspan="2" v-text="$t('available_from_platforms')"></th>
+            </tr>
+            <tr v-if="availableFromPlatforms.length === 0">
+              <td
+                class="text-caption pt-3"
+                @mouseenter="changeDateSelectorHighlight({ highlight: true })"
+                @mouseleave="changeDateSelectorHighlight({ highlight: false })"
+              >
+                <div>
+                  <v-icon size="x-small" color="warning" class="mb-1"
+                    >fa fa-exclamation-triangle</v-icon
+                  >
+                  {{ $t("not_available_from_any_platform") }}
+                </div>
+                <div v-if="hasInterestOutsideOfTimeRange">
+                  {{ $t("try_larger_window") }}
+                </div>
+              </td>
+            </tr>
+            <tr v-for="platform in availableFromPlatforms" :key="platform.pk">
+              <td>
+                <router-link
+                  :to="{
+                    name: 'platform-detail',
+                    params: { platformId: platform.pk },
+                  }"
+                >
+                  {{ platform.name }}
+                </router-link>
+              </td>
+              <td class="text-right">
+                <v-tooltip location="bottom" v-if="platform.pk !== platformId">
+                  <template v-slot:activator="{ props }">
+                    <v-btn
+                      size="small"
+                      icon
+                      variant="text"
+                      v-bind="props"
+                      color="secondary"
+                      :to="{
+                        name: 'platform-item-detail',
+                        params: {
+                          platformId: platform.pk,
+                          itemId: itemId,
+                        },
+                      }"
+                    >
+                      <v-icon size="small">fas fa-external-link-alt</v-icon>
+                    </v-btn>
+                  </template>
+                  <span v-text="$t('this_item_on_platform')"></span>
+                </v-tooltip>
+                <v-tooltip location="bottom" v-else>
+                  <template v-slot:activator="{ props }">
+                    <span v-bind="props">
+                      <v-btn
+                        size="small"
+                        variant="text"
+                        icon
+                        color="secondary"
+                        disabled
+                      >
+                        <v-icon size="small">fas fa-arrow-left</v-icon>
+                      </v-btn>
+                    </span>
+                  </template>
+                  <span v-text="$t('current_platform')"></span>
+                </v-tooltip>
+              </td>
+            </tr>
+            <tr
+              v-if="
+                platformId &&
+                availableFromPlatforms &&
+                availableFromPlatforms.length > 1
+              "
+              class="mt-4"
+            >
+              <td
+                v-text="$t('no_platform')"
+                class="pt-4 font-weight-light"
+              ></td>
+              <td class="text-right pt-4">
+                <v-tooltip location="bottom">
+                  <template v-slot:activator="{ props }">
+                    <v-btn
+                      size="small"
+                      icon
+                      variant="text"
+                      v-bind="props"
+                      color="secondary"
+                      :to="{
+                        name: 'item-detail',
+                        params: { itemId: itemId },
+                      }"
+                    >
+                      <v-icon size="small">fas fa-external-link-alt</v-icon>
+                    </v-btn>
+                  </template>
+                  <span v-text="$t('this_item_no_platform')"></span>
+                </v-tooltip>
+              </td>
+            </tr>
+          </tbody>
         </table>
       </v-col>
     </v-row>
@@ -389,6 +518,37 @@ export default {
         }
       }
     },
+    async loadAllPlatforms() {
+      this.hasInterestOutsideOfTimeRange = false;
+      if (this.selectedOrganization && this.itemId) {
+        const url = `/api/organization/${this.selectedOrganization.pk}/item/${this.itemId}/platforms/?start=${this.dateRangeStart}&end=${this.dateRangeEnd}`;
+        const result = await this.http({
+          url,
+          dontShowError: true,
+        });
+        if (!result.error) {
+          this.availableFromPlatforms = result.response.data;
+          if (
+            result.response.data.length === 0 &&
+            this.dateRangeStart &&
+            this.dateRangeEnd
+          ) {
+            const resultNoDates = await this.http({
+              url: `/api/organization/${this.selectedOrganization.pk}/item/${this.itemId}/platforms/`,
+              dontShowError: true,
+            });
+            if (
+              !resultNoDates.error &&
+              resultNoDates.response.data.length > 0
+            ) {
+              this.hasInterestOutsideOfTimeRange = true;
+            }
+          }
+        }
+      } else {
+        this.availableFromPlatforms = null;
+      }
+    },
   },
   created() {
     if (this.platformId) {
@@ -396,6 +556,7 @@ export default {
     }
     this.loadTitle();
     this.loadInterest();
+    this.loadAllPlatforms();
   },
   watch: {
     selectedOrganizationId() {
@@ -404,9 +565,11 @@ export default {
       }
       this.loadTitle();
       this.loadInterest();
+      this.loadAllPlatforms();
     },
     itemInterestUrl() {
       this.loadInterest();
+      this.loadAllPlatforms();
     },
   },
 };

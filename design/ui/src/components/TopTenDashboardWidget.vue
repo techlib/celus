@@ -67,6 +67,7 @@ cs:
                 <ShortenText :text="title.name" :length="40"></ShortenText>
               </router-link>
               <router-link
+                v-else
                 :to="{
                   name: 'title-detail',
                   params: { platformId: null, titleId: title.pk },

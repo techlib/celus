@@ -3057,6 +3057,88 @@ class TestTopItemInterestViewSet:
 
 
 @pytest.mark.django_db
+class TestTitlePlatformsAction:
+    """Tests for TitleViewSet.platforms action (list platforms for a title)."""
+
+    def test_list_platforms_for_title(self, master_user_client, accesslogs_with_interest):
+        """Platforms action returns platforms that have access logs for the given title."""
+        organization = accesslogs_with_interest["organization"]
+        platform = accesslogs_with_interest["platform"]
+        title = accesslogs_with_interest["titles"][0]
+        resp = master_user_client.get(reverse("title-platforms", args=[organization.pk, title.pk]))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 1
+        assert data[0]["pk"] == platform.pk
+        assert data[0]["short_name"] == platform.short_name
+
+    def test_list_platforms_for_title_date_filter(
+        self, master_user_client, accesslogs_with_interest
+    ):
+        """Platforms action respects start/end date filter."""
+        organization = accesslogs_with_interest["organization"]
+        platform = accesslogs_with_interest["platform"]
+        title = accesslogs_with_interest["titles"][0]
+        resp = master_user_client.get(
+            reverse("title-platforms", args=[organization.pk, title.pk]),
+            {"start": "2019-02", "end": "2019-02"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 1
+        assert data[0]["pk"] == platform.pk
+
+    def test_list_platforms_for_title_nonexistent(self, master_user_client, organizations):
+        """Platforms action returns 404 for nonexistent title."""
+        resp = master_user_client.get(
+            reverse("title-platforms", args=[organizations["root"].pk, 999999])
+        )
+        assert resp.status_code == 404
+
+
+@pytest.mark.django_db
+class TestItemPlatformsAction:
+    """Tests for ItemViewSet.platforms action (list platforms for an item)."""
+
+    def test_list_platforms_for_item(self, master_user_client, accesslogs_with_interest_items):
+        """Platforms action returns platforms that have access logs for the given item."""
+        organization = accesslogs_with_interest_items["organization"]
+        platform = accesslogs_with_interest_items["platform"]
+        item = accesslogs_with_interest_items["items"][0]
+        resp = master_user_client.get(
+            reverse("organization-item-platforms", args=[organization.pk, item.pk])
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 1
+        assert data[0]["pk"] == platform.pk
+        assert data[0]["short_name"] == platform.short_name
+
+    def test_list_platforms_for_item_date_filter(
+        self, master_user_client, accesslogs_with_interest_items
+    ):
+        """Platforms action respects start/end date filter."""
+        organization = accesslogs_with_interest_items["organization"]
+        platform = accesslogs_with_interest_items["platform"]
+        item = accesslogs_with_interest_items["items"][0]
+        resp = master_user_client.get(
+            reverse("organization-item-platforms", args=[organization.pk, item.pk]),
+            {"start": "2019-02", "end": "2019-02"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 1
+        assert data[0]["pk"] == platform.pk
+
+    def test_list_platforms_for_item_nonexistent(self, master_user_client, organizations):
+        """Platforms action returns 404 for nonexistent item."""
+        resp = master_user_client.get(
+            reverse("organization-item-platforms", args=[organizations["root"].pk, 999999])
+        )
+        assert resp.status_code == 404
+
+
+@pytest.mark.django_db
 class TestTitleInterestBrief:
     def test_list(self, master_user_client, accesslogs_with_interest):
         resp = master_user_client.get(reverse("title-interest-brief-list", args=[-1]))
