@@ -498,6 +498,35 @@ class TestHCubeExport:
         assert len(organization_tags[access_logs[0].organization_id]) == 1
         assert organization_tags[access_logs[0].organization_id][0] == "Test Tag Class / Tag1"
 
+    def test_hcube_schema_change_triggers_full_reexport(
+        self, flexible_slicer_test_data, export_table
+    ):
+        """
+        When the export table schema changes (new columns added), all existing data
+        should be deleted and fully re-exported to ensure data consistency.
+        """
+        rt = flexible_slicer_test_data["report_types"][1]
+
+        # First export — creates and populates the table
+        export1 = HCubeExport(cube_backend=ch_backend, table=export_table, report_type=rt)
+        first_count = export1.export()
+        assert first_count > 0
+
+        # Second export with same schema — should be incremental (no new data)
+        export2 = HCubeExport(cube_backend=ch_backend, table=export_table, report_type=rt)
+        assert export2.export() == 0, "No changes, so nothing should be exported"
+
+        # Simulate a schema change by dropping a column from the ClickHouse table.
+        # When the next HCubeExport is created, sync_storage will detect the missing column,
+        # add it back, and the `if added:` check will delete all records to force a full re-export.
+        with ch_backend.pool.get_client() as client:
+            client.execute(f"ALTER TABLE {ch_backend.database}.{export_table} DROP COLUMN dim1name")
+
+        # Third export — should detect the schema change and do a full re-export
+        export3 = HCubeExport(cube_backend=ch_backend, table=export_table, report_type=rt)
+        third_count = export3.export()
+        assert third_count == first_count, "After schema change, all data should be re-exported"
+
     def test_hcube_one_organization(self, tag_data, export_table):
         """
         Test that when we create export for 1 organization,

@@ -53,8 +53,6 @@ class CsvExport(AnalyticalExportBackend):
             # remap empty values to None unless it's the value column
             out.append(v or (None if k != "value" else 0))
         self._writer.writerow(out)
-        # remap empty values to None unless it's the value column
-        # self._writer.writerow([row[k] or (None if k != "value" else 0) for k in self._cols])
 
     def from_list(self, lst: Optional[List]):
         if lst is None:

@@ -98,8 +98,7 @@ def get_dynamic_cube(
             title__issn_l = StringDimension(help_text="ISSN-L of the title")
             title__doi = StringDimension(help_text="DOI of the title")
             title__proprietary_ids = ArrayDimension(
-                dimension=StringDimension(clickhouse={"low_cardinality": True}),
-                help_text="Proprietary IDs of the title",
+                dimension=StringDimension(), help_text="Proprietary IDs of the title"
             )
 
         if "item_id" in cols.values():
@@ -111,8 +110,7 @@ def get_dynamic_cube(
             item__eissn = StringDimension(help_text="e-ISSN of the item")
             item__doi = StringDimension(help_text="DOI of the item")
             item__proprietary_ids = ArrayDimension(
-                dimension=StringDimension(clickhouse={"low_cardinality": True}),
-                help_text="Proprietary IDs of the item",
+                dimension=StringDimension(), help_text="Proprietary IDs of the item"
             )
 
         # explicit dimensions
@@ -174,7 +172,7 @@ def get_dynamic_cube(
     if "yop" in cols.values():
         expected_cols.add("yop__number")
 
-    if expected_cols != (set(ExportCube._dimensions.keys()) | set(ExportCube._metrics.keys())):
+    if expected_cols != (set[Any](ExportCube._dimensions.keys()) | set(ExportCube._metrics.keys())):
         raise ValueError("the requested columns do not match the cube")
     return ExportCube
 
@@ -254,7 +252,16 @@ class HCubeExport(AnalyticalExportBackend):
         # if the table exists, we want to make sure its structure is up to date
         # `recreate=True` ensures that the table is dropped and recreated with the new schema
         # if it cannot be synced otherwise (e.g. when dropping sorting key columns)
-        self.cube_backend.sync_storage(self.cube, drop=True, recreate=True)
+        _, added, _ = self.cube_backend.sync_storage(self.cube, drop=True, recreate=True)
+        # If a new column was added, we have to re-export all the rows to populate the values
+        if added:
+            logger.info(
+                "New columns were added to export table schema (added: %s)"
+                "deleting all existing data to force full re-export",
+                added,
+            )
+            self.cube_backend.delete_records(self.cube.query())
+
         self.stats = {
             "new_records_count": 0,
             "new_ibs_count": 0,

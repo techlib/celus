@@ -12,7 +12,6 @@ class Migration(migrations.Migration):
     operations = [
         migrations.RunSQL(
             sql="""
-                -- ITEM
                 ALTER TABLE publications_item
                 ADD COLUMN proprietary_ids_tmp text[];
 
@@ -46,7 +45,6 @@ class Migration(migrations.Migration):
         ),
         migrations.RunSQL(
             sql="""
-            -- TITLE
                 ALTER TABLE publications_title
                 ADD COLUMN proprietary_ids_tmp text[];
 
@@ -65,7 +63,6 @@ class Migration(migrations.Migration):
                 RENAME COLUMN proprietary_ids_tmp TO proprietary_ids;
             """,
             reverse_sql="""
-                -- TITLE
                 ALTER TABLE publications_title
                 ADD COLUMN proprietary_ids_tmp jsonb;
 
