@@ -14,7 +14,7 @@ cs:
     item-key="pk"
     :headers="headers"
     v-model:sort-by="sortBy"
-    :items-per-page="-1"
+    :items-per-page="itemsPerPage"
     :search="search"
     :loading="loading"
     class="auto-table"
@@ -94,6 +94,7 @@ export default {
       loading: false,
       sortBy: [{ key: "name", order: "asc" }],
       search: "",
+      itemsPerPage: 200,
       // state tracking support
       watchedAttrs: [
         {

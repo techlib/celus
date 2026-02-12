@@ -109,6 +109,7 @@ cs:
         show-select
         v-if="!(loading || preparingData)"
         items-per-page="-1"
+        hide-default-footer
         density="compact"
       >
         <template #headers="{ columns }">
@@ -129,25 +130,24 @@ cs:
         <template #item.uniqueTitleCount="{ item }">
           {{ formatInteger(item.uniqueTitleCount) }}
         </template>
-        <template #bottom></template>
       </v-data-table>
     </div>
   </div>
 </template>
 
 <script>
-import { mapActions, mapGetters, mapState } from "vuex";
-import axios from "axios";
-import { formatInteger } from "@/libs/numbers";
-import { pubTypes } from "@/libs/pub-types";
+import TableCustomSort from "@/components/tables/TableCustomSort.vue";
 import TitleTypeFilterWidget from "@/components/TitleTypeFilterWidget";
 import LoaderWidget from "@/components/util/LoaderWidget";
-import TableCustomSort from "@/components/tables/TableCustomSort.vue";
+import { formatInteger } from "@/libs/numbers";
+import { pubTypes } from "@/libs/pub-types";
+import axios from "axios";
+import { mapActions, mapGetters, mapState } from "vuex";
 
 /* vue-echarts */
+import { GaugeChart } from "echarts/charts";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
-import { GaugeChart } from "echarts/charts";
 import VChart from "vue-echarts";
 
 use([CanvasRenderer, GaugeChart]);
