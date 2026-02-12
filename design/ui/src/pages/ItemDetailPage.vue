@@ -571,6 +571,16 @@ export default {
       this.loadInterest();
       this.loadAllPlatforms();
     },
+    platformId() {
+      this.loadPlatform();
+    },
+    titleId() {
+      this.loadTitle();
+    },
+    itemId() {
+      this.loadInterest();
+      this.loadAllPlatforms();
+    },
   },
 };
 </script>

@@ -555,6 +555,14 @@ export default {
       this.loadInterest();
       this.loadAllPlatforms();
     },
+    platformId() {
+      // when switching to a different platform using the available from platforms list
+      // the component is not destroyed, so we need to reload the platform
+      this.loadPlatform();
+    },
+    titleId() {
+      this.loadTitle();
+    },
   },
 };
 </script>
