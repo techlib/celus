@@ -176,15 +176,15 @@
 </template>
 
 <script>
-import { mapActions, mapGetters, mapState } from "vuex";
 import CounterChartSet from "@/components/charts/CounterChartSet";
+import ShortenText from "@/components/ShortenText.vue";
+import DoiLink from "@/components/util/DoiLink.vue";
 import { formatInteger } from "@/libs/numbers";
 import cancellation from "@/mixins/cancellation";
-import DoiLink from "@/components/util/DoiLink.vue";
-import ShortenText from "@/components/ShortenText.vue";
+import { mapActions, mapGetters, mapState } from "vuex";
 
 export default {
-  name: "TitleDetailPage",
+  name: "ItemDetailPage",
   components: {
     ShortenText,
     DoiLink,
@@ -281,23 +281,30 @@ export default {
             text: this.itemName,
           },
         ];
-      }
-      return [
-        {
-          text: this.$t("titles"),
-          linkName: "title-list",
-        },
-        {
-          text: this.titleName,
-          linkName: "title-detail",
-          linkParams: {
-            titleId: this.titleId,
+      } else if (this.titleId) {
+        return [
+          {
+            text: this.$t("titles"),
+            linkName: "title-list",
           },
-        },
-        {
-          text: this.itemName,
-        },
-      ];
+          {
+            text: this.titleName,
+            linkName: "title-detail",
+            linkParams: {
+              titleId: this.titleId,
+            },
+          },
+          {
+            text: this.itemName,
+          },
+        ];
+      } else {
+        return [
+          {
+            text: this.itemName,
+          },
+        ];
+      }
     },
     itemInterestUrl() {
       if (this.itemInterestUrlNoDates) {

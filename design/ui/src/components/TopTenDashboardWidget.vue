@@ -56,6 +56,17 @@ cs:
           <tr v-for="title in titles" :key="title.pk">
             <td class="text-left">
               <router-link
+                v-if="interestGroup.itemBased"
+                :to="{
+                  name: 'item-detail',
+                  params: {
+                    itemId: title.pk,
+                  },
+                }"
+              >
+                <ShortenText :text="title.name" :length="40"></ShortenText>
+              </router-link>
+              <router-link
                 :to="{
                   name: 'title-detail',
                   params: { platformId: null, titleId: title.pk },
@@ -82,8 +93,8 @@ cs:
 </template>
 
 <script>
-import LargeSpinner from "@/components/util/LargeSpinner";
 import ShortenText from "@/components/ShortenText";
+import LargeSpinner from "@/components/util/LargeSpinner";
 import { formatInteger } from "@/libs/numbers";
 import cancellation from "@/mixins/cancellation";
 

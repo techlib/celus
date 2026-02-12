@@ -22,9 +22,15 @@ org_sub_router.register(
 org_sub_router.register(
     r"top-title-interest", views.TopTitleInterestViewSet, basename="top-title-interest"
 )
+org_sub_router.register(
+    r"top-item-interest", views.TopItemInterestViewSet, basename="top-item-interest"
+)
 
 org_sub_router.register("item", views.ItemViewSet, basename="organization-item")
-
+org_item_sub_router = NestedSimpleRouter(org_sub_router, r"item", lookup="item")
+org_item_sub_router.register(
+    "report-views", views.ItemReportDataViewViewSet, basename="organization-item-report-data-views"
+)
 org_sub_router.register(
     r"report-types", OrganizationReportTypesViewSet, basename="organization-report-types"
 )
@@ -90,6 +96,7 @@ root_router.register(
 
 root_router.register("item", views.ItemViewSet, basename="global-items")
 
+
 urlpatterns = [path("run-task/erms-sync-platforms", views.StartERMSSyncPlatformsTask.as_view())]
 
 urlpatterns += root_router.urls
@@ -100,3 +107,4 @@ urlpatterns += platform_title_sub_router.urls
 urlpatterns += platform_title_item_sub_router.urls
 urlpatterns += title_item_sub_router.urls
 urlpatterns += platform_item_sub_router.urls
+urlpatterns += org_item_sub_router.urls

@@ -2741,8 +2741,8 @@ def accesslogs_with_interest(organizations, platforms, titles, report_type_nd, i
     platform = platforms["root"]
     rt = report_type_nd(0)
     ig = InterestGroupFactory(short_name="interest1", position=1, implies_availability=True)
-    metric = Metric.objects.create(short_name="m1", name="Metric1")
-    ReportInterestMetric.objects.create(report_type=rt, metric=metric, interest_group=ig)
+    metric = ig.metric  # factory creates metric with same short_name
+    ReportInterestMetric.objects.get_or_create(report_type=rt, metric=metric, interest_group=ig)
     import_batch = ImportBatchFactory(platform=platform, organization=organization, report_type=rt)
     accesslog_basics = {
         "report_type": rt,
@@ -2789,6 +2789,58 @@ def accesslogs_with_interest(organizations, platforms, titles, report_type_nd, i
         for key, val in locals().items()
         if key
         in ("accesslogs", "titles", "organization", "platform", "import_batch", "metric", "rt")
+    }
+
+
+@pytest.fixture
+def accesslogs_with_interest_items(organizations, platforms, report_type_nd, interest_rt):
+    """Item-based counterpart to accesslogs_with_interest for testing top-item-interest
+    (e.g. multimedia)."""
+    organization = organizations["root"]
+    platform = platforms["root"]
+    rt = report_type_nd(0)
+    ig = InterestGroupFactory(short_name="interest1", position=1, implies_availability=True)
+    metric = ig.metric  # factory get_or_creates group and metric by short_name
+    ReportInterestMetric.objects.get_or_create(report_type=rt, metric=metric, interest_group=ig)
+    import_batch = ImportBatchFactory(platform=platform, organization=organization, report_type=rt)
+    # Two items: first pub_type B, second pub_type J (for pub_type filter test)
+    items = [
+        ItemFactory(name="Item One", pub_type="B", doi="10.1000/item1"),
+        ItemFactory(name="Item Two", pub_type="J", issn="1111-2222", doi="10.1000/item2"),
+    ]
+    accesslog_basics = {
+        "report_type": rt,
+        "metric": metric,
+        "platform": platform,
+        "import_batch": import_batch,
+    }
+    accesslogs = [
+        AccessLog.objects.create(
+            item=items[0], value=1, date="2019-01-01", organization=organization, **accesslog_basics
+        ),
+        AccessLog.objects.create(
+            item=items[0], value=2, date="2019-02-01", organization=organization, **accesslog_basics
+        ),
+        AccessLog.objects.create(
+            item=items[1], value=4, date="2019-02-01", organization=organization, **accesslog_basics
+        ),
+        AccessLog.objects.create(
+            item=items[0],
+            value=8,
+            date="2019-02-01",
+            organization=organizations["master"],
+            **accesslog_basics,
+        ),
+    ]
+    import_batch.record_count = len(accesslogs)
+    import_batch.save()
+    # No create_platformtitle_links_from_accesslogs - these logs have item set, not target
+    sync_interest_by_import_batches()
+    return {
+        key: val
+        for key, val in locals().items()
+        if key
+        in ("accesslogs", "items", "organization", "platform", "import_batch", "metric", "rt")
     }
 
 
@@ -2890,6 +2942,115 @@ class TestTopTitleInterestViewSet:
     ):
         resp = master_user_client.get(
             reverse("top-title-interest-list", args=["-1"]), {"order_by": "nonexistent"}
+        )
+        assert resp.status_code == 400
+        assert resp.json()["detail"] == 'Interest type "nonexistent" does not exist'
+
+
+@pytest.mark.clickhouse
+@pytest.mark.usefixtures("clickhouse_on_off")
+@pytest.mark.django_db(transaction=True)
+class TestTopItemInterestViewSet:
+    """
+    Item-based counterpart to TestTopTitleInterestViewSet (top-item-interest, e.g. multimedia).
+    """
+
+    def test_all_organizations(self, accesslogs_with_interest_items, master_user_client):
+        items = accesslogs_with_interest_items["items"]
+        resp = master_user_client.get(
+            reverse("top-item-interest-list", args=["-1"]), {"order_by": "interest1"}
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 2, "we have two items"
+        assert data[0]["name"] == items[0].name
+        assert data[0]["doi"] == items[0].doi
+        assert data[0]["interests"]["interest1"] == 11  # 8 + 2 + 1
+        assert data[1]["name"] == items[1].name
+        assert data[1]["doi"] == items[1].doi
+        assert data[1]["interests"]["interest1"] == 4  # 4
+
+    def test_one_organization(self, accesslogs_with_interest_items, master_user_client):
+        organization = accesslogs_with_interest_items["organization"]
+        items = accesslogs_with_interest_items["items"]
+        resp = master_user_client.get(
+            reverse("top-item-interest-list", args=[organization.pk]), {"order_by": "interest1"}
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 2, "we have two items"
+        assert data[0]["name"] == items[1].name
+        assert data[0]["doi"] == items[1].doi
+        assert data[0]["interests"]["interest1"] == 4  # 4
+        assert data[1]["name"] == items[0].name
+        assert data[1]["interests"]["interest1"] == 3  # 2 + 1
+
+    def test_all_organizations_date_filter(
+        self, accesslogs_with_interest_items, master_user_client
+    ):
+        items = accesslogs_with_interest_items["items"]
+        resp = master_user_client.get(
+            reverse("top-item-interest-list", args=["-1"]),
+            {"order_by": "interest1", "start": "2019-02"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 2, "we have two items"
+        assert data[0]["name"] == items[0].name
+        assert data[0]["interests"]["interest1"] == 10  # 8 + 2
+        assert data[1]["name"] == items[1].name
+        assert data[1]["interests"]["interest1"] == 4  # 4
+
+    def test_all_organizations_pub_type_filter(
+        self, accesslogs_with_interest_items, master_user_client
+    ):
+        items = accesslogs_with_interest_items["items"]
+        resp = master_user_client.get(
+            reverse("top-item-interest-list", args=["-1"]),
+            {"order_by": "interest1", "pub_type": "J"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 1, "we have one item with type J"
+        assert data[0]["issn"] == items[1].issn
+        assert data[0]["name"] == items[1].name
+        assert data[0]["interests"]["interest1"] == 4  # 4
+
+    @pytest.mark.parametrize(
+        ["org_in_query", "org_has_config", "exp_value"],
+        [
+            (True, True, 1),  # org has two filters, value is 1
+            (True, False, 9),  # org used default config with one filter, value is 9
+            (False, True, 9),  # all orgs, global config is used, value is 9
+            (False, False, 9),  # all orgs, global config is used, value is 9
+            (True, None, 15),  # there is neither org nor global config, value is 15
+        ],
+    )
+    def test_all_items_interest_with_interest_config(
+        self,
+        master_user_client,
+        real_world_item_data_with_interest_and_configs,
+        org_in_query,
+        org_has_config,
+        exp_value,
+    ):
+        org = real_world_item_data_with_interest_and_configs["organization"]
+        if not org_has_config:
+            real_world_item_data_with_interest_and_configs["org_interest_config"].delete()
+            if org_has_config is None:
+                real_world_item_data_with_interest_and_configs["global_interest_config"].delete()
+        url = reverse("top-item-interest-list", args=[org.pk if org_in_query else -1])
+        resp = master_user_client.get(url)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 1, "we have one item"
+        assert data[0]["interests"]["full_text"] == exp_value
+
+    def test_interest_order_by_nonexistent_interest_type(
+        self, master_user_client, accesslogs_with_interest_items
+    ):
+        resp = master_user_client.get(
+            reverse("top-item-interest-list", args=["-1"]), {"order_by": "nonexistent"}
         )
         assert resp.status_code == 400
         assert resp.json()["detail"] == 'Interest type "nonexistent" does not exist'

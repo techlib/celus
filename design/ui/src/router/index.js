@@ -144,6 +144,18 @@ const routes = [
     },
   },
   {
+    path: "/item/:itemId",
+    name: "item-detail",
+    component: () => import("../pages/ItemDetailPage.vue"),
+    props: (route) => ({
+      platformId: null,
+      itemId: Number.parseInt(route.params.itemId, 10),
+    }),
+    meta: {
+      title: "pages.item_detail",
+    },
+  },
+  {
     path: "/platforms/:platformId/item/:itemId",
     name: "platform-item-detail",
     component: () => import("../pages/ItemDetailPage.vue"),

@@ -186,7 +186,7 @@ cs:
       >
         <v-lazy min-height="320" transition="fade-transition">
           <TopTenDashboardWidget
-            :request-base="titleInterestTopRequest"
+            :request-base="titleInterestTopRequest(interestGroup)"
             :interest-group="interestGroup"
             :pub-types="pubTypesForInterestGroup(interestGroup.short_name)"
           >
@@ -255,17 +255,12 @@ export default {
         (item) => item.short_name !== "other",
       );
       if (igs) {
-        return igs.sort((a, b) => a.position > b.position);
+        igs = igs.sort((a, b) => a.position > b.position);
       }
-      return igs;
-    },
-    titleInterestTopRequest() {
-      return this.organizationId
-        ? {
-            url: `/api/organization/${this.organizationId}/top-title-interest/`,
-            params: { start: this.dateRangeStart, end: this.dateRangeEnd },
-          }
-        : null;
+      return igs.map((item) => ({
+        ...item,
+        itemBased: item.short_name === "multimedia",
+      }));
     },
     totalInterestRequest() {
       return this.organizationId
@@ -287,6 +282,16 @@ export default {
     formatInteger,
     smartFormatFloat,
 
+    titleInterestTopRequest(interestGroup) {
+      const base = `/api/organization/${this.organizationId}`;
+      const url = interestGroup.itemBased
+        ? "/top-item-interest"
+        : "/top-title-interest";
+      return {
+        url: `${base}${url}/`,
+        params: { start: this.dateRangeStart, end: this.dateRangeEnd },
+      };
+    },
     pubTypesForInterestGroup(igShortName) {
       if (igShortName.indexOf("full_text") > -1) {
         let all = { text: "pub_type.all", value: "", icon: "fa fa-expand" };

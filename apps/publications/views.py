@@ -1033,6 +1033,97 @@ class TopTitleInterestViewSet(ReadOnlyModelViewSet):
             return records
 
 
+class TopItemInterestViewSet(ReadOnlyModelViewSet):
+    """
+    Optimized view to get top 10 items for a particular type of interest.
+
+    Item-based counterpart to `TopTitleInterestViewSet`, for item-based usage (e.g. multimedia).
+    Uses the same interest metrics and organization filters, but groups by item_id instead of
+    target_id (title).
+    """
+
+    serializer_class = ItemSerializer
+
+    def get_queryset(self):
+        interest_rt = ReportType.objects.get_interest_rt()
+        interest_metrics = get_interest_metrics()
+        interest_type_name = self.request.query_params.get("order_by", "full_text")
+
+        # -- item filters --
+        pub_type_arg = self.request.query_params.get("pub_type")
+
+        try:
+            interest_metric = interest_metrics.get(short_name=interest_type_name)
+        except Metric.DoesNotExist:
+            raise BadRequestException(
+                detail=f'Interest type "{interest_type_name}" does not exist'
+            ) from None
+        date_filter = date_filter_from_params(self.request.GET)
+
+        org_filters, exclude_filters = get_organization_related_accesslog_filters_for_interest(
+            self.kwargs.get("organization_pk"),
+            self.request.user,
+            clickhouse=self.request.USE_CLICKHOUSE,
+        )
+
+        if self.request.USE_CLICKHOUSE and not pub_type_arg:
+            negated_filters = {
+                f"{k.split('__')[0]}__not_in": v
+                for k, v in exclude_filters.items()
+                if k.endswith("__in")
+            }
+            query = (
+                AccessLogCube.query()
+                .filter(
+                    report_type_id=interest_rt.pk,
+                    metric_id=interest_metric.pk,
+                    item_id__not_in=[0],
+                    **org_filters,
+                    **negated_filters,
+                )
+                .group_by("item_id")
+                .aggregate(**{interest_type_name: HSum("value")})
+                .order_by(f"-{interest_type_name}")
+            )
+            if date_filter:
+                query.filter(**date_filter)
+            if pub_type_arg:
+                raise ValueError("pub_type filter not supported in CH yet")
+            ch_result = list(ch_backend.get_records(query[:10]))
+            item_pks = [rec.item_id for rec in ch_result]
+            pk_to_item = {item.pk: item for item in Item.objects.filter(pk__in=item_pks)}
+            out = []
+            for rec in ch_result[:10]:
+                item = pk_to_item[rec.item_id]
+                item.interests = {interest_type_name: getattr(rec, interest_type_name)}
+                out.append(item)
+            return out
+        else:
+            filters = {}
+            interest_annot_params = {interest_type_name: Coalesce(Sum("accesslog__value"), 0)}
+            filters["accesslog__report_type_id"] = interest_rt.pk
+            filters["accesslog__metric"] = interest_metric
+            if org_filters:
+                filters.update(extend_query_filter(org_filters, "accesslog__"))
+            if pub_type_arg:
+                if self.request.USE_CLICKHOUSE:
+                    print("`pub_type` filter not supported in ClickHouse yet.")
+                filters["pub_type"] = pub_type_arg
+            date_filter = extend_query_filter(date_filter, "accesslog__")
+
+            records = (
+                Item.objects.all()
+                .filter(**date_filter, **filters)
+                .exclude(**extend_query_filter(exclude_filters, "accesslog__"))
+                .annotate(**interest_annot_params)
+                .order_by(f"-{interest_type_name}")
+            )[:10]
+            records = recache_queryset(records, origin=f"top-10-items-{interest_type_name}")
+            for record in records:
+                record.interests = {interest_type_name: getattr(record, interest_type_name)}
+            return records
+
+
 class InterestByPlatformMixin:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
