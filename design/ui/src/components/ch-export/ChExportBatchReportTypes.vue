@@ -2,28 +2,41 @@
 en:
   report_types: Report tables from last sync
   reports_are_clickable: |
-    Clickhouse offers a simple web interface to explore the database. Clicking on the report names above will take you
-    to this interface with the structure of the table displayed.
-    You can use the same interface to run queries on your data. This is convenient for testing and data exploration.
+    Clickhouse offers a simple web interface to explore the database. Clicking on the report names will take you
+    to that interface with the structure of the table displayed.
+    You can also use it to run queries on your data.
   progress_error: Failed to load progress
   tooltip_running: "Export in progress: {percentage}% complete{eta}"
-  tooltip_completed: Export completed successfully. Click to open the table in Clickhouse.
+  tooltip_completed: Export completed successfully. Click to open the table in Clickhouse web interface.
   tooltip_pending: Export is waiting to start
   tooltip_failed: Export failed
   eta: ETA
+  virtual_report_types: Virtual report tables
+  virtual_report_types_desc: |
+    Virtual report tables are created by merging reports from COUNTER 5 and 5.1 into one table.
+    COUNTER 5.1 is used as the primary source, while COUNTER 5 is used as the fallback.
+    By using these in your queries, you don't need to worry about COUNTER versions for 5.x.
+  virtual_report_types_tooltip: Click to open the table in Clickhouse web interface.
+  click_it: Click it
 
 cs:
   report_types: Tabulky reportů z poslední synchronizace
   reports_are_clickable: |
-    Clickhouse nabízí jednoduché webové rozhraní pro exploraci databáze. Kliknutí na názvy reportů výše otevře toto
+    Clickhouse nabízí jednoduché webové rozhraní pro exploraci databáze. Kliknutí na názvy reportů otevře toto
     rozhraní se zobrazením struktury tabulky.
-    Stejné rozhraní můžete použít ke spuštění dotazů na vašich datech. To je vhodné pro testování a prohlížení dat.
+    Stejné rozhraní můžete použít ke spuštění dotazů na vašich datech.
   progress_error: Nepodařilo se načíst průběh
   tooltip_running: "Export probíhá: {percentage}% dokončeno{eta}"
-  tooltip_completed: Export úspěšně dokončen. Kliknutím otevřete tabulku v Clickhouse.
+  tooltip_completed: Export úspěšně dokončen. Kliknutím otevřete tabulku v Clickhouse web rozhraní.
   tooltip_pending: Export čeká na spuštění
   tooltip_failed: Export selhal
   eta: Odhadovaný čas
+  virtual_report_types: Virtuální tabulky reportů
+  virtual_report_types_desc: |
+    Virtuální tabulky reportů jsou vytvořeny sloučením reportů z COUNTER 5 a 5.1 do jedné tabulky.
+    COUNTER 5.1 je použit jako primární zdroj, zatímco COUNTER 5 je použit jako záložní zdroj.
+  virtual_report_types_tooltip: Kliknutím otevřete tabulku v Clickhouse web rozhraní.
+  click_it: Klikněte na ně
 </i18n>
 
 <template>
@@ -136,12 +149,52 @@ cs:
           </v-chip>
         </template>
       </template>
+      <v-tooltip location="bottom" max-width="600px">
+        <template #activator="{ props }">
+          <span v-bind="props">
+            <v-icon class="ms-2" color="success">fa fa-arrow-left</v-icon>
+            {{ $t("click_it") }}
+          </span>
+        </template>
+        {{ $t("reports_are_clickable") }}
+      </v-tooltip>
     </div>
-    <div class="mt-4 text-medium-emphasis">
-      <v-icon class="me-1 mb-2" color="grey" size="x-small"
-        >fa fa-info-circle</v-icon
-      >
-      {{ $t("reports_are_clickable") }}
+  </section>
+  <section v-if="batchProgress && !isRunning">
+    <!-- virtual report types for merged report types -->
+    <h3 class="text-h6 mt-8 mb-4">
+      <v-icon class="me-2" color="grey" size="x-small">fa fa-table</v-icon>
+      {{ $t("virtual_report_types") }}
+    </h3>
+    <p class="text-medium-emphasis pb-4">
+      {{ $t("virtual_report_types_desc") }}
+    </p>
+    <div>
+      <template v-for="rt in mergedReportTypes" :key="rt">
+        <v-tooltip location="bottom" max-width="600px">
+          <template #activator="{ props }">
+            <v-chip
+              color="primary"
+              class="me-1 mb-1"
+              v-bind="props"
+              :href="describeTableUrl(rt + '_merged')"
+              target="_blank"
+            >
+              {{ rt }}_merged
+            </v-chip>
+          </template>
+          {{ $t("virtual_report_types_tooltip") }}
+        </v-tooltip>
+      </template>
+      <v-tooltip location="bottom" max-width="600px">
+        <template #activator="{ props }">
+          <span v-bind="props">
+            <v-icon class="ms-2" color="success">fa fa-arrow-left</v-icon>
+            {{ $t("click_it") }}
+          </span>
+        </template>
+        {{ $t("reports_are_clickable") }}
+      </v-tooltip>
     </div>
   </section>
 </template>
@@ -175,6 +228,7 @@ export default {
       batchProgress: null,
       progressPollingInterval: null,
       progressError: null,
+      mergedReportTypes: ["TR", "DR", "PR", "IR_M1"],
     };
   },
   computed: {
