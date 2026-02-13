@@ -477,7 +477,7 @@ class AccessLogExportTask(models.Model):
     def eta(self) -> Optional[datetime.timedelta]:
         current = self.progress_current
         total = self.progress_total
-        if not total or current is None or not self.started:
+        if not total or not current or not self.started:
             return None
         time_since_start = timezone.now() - self.started
         time_per_row = time_since_start / current
