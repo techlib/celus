@@ -6,7 +6,7 @@ en:
     analytics: Analytics
     anomaly_report: Anomaly report
     changelog: Changelog
-    ch_export: Analytical database
+    ch_export: Data Hub
     configuration: Configuration
     content: Content
     create_report: Create report
@@ -443,7 +443,7 @@ cs:
     admin: Administrace
     all_titles: Všechny tituly
     analytics: Analytické nástroje
-    ch_export: ClickHouse exporty
+    ch_export: Data Hub
     anomaly_report: Anomálie v datech
     changelog: Seznam změn
     configuration: Konfigurace

@@ -344,6 +344,12 @@ export default createStore({
       }
       return false;
     },
+    paidDataHub(state) {
+      if ("PAID_DATA_HUB" in state.basicInfo) {
+        return state.basicInfo["PAID_DATA_HUB"];
+      }
+      return false;
+    },
     enableRawDataImport(state) {
       return state.basicInfo.ENABLE_RAW_DATA_IMPORT || "None";
     },

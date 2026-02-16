@@ -1,11 +1,11 @@
 <i18n lang="yaml">
 en:
-  title: Analytical database configuration
+  title: Data Hub Configuration
   search: Search exports...
   refresh: Refresh
   error_loading: Failed to load exports
   collapse: Collapse
-  more_info: More info
+  more_info: More information
   headers:
     organization: Organization
     status: Status
@@ -19,20 +19,24 @@ en:
     running: Running
     completed: Completed
     failed: Failed
-  no_exports_found: Analytical database export is not configured for this organization. Please contact us at {email} to have it set up.
+  no_exports_found: Data Hub is not configured for this organization. Please contact us at {email} to have it set up.
   info_text: |
-    Analytical database export is a powerful feature for those of you who want to analyze the data stored in CELUS themselves.
+    Data Hub is designed for users who want to analyze CELUS data independently.
   info_text_2: |
     The data is exported regularly into a powerful dedicated analytical database {chLink} running on our infrastructure.
-    It is a suitable source for ingestion into Power BI, Superset, Metabase and other analytical tools.
+    It is a suitable source for ingestion into Power BI, Tableau, Superset, Metabase and other analytical tools.
   info_text_3: |
-    You can read more about this feature in our {link}.
-  info_text_beta: |
-    This feature is currently in beta. Please contact us at {email} if you would like to test it.
+    You can learn more about this feature in our {link}.
+  info_text_paid: |
+    {note} This is a paid feature (see {link} for details). Please contact us at {email} for more information.
+  info_text_free: |
+    Please contact your CELUS administrator to request access to the Data Hub.
   info_link_text: documentation
+  pricing_link_text: our pricing page
+  note: "Note:"
 
 cs:
-  title: Konfigurace analytické databáze
+  title: Nastavení Data Hub
   search: Hledat exporty...
   refresh: Obnovit
   error_loading: Nepodařilo se načíst exporty
@@ -51,17 +55,19 @@ cs:
     running: Běží
     completed: Dokončeno
     failed: Selhalo
-  no_exports_found: Export do analytické databáze není pro tuto organizaci nastaven. Kontaktujte nás na {email}, pokud ji chcete otestovat.
+  no_exports_found: Data Hub není pro tuto organizaci nastaven. Pokud jej chcete vyzkoušet, kontaktujte nás na {email}.
   info_text: |
-    Export do analytické databáze je výkonná funkce pro ty z vás, kteří chtějí analyzovat data uložená v CELUSu sami.
+    Data Hub je určen pro uživatele, kteří chtějí analyzovat data uložená v systému CELUS samostatně.
   info_text_2: |
-    Data jsou exportována pravidelně do výkonné dedikované analytické databáze {chLink} běžící na naší infrastruktuře.
-    Je vhodným zdrojem pro propojení do Power BI, Superset, Metabase a dalších analytických nástrojů.
+    Data jsou exportována pravidelně do výkonné dedikované analytické databáze {chLink}, která běží na naší infrastruktuře.
+    Databázi lze propojit s nástroji jako Power BI, Tableau, Superset, Metabase a dalšími analytickými platformami.
   info_text_3: |
     Více informací o této funkci naleznete v naší {link}.
   info_link_text: dokumentaci
-  info_text_beta: |
-    Tato funkce je momentálně ve fázi beta. Kontaktujte nás na {email}, pokud ji chcete vyzkoušet.
+  info_text_paid: |
+    Jedná se o placenou funkci. Kontaktujte nás na {email} pro více informací.
+  info_text_free: |
+    Kontaktujte nás na {email}, pokud chcete Data Hub používat.
 </i18n>
 
 <template>
@@ -96,17 +102,36 @@ cs:
           </i18n-t>
 
           <i18n-t
-            keypath="info_text_beta"
+            keypath="info_text_paid"
+            v-if="paidDataHub && !exports.length"
             tag="p"
             class="mt-2"
-            v-if="!exports.length"
           >
             <template #email>
               <a :href="`mailto:${contactEmail}`" class="text-info active_link">
                 {{ contactEmail }}
               </a>
             </template>
+            <template #link>
+              <a
+                href="https://celus.net/#pricing"
+                target="_blank"
+                class="text-info active_link"
+              >
+                {{ $t("pricing_link_text") }}
+              </a>
+            </template>
+            <template #note>
+              <v-icon size="x-small" color="info">fa fa-info-circle</v-icon>
+            </template>
           </i18n-t>
+
+          <i18n-t
+            keypath="info_text_free"
+            v-else-if="!exports.length"
+            tag="p"
+            class="mt-2"
+          ></i18n-t>
         </v-alert>
 
         <v-card>
@@ -256,6 +281,7 @@ export default {
     ...mapGetters({
       showManagementStuff: "showManagementStuff",
       contactEmail: "contactEmail",
+      paidDataHub: "paidDataHub",
     }),
     ...mapState({
       organizationId: "selectedOrganizationId",

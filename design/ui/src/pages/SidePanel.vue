@@ -214,8 +214,8 @@ export default {
               icon: "fa fa-database",
               linkTo: "ch-export",
               chip: {
-                title: this.$t("labels.beta_menu_item"),
-                color: "warning",
+                title: this.$t("labels.new_menu_item"),
+                color: "error",
               },
               show: this.showAdminStuff,
             },
