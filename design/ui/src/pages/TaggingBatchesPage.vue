@@ -5,7 +5,7 @@ en:
   desc1: |
     To apply tags to many titles at once, you can upload a title list file.
     The file should be a table in CSV format which should contain at least one column with a title identifier.
-    Recognized identifiers are ISSN, eISSN and ISBN, so at least one column should have one of these names.
+    Recognized identifiers are {issn}, {eissn}, {isbn} and {prop_id}, so at least one column should have one of these names.
     You can find more information {link}.
   desc2: |
     The tag used to tag the titles may either be selected manually during the upload or read from the file.
@@ -21,7 +21,7 @@ cs:
   desc1: |
     Pro aplikaci štítků na mnoho titulů najednou můžete nahrát soubor, který identifikuje tituly.
     Soubor by měl obsahovat tabulku ve formátu CSV, která by měla obsahovat alespoň jeden sloupec s identifikátorem titulu.
-    Podporované identifikátory jsou ISSN, eISSN a ISBN, takže alespoň jeden sloupec by měl mít jeden z těchto názvů.
+    Podporované identifikátory jsou {issn}, {eissn}, {isbn} a {prop_id}, takže alespoň jeden sloupec by měl mít jeden z těchto názvů.
     Více informací naleznete {link}.
   desc2: |
     Štítek použitý k označení titulů může být buď vybrán ručně během nahrávání nebo přečten z souboru.
@@ -46,6 +46,18 @@ cs:
         <v-alert>
           <p>
             <i18n-t keypath="desc1">
+              <template #issn>
+                <span class="id-highlight">ISSN</span>
+              </template>
+              <template #eissn>
+                <span class="id-highlight">eISSN</span>
+              </template>
+              <template #isbn>
+                <span class="id-highlight">ISBN</span>
+              </template>
+              <template #prop_id>
+                <span class="id-highlight">Proprietary ID</span>
+              </template>
               <template #link>
                 <a
                   href="https://support.celus.net/support/solutions/articles/103000251477"
@@ -90,5 +102,10 @@ export default {
 <style scoped>
 p {
   margin-bottom: 16px;
+}
+
+.id-highlight {
+  font-weight: 500;
+  font-style: italic;
 }
 </style>
