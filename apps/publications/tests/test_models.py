@@ -4,8 +4,9 @@ import pytest
 from core.fake_data import DataSourceFactory
 from core.models import DataSource
 from organizations.fake_data import OrganizationFactory
+from tags.models import TagScope
 
-from publications.fake_data import PlatformFactory
+from publications.fake_data import PlatformFactory, TitleFactory
 from publications.models import Author
 
 
@@ -132,3 +133,44 @@ class TestAuthorModel:
 
         assert author.isni == out_isni
         assert author.orcid == out_orcid
+
+
+@pytest.mark.django_db
+class TestTitleModel:
+    def test_create_ad_hoc_title_tag(self):
+        title = TitleFactory.create(
+            name="Test Title", issn="1234-5678", eissn="2345-6789", isbn="1234567890"
+        )
+        tag = title.create_ad_hoc_title_tag()
+        assert tag.name == f"ID_{title.pk}"
+        assert tag.tag_class.name == "Title Filter"
+        assert tag.tag_class.scope == TagScope.TITLE
+        assert tag.desc == (
+            "Unique internal tag for title 'Test Title' (ISSN: 1234-5678, eISSN: 2345-6789, "
+            "ISBN: 1234567890)"
+        )
+        assert tag.titles.count() == 1
+        assert tag.titles.first() == title
+
+    def test_create_ad_hoc_title_tag_long_name(self):
+        """
+        Test that the ad hoc title tag is created correctly when the title name is very long.
+        It should not fail because the tag description is too long, the IDs should not be truncated,
+        but the name should be truncated.
+        """
+        title = TitleFactory.create(
+            name="Test Title with a very long name that should be truncated because we need to fit "
+            "it into the tag description field which is limited to 160 characters",
+            issn="1234-5678",
+            eissn="2345-6789",
+            isbn="1234567890",
+        )
+        tag = title.create_ad_hoc_title_tag()
+        assert tag.name == f"ID_{title.pk}"
+        assert tag.tag_class.name == "Title Filter"
+        assert tag.tag_class.scope == TagScope.TITLE
+        assert "ISSN: 1234-5678, eISSN: 2345-6789, ISBN: 1234567890" in tag.desc
+        assert "..." in tag.desc, "Description should be truncated and have an ellipsis"
+
+        assert tag.titles.count() == 1
+        assert tag.titles.first() == title

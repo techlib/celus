@@ -3,7 +3,6 @@ import typing
 from core.logic.serialization import b64json
 from logs.models import DIMENSION_COUNT, DimensionText, Metric, ReportType
 from publications.models import Title
-from tags.models import AccessibleBy, Tag, TagClass, TagScope, TitleTag
 
 from charts.models import ReportDataView
 
@@ -70,45 +69,10 @@ def make_url_params(
     if dr:
         filters["date"] = dr
 
-    title_tag = None
     if title_pk := params.pop("title", None):
         if title := Title.objects.filter(pk=title_pk).first():
-            tag_class, _ = TagClass.objects.get_or_create(
-                internal=True,
-                name="Title Filter",
-                scope=TagScope.TITLE,
-                owner=None,
-                owner_org=None,
-                exclusive=True,
-                can_modify=AccessibleBy.SYSTEM,
-                can_create_tags=AccessibleBy.SYSTEM,
-                default_tag_can_see=AccessibleBy.EVERYBODY,
-                default_tag_can_assign=AccessibleBy.SYSTEM,
-                defaults={"desc": "Tags created by the system for filtering titles"},
-            )
-            # Reporting is not aware of titles
-            # we need to create a tag here and filter accordingly
-            title_ids = []
-            if title.issn:
-                title_ids.append(f"ISSN: {title.issn}")
-            if title.eissn:
-                title_ids.append(f"eISSN: {title.eissn}")
-            if title.isbn:
-                title_ids.append(f"ISBN: {title.isbn}")
-            desc = f"Unique internal tag for title '{title.name}'"
-            if title_ids:
-                desc += f" ({', '.join(title_ids)})"
-            title_tag, _ = Tag.objects.get_or_create(
-                name=f"ID_{title.pk}",
-                tag_class=tag_class,
-                owner=None,
-                owner_org=None,
-                can_see=AccessibleBy.EVERYBODY,
-                can_assign=AccessibleBy.SYSTEM,
-                defaults={"desc": desc},
-            )
-            TitleTag.objects.get_or_create(target=title, tag=title_tag)
-            filters["target"] = title_tag.id
+            tag = title.create_ad_hoc_title_tag()
+            filters["target"] = tag.id
 
     def encode(value: typing.Union[int, str, list, dict]) -> str:
         if not isinstance(value, (list, dict)):

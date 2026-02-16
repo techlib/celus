@@ -3,7 +3,7 @@ import tempfile
 from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import BinaryIO, Callable, List, Optional
+from typing import TYPE_CHECKING, BinaryIO, Callable, List, Optional
 
 from celus_nigiri.record import Author as NigiriAuthor
 from core.models import CreatedUpdatedMixin, DataSource
@@ -26,6 +26,9 @@ from .logic.validation import (
     normalize_author_id,
     normalize_author_name,
 )
+
+if TYPE_CHECKING:
+    from tags.models import Tag
 
 # the following curve was obtained as a generic curve from the production data on K1
 # and slightly modified to make it more generic.
@@ -352,6 +355,54 @@ class Title(CreatedUpdatedMixin, PubTypeMixin, models.Model):
         if (self.issn or self.eissn) and not self.isbn:
             return self.PUB_TYPE_JOURNAL
         return self.PUB_TYPE_UNKNOWN
+
+    def create_ad_hoc_title_tag(self) -> "Tag":
+        """
+        Creates an internal title tag matching just this title.
+        It is used for filtering titles in the reporting.
+        """
+        from tags.models import AccessibleBy, Tag, TagClass, TagScope, TitleTag
+
+        tag_class, _ = TagClass.objects.get_or_create(
+            internal=True,
+            name="Title Filter",
+            scope=TagScope.TITLE,
+            owner=None,
+            owner_org=None,
+            exclusive=True,
+            can_modify=AccessibleBy.SYSTEM,
+            can_create_tags=AccessibleBy.SYSTEM,
+            default_tag_can_see=AccessibleBy.EVERYBODY,
+            default_tag_can_assign=AccessibleBy.SYSTEM,
+            defaults={"desc": "Tags created by the system for filtering titles"},
+        )
+        # Reporting is not aware of titles
+        # we need to create a tag here and filter accordingly
+        title_ids = []
+        if self.issn:
+            title_ids.append(f"ISSN: {self.issn}")
+        if self.eissn:
+            title_ids.append(f"eISSN: {self.eissn}")
+        if self.isbn:
+            title_ids.append(f"ISBN: {self.isbn}")
+        prefix = "Unique internal tag for title"
+        suffix = f" ({', '.join(title_ids)})" if title_ids else ""
+        max_name_len = Tag._meta.get_field("desc").max_length - len(prefix) - 3 - len(suffix)
+        name = self.name
+        if len(name) > max_name_len:
+            name = self.name[: max_name_len - 3] + "..."
+        desc = f"{prefix} '{name}'{suffix}"
+        tag, _ = Tag.objects.get_or_create(
+            name=f"ID_{self.pk}",
+            tag_class=tag_class,
+            owner=None,
+            owner_org=None,
+            can_see=AccessibleBy.EVERYBODY,
+            can_assign=AccessibleBy.SYSTEM,
+            defaults={"desc": desc},
+        )
+        TitleTag.objects.get_or_create(target=self, tag=tag)
+        return tag
 
 
 class IssnToIssnL(CreatedUpdatedMixin, models.Model):
