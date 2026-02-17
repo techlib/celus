@@ -4,6 +4,8 @@ from hcube.api.models.aggregation import Sum as HSum
 from logs.cubes import AccessLogCube, ch_backend
 from logs.fake_data import ImportBatchFullFactory
 from logs.models import AccessLog
+from tags.fake_data import TagClassFactory, TagForTitleFactory
+from tags.models import TagScope
 
 from publications.logic.title_management import find_mergeable_titles, merge_titles
 from publications.models import PlatformTitle, Title
@@ -244,6 +246,36 @@ class TestLogicTitleManagement:
                 auto_use_materialized_views=False,
             )
             assert len(list(title_score)) == 1, "only one title in Clickhouse data"
+
+    @pytest.mark.django_db(transaction=True)
+    def test_merge_titles_works_with_exclusive_tag_class_conflict(self, admin_user):
+        """
+        When merging titles, tags from the merged title are applied to the target.
+        If a tag is from an exclusive tag class and the target already has a different
+        tag from that class, it is impossible to assign it. The merge must drop the second tag
+        and continue the merge without an error.
+        """
+        # Two titles: first is destination, second will be merged into it
+        dest_title = Title.objects.create(name="Same Journal", pub_type=Title.PUB_TYPE_JOURNAL)
+        merge_title = Title.objects.create(name="Same Journal", pub_type=Title.PUB_TYPE_JOURNAL)
+
+        # Exclusive tag class with two different tags
+        tag_class = TagClassFactory.create(exclusive=True, scope=TagScope.TITLE)
+        tag_a = TagForTitleFactory.create(tag_class=tag_class, name="TagA")
+        tag_b = TagForTitleFactory.create(tag_class=tag_class, name="TagB")
+
+        # Dest has tag_a, merge_title has tag_b. Merge would try to assign tag_b to
+        # dest -> conflict (dest already has tag_a from the same exclusive class).
+        tag_a.tag(dest_title, admin_user)
+        tag_b.tag(merge_title, admin_user)
+
+        merge_titles([dest_title, merge_title])
+
+        # Expected after fix: only one title remains, the tag from the exclusive class is dropped
+        assert Title.objects.filter(pk__in=[dest_title.pk, merge_title.pk]).count() == 1
+        dest_title.refresh_from_db()
+        assert list(dest_title.tags.values_list("pk", flat=True)) == [tag_a.pk]
+        assert Title.objects.filter(pk=merge_title.pk).count() == 0, "merge_title is deleted"
 
 
 @pytest.mark.django_db

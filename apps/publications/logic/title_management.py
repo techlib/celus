@@ -533,12 +533,19 @@ def merge_titles(titles: List[Title], skip_ch_sync=False) -> (Title, Set[int]):
 
     :return: (remaining title, set of import batch ids modified by the merge)
     """
+    from tags.models import Tag
+
     dest, *to_remove = titles
     save = False
     # these import batches should be resynced with CH after the merge because AccessLogs inside
     # have been modified
     ibs_to_resync = set()
-    dest_tags = dest.tags.values_list("pk", flat=True)
+    dest_tags = list(dest.tags.values_list("pk", flat=True))
+    dest_exclusive_tag_class_ids = set(
+        Tag.objects.filter(pk__in=dest_tags, tag_class__exclusive=True).values_list(
+            "tag_class_id", flat=True
+        )
+    )
     for title in to_remove:
         for attr in ("issn", "eissn", "isbn", "doi"):
             if not getattr(dest, attr) and (update := getattr(title, attr)):
@@ -553,10 +560,22 @@ def merge_titles(titles: List[Title], skip_ch_sync=False) -> (Title, Set[int]):
         ibs_to_resync |= replace_title(title, dest)
 
         # update tags
-        for title2tag in title.titletag_set.all():
+        for title2tag in title.titletag_set.all().select_related("tag", "tag__tag_class"):
             if title2tag.tag_id not in dest_tags:
+                # Skip if this tag is from an exclusive class and dest already has
+                # a (different) tag from that class - cannot assign both
+                # We want to log this, so we do not filter it out silently
+                if title2tag.tag.tag_class_id in dest_exclusive_tag_class_ids:
+                    logger.info(
+                        "Skipping tag '%s' (exclusive class conflict) when merging titles",
+                        title2tag.tag,
+                    )
+                    continue
                 title2tag.target = dest
                 title2tag.save()
+                dest_tags.append(title2tag.tag_id)
+                if title2tag.tag.tag_class.exclusive:
+                    dest_exclusive_tag_class_ids.add(title2tag.tag.tag_class_id)
                 logger.debug("Reassigning tag '%s' before merging titles", title2tag.tag)
 
     logger.debug(
