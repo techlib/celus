@@ -1400,6 +1400,15 @@ class TestFlexibleDataSlicerPossibleDimensionValues:
         metric_data = slicer.get_possible_dimension_values("dim2", text_filter=search_text)
         assert metric_data["count"] == result_count
 
+    def test_get_possible_dimension_values_with_date_year_filter(self, flexible_slicer_test_data):
+        """
+        Tests that a year filter can be used to limit the output of `get_possible_dimension_values`
+        """
+        slicer = FlexibleDataSlicer(["platform"])
+        year_data = slicer.get_possible_dimension_values("date__year")
+        assert year_data["count"] == 2
+        assert {rec["date__year"] for rec in year_data["values"]} == {2019, 2020}
+
 
 @pytest.mark.django_db
 class TestFlexibleDataSlicerMultiIndex:

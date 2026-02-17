@@ -32,6 +32,7 @@ from django.db.models.functions import Coalesce, Concat, NullIf
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from hcube.api.models.aggregation import Sum as HSum
+from hcube.api.models.transforms import FuncMap
 from organizations.logic.queries import extend_query_filter
 from organizations.models import Organization
 from tags.models import Tag, TagClass
@@ -780,9 +781,11 @@ class FlexibleDataSlicer:
                 f"{dim}_id" if f"{dim}_id" in AccessLogCube._dimensions else dim
                 for dim in dimensions
             ]
+            query = AccessLogCube.query()
+            if "date__year" in dimensions:
+                query = query.transform(date__year=FuncMap("date", "toYear"))
             query = (
-                AccessLogCube.query()
-                .filter(**query_params)
+                query.filter(**query_params)
                 .group_by(*dims)
                 .aggregate(score=HSum("value"))
                 .order_by("-score")
