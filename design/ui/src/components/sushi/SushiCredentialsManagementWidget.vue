@@ -39,7 +39,7 @@ en:
   import_credentials_confirm_text_3: with the subject line
   import_credentials_confirm_text_4: You can contact us at the same e-mail if you have any questions or issues with the template.
   download_file: Download template file
-  set_last_harvestable_month: Set last harvestable month
+  set_last_harvestable_month: Set earliest harvestable month
   set_last_harvestable_month_tooltip: When you know that data for certain platforms is not available before a specific date, you can set this date here.
   last_harvestable_month_filter:
     all: All
@@ -96,7 +96,7 @@ cs:
   import_credentials_confirm_text_3: s předmětem
   import_credentials_confirm_text_4: Můžete nás kontaktovat na této e-mail adrese i pokud budete mít jakékoliv dotazy nebo problémy s tabulkou.
   download_file: stáhnout soubor
-  set_last_harvestable_month: Nastavit poslední stáhnutelný měsíc
+  set_last_harvestable_month: Nastavit nejdřívější stáhnutelný měsíc
   set_last_harvestable_month_tooltip: Pokud víte, že data pro určité platformy nejsou dostupná před určitým datem, můžete toto datum nastavit zde.
   last_harvestable_month_filter:
     all: Vše
@@ -1238,7 +1238,7 @@ export default {
           sortable: false,
         },
         {
-          title: this.$i18n.t("title_fields.last_harvestable_month"),
+          title: this.$i18n.t("sushi.state_desc.last_harvestable_month"),
           value: "last_harvestable_month",
           sortable: false,
         },

@@ -64,11 +64,10 @@ en:
   show_debug: Show debugging information
   sushi_debug_links: SUSHI debugging links
   no_report_selected: No report selected
-  last_harvestable_month: Last harvestable month
   last_harvestable_month_tt: |
     If you know that data is not available before a certain date, you can set this date here. CELUS will use this information
     and not try to harvest data before this date.
-  last_harvestable_month_tt_disabled: To select the last harvestable month, please choose at least one report type.
+  last_harvestable_month_tt_disabled: To select the earliest harvestable month, please choose at least one report type.
   auto_update_url_text_off: Set URL manually
   auto_update_url_text_on: URL will be set automatically based on platform metadata
   auto_update_url_hint: URL is automatically managed by CELUS based on the platform metadata
@@ -135,11 +134,10 @@ cs:
   show_debug: Zobrazit debug informace
   sushi_debug_links: Sushi debug odkazy
   no_report_selected: Nebyl vybrán žádný report
-  last_harvestable_month: Poslední stáhnutelný měsíc
   last_harvestable_month_tt: |
     Pokud víte, že data nejsou dostupná před určitým datem, můžete toto datum nastavit zde. CELUS bude tuto informaci používat a
     nebude se snažit data stáhnout před tímto datem.
-  last_harvestable_month_tt_disabled: Pro výběr posledního stáhnutelného měsíce vyberte alespoň jeden typ reportu.
+  last_harvestable_month_tt_disabled: Pro výběr nejdřívějšího stáhnutelného měsíce vyberte alespoň jeden typ reportu.
   auto_update_url_text_off: Nastavit URL ručně
   auto_update_url_text_on: URL bude nastavena automaticky z metadat platformy
   auto_update_url_hint: URL je automaticky spravována CELUSem na základě metadat platformy

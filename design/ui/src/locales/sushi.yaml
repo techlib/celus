@@ -32,9 +32,9 @@ en:
       running: This harvest is currently running.
       deleted: Data was downloaded but deleted from the database afterwards.
       broken_sushi: The SUSHI credentials were marked as broken. Download is postponed until the credentials are fixed.
-      last_harvestable_month: Last harvestable month
-      last_harvestable_month_set_by_user: Last harvestable month was se by user.
-      last_harvestable_month_set_by_harvest: Last harvestable month was supplied by publisher in a SUSHI response.
+      last_harvestable_month: Earliest harvestable month
+      last_harvestable_month_set_by_user: Earliest harvestable month was set by user.
+      last_harvestable_month_set_by_harvest: Earliest harvestable month was supplied by publisher in a SUSHI response.
       waiting: Waiting for download - either planned for future or waiting for a free download slot.
       awaiting_import: Data was downloaded and is currently being imported into the database.
       import_failed: Data was downloaded but importing it into database failed.
@@ -131,9 +131,9 @@ cs:
       running: Toto stahování právě probíhá.
       deleted: Data byla stažena, ale později byla smazána z databáze.
       broken_sushi: Přihlašovací údaje pro SUSHI byly označeny jako nefunkční. Stahování bylo pozastaveno dokud nebudou přihlašovací údaje opraveny.
-      last_harvestable_month: Poslední stáhnutelný měsíc
-      last_harvestable_month_set_by_user: Nejstarší měsíc, který lze stáhnout, byl nastaven uživatelem.
-      last_harvestable_month_set_by_harvest: Nejstarší měsíc, který lze stáhnout, byl získán od vydavatele v SUSHI datech.
+      last_harvestable_month: Nejdřívější stáhnutelný měsíc
+      last_harvestable_month_set_by_user: Nejdřívější stáhnutelný měsíc byl nastaven uživatelem.
+      last_harvestable_month_set_by_harvest: Nejdřívější stáhnutelný měsíc byl získán od vydavatele v SUSHI datech.
       waiting: Čeká na stahování - buď bylo naplánováno na později nebo čeká ve frontě.
       awaiting_import: Data byla stažena a nyní jsou importována do databáze.
       import_failed: Data byla stažena, ale import dat do databáze selhal.

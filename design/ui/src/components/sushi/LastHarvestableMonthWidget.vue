@@ -4,7 +4,7 @@
 
 <i18n lang="yaml">
 en:
-  title: Set last harvestable month
+  title: Set earliest harvestable month
   desc: |
     If you know that data is not available before a certain date,
     you can set this date here. CELUS will use this information
@@ -67,9 +67,9 @@ cs:
 </template>
 
 <script>
-import { mapActions } from "vuex";
-import cancellation from "@/mixins/cancellation";
 import MonthEntry from "@/components/util/MonthEntry";
+import cancellation from "@/mixins/cancellation";
+import { mapActions } from "vuex";
 
 export default {
   name: "LastHarvestableMonthWidget",

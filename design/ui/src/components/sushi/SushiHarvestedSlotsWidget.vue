@@ -220,11 +220,11 @@ cs:
 </template>
 
 <script>
+import SushiReportIndicator from "@/components/sushi/SushiReportIndicator";
+import { monthsBetween, parseDateTime, ymDateFormat } from "@/libs/dates";
+import { counterVersionToStr } from "@/libs/sushi";
 import cancellation from "@/mixins/cancellation";
 import { mapActions } from "vuex";
-import { monthsBetween, parseDateTime, ymDateFormat } from "@/libs/dates";
-import SushiReportIndicator from "@/components/sushi/SushiReportIndicator";
-import { counterVersionToStr } from "@/libs/sushi";
 
 export default {
   name: "SushiHarvestedSlotsWidget",
@@ -299,7 +299,7 @@ export default {
               }
               // sushi not broken and there is some data present
               // we either leave the data as it is, or in reharvest mode
-              // we want to check the last harvestable month
+              // we want to check the earliest harvestable month
               if (this.reharvest) {
                 monthData[month] =
                   last_harvestable_month && last_harvestable_month > month
