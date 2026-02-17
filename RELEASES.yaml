@@ -1,3 +1,29 @@
+- version: 11.2.0
+  title:
+    en: Introducing CELUS Data Hub, ISSN-L support, and many other improvements in CELUS 11.2.0
+    cs: Představujeme CELUS Data Hub, podporu ISSN-L a mnoho dalších vylepšení v CELUSu 11.2.0
+  text:
+    en: |
+      - **Data Hub** - "Analytical database" has been upgraded from beta and renamed to "Data Hub".
+      - **Data continuity** between COUNTER 5 and COUNTER 5.1 from reporting has been added to the Data Hub.
+      - **ISSN-L support** - titles now have ISSN-L derived from its ISSNs which is automatically used for title matching.
+      - **Reporting improvements** - buttons for reset and save-as functionality, and many other improvements and bug fixes.
+      - **SUSHI management improvements** - links from SUSHI status to SUSHI management with platform and counter version filters
+      - **Specialized reports** - groups and coloring for related parts (e.g. IPEDS, ARL 2025), markdown support in report text, and an updated DBS (Deutsche Bibliotheksstatistik) report
+      - Many other improvements and bug fixes across the application
+    cs: |
+      - **Data Hub** - "Analytická databáze" byla povýšena z beta verze a přejmenována na "Data Hub".
+      - **Data continuity** mezi COUNTER 5 a COUNTER 5.1 z reportingu byla přidána do Data Hubu.
+      - **Podpora ISSN-L** - tituly nyní mají ISSN-L odvozený z jejich ISSN, které je automaticky použito pro vyhledávání shodných titulů.
+      - **Vylepšené reportování** - tlačítka reset a "uložit jako", mnoho dalších vylepšení a oprav chyb.
+      - **Vylepšená správa SUSHI** - odkazy ze stavu SUSHI do správy SUSHI s filtry platformy a verze COUNTER
+      - **Specializované reporty** - skupiny a barevné odlišení souvisejících částí (např. IPEDS, ARL 2025), podpora markdownu v textu reportu a aktualizovaný report DBS (Deutsche Bibliotheksstatistik)
+      - Mnoho dalších vylepšení a oprav chyb napříč aplikací
+  is_new_feature: TRUE
+  is_update: TRUE
+  is_bug_fix: TRUE
+  notify_users: TRUE
+
 - version: 11.1.0
   title:
     en: COUNTER 5.1 IR_M1 support for all platforms, improved IPEDS, and more in CELUS 11.1.0

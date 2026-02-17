@@ -5,6 +5,95 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [11.2.0] - 2026-02-23
+
+### Added
+
+#### Frontend
+
+- show virtual (merged) reports in Celus UI and make clickability of report names more obvious
+- add connection string to the Data Hub database connection information
+- show annotation text in tooltip on the title, shortened when too long
+- update the DBS (Deutsche Bibliotheksstatistik) special report
+- add save-as button for reports in FlexiTableEditor and fix unknown organizations in filter
+- add description text field to organization list
+- add reset button to report editor
+- create new report when 'create report' is clicked from reporting editor
+- reuse platform selector across the UI with better filtering
+- add links from SUSHI status to SUSHI management with platform and counter version filters
+- add button for link to support knowledge base
+- add groups to specialized reports to allow coloring of related parts; use it in IPEDS (2023–2025) and ARL 2025
+- add support for markdown in specialized reports text
+
+#### Backend
+
+- add year-of-publication numerical field and title/item proprietary IDs to Data Hub export
+- ensure Data Hub data stays in sync after column addition by forcing table re-creation and re-export
+- add API endpoint for listing item platforms
+- create views of merged report types when tables are exported to Clickhouse
+- add support for ISSN-L in both frontend and backend
+- add internal flag to Data Hub export tag table; remove unused in-line tag export from Data Hub export
+- make deleting SUSHI credentials more robust
+- show send_harvest_reports for individual user-organization records and harvesting report sending info for users
+- use IR51_M1 in IPEDS as intermediate fallback
+- add management command to verify and update Site hostname based on expected domain
+- add script to remove orphaned fetch attempts
+- add management command halve_celus
+- optimize sync_with_clickhouse when no filter is used and add better progress info
+- make remove_unused_titles much faster via optional temporary dropping of DB constraint; add better progress info
+- add support for date__year into clickhouse based get_possible_dimension_values
+- add `last_update` field to Data Hub tables
+
+### Changed
+
+#### Frontend
+
+- rename "Analytical database" to "Data Hub" and update corresponding texts
+- rename "last harvestable month" to "earliest harvestable month"
+- switch Data Hub sync to daily and update the text on the Data Hub page
+- update TagList and TagChip style
+- hide default table footer inCancelSimulationWidget
+
+#### Backend
+
+- sync routes with knowledge base using batch mode
+- remove ENABLE_ITEMS as it is always enabled
+- remove unused rest_framework.authtoken app and database model
+- suppress RemovedInDjango60Warning and RemovedInDjango61Warning (ordering argument) warnings
+- suppress skip_postgeneration_save warnings from factory boy
+- update database cleanup script to remove items
+- upgrade Django to 5.2.11 after security upgrade was released
+
+### Fixed
+
+#### Frontend
+
+- add info about proprietary IDs being used in tagging; refactor typography on tagging pages
+- fix SUSHI credentials verified status not being updated in UI after successful harvest
+- fix data loading for item and title detail pages when switching between platforms
+- fix tag and tag class actions visibility for consortial admins and users in TagList
+- fix report cancellation in reporting
+- fix display of date filter in reporting when coming from a chart
+- only remove help link when URL is changed (fixes disappearing help button on create report page)
+- center spinner on dashboard page
+- switch top ten multimedia dashboard from titles to items
+- fix: pagination showing -1 in SupportedNonCounterPlatformsList
+
+#### Backend
+
+- fix error when internal tag for a title is created for title with a long name - truncate the name
+- fix possible division by zero in Data Hub export
+- ensure stored Celery logs do not have status=null
+- ensure MDU is in state IMPORTING before attempting to import it in reprocess_mdu_task
+- do not be so restrictive when importing SUSHI credentials from XLSX file
+- slightly improve description for ARL 2025 report
+- fix export of tags into analytical Clickhouse - export user visible tags as well (not only admin visible)
+- fix CI test flakiness
+- use Unique_Title_Requests instead of Unique_Item_Requests for books in IPEDS
+- fix newer version of sentry-cli using different command to upload sourcemaps
+- fix tags from exclusive tag classes crashing title merging when merging titles with conflicting tags
+
+
 ## [11.1.0] - 2025-12-15
 
 ### Added
