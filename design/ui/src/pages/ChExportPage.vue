@@ -20,15 +20,17 @@ en:
     completed: Completed
     failed: Failed
   no_exports_found: Data Hub is not configured for this organization. Please contact us at {email} to have it set up.
+  no_exports_found_free: Data Hub is not configured for this organization. Please contact your CELUS administrator to have it set up.
   info_text: |
-    Data Hub is designed for users who want to analyze CELUS data independently.
+    Data Hub is an extra CELUS service designed for users who want to analyze CELUS data using external analytical tools.
   info_text_2: |
-    The data is exported regularly into a powerful dedicated analytical database {chLink} running on our infrastructure.
+    The data is synchronized daily into a powerful dedicated analytical database {chLink} running on CELUS infrastructure.
     It is a suitable source for ingestion into Power BI, Tableau, Superset, Metabase and other analytical tools.
+    It can be also queried directly using SQL.
   info_text_3: |
     You can learn more about this feature in our {link}.
   info_text_paid: |
-    {note} This is a paid feature (see {link} for details). Please contact us at {email} for more information.
+    {note} Data Hub is a paid CELUS extension (see {link} for details). Please contact us at {email} for more information.
   info_text_free: |
     Please contact your CELUS administrator to request access to the Data Hub.
   info_link_text: documentation
@@ -56,18 +58,20 @@ cs:
     completed: Dokončeno
     failed: Selhalo
   no_exports_found: Data Hub není pro tuto organizaci nastaven. Pokud jej chcete vyzkoušet, kontaktujte nás na {email}.
+  no_exports_found_free: Data Hub není pro tuto organizaci nastaven. Kontaktujte svého CELUS administrátora, pokud chcete Data Hub aktivovat.
   info_text: |
-    Data Hub je určen pro uživatele, kteří chtějí analyzovat data uložená v systému CELUS samostatně.
+    Data Hub je doplňková služba CELUS navržená pro uživatele, kteří chtějí analyzovat data uložená v systému CELUS pomocí externích analytických nástrojů.
   info_text_2: |
-    Data jsou exportována pravidelně do výkonné dedikované analytické databáze {chLink}, která běží na naší infrastruktuře.
+    Data jsou synchronizována denně do výkonné dedikované analytické databáze {chLink}, která běží na infrastruktuře CELUSu.
     Databázi lze propojit s nástroji jako Power BI, Tableau, Superset, Metabase a dalšími analytickými platformami.
+    Databázi lze také dotazovat přímo pomocí SQL.
   info_text_3: |
     Více informací o této funkci naleznete v naší {link}.
   info_link_text: dokumentaci
   info_text_paid: |
-    Jedná se o placenou funkci. Kontaktujte nás na {email} pro více informací.
+    {note} Data Hub je placené rozšíření CELUSu. Kontaktujte nás na {email} pro více informací.
   info_text_free: |
-    Kontaktujte nás na {email}, pokud chcete Data Hub používat.
+    Kontaktujte svého CELUS administrátora, pokud chcete Data Hub aktivovat.
 </i18n>
 
 <template>
@@ -85,8 +89,9 @@ cs:
                 href="https://clickhouse.com/"
                 target="_blank"
                 class="text-info active_link"
-                >Clickhouse</a
-              >
+                >Clickhouse
+                <v-icon size="x-small">fa fa-external-link-alt</v-icon>
+              </a>
             </template>
           </i18n-t>
           <i18n-t keypath="info_text_3" tag="p" class="mb-2">
@@ -97,6 +102,7 @@ cs:
                 class="text-info active_link"
               >
                 {{ $t("info_link_text") }}
+                <v-icon size="x-small">fa fa-external-link-alt</v-icon>
               </a>
             </template>
           </i18n-t>
@@ -119,19 +125,13 @@ cs:
                 class="text-info active_link"
               >
                 {{ $t("pricing_link_text") }}
+                <v-icon size="x-small">fa fa-external-link-alt</v-icon>
               </a>
             </template>
             <template #note>
               <v-icon size="x-small" color="info">fa fa-info-circle</v-icon>
             </template>
           </i18n-t>
-
-          <i18n-t
-            keypath="info_text_free"
-            v-else-if="!exports.length"
-            tag="p"
-            class="mt-2"
-          ></i18n-t>
         </v-alert>
 
         <v-card>
@@ -154,7 +154,28 @@ cs:
             </div>
             <div v-else class="text-center">
               <v-alert type="info" variant="tonal" class="ma-4">
-                {{ $t("no_exports_found", { email: contactEmail }) }}
+                <i18n-t
+                  keypath="no_exports_found"
+                  v-if="paidDataHub"
+                  tag="p"
+                  class="mb-2"
+                >
+                  <template #email>
+                    <a
+                      :href="`mailto:${contactEmail}`"
+                      class="text-info active_link"
+                    >
+                      {{ contactEmail }}
+                    </a>
+                  </template>
+                </i18n-t>
+                <i18n-t
+                  keypath="no_exports_found_free"
+                  v-else
+                  tag="p"
+                  class="mb-2"
+                >
+                </i18n-t>
               </v-alert>
             </div>
           </div>

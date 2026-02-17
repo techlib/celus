@@ -799,10 +799,9 @@ CLICKHOUSE_EXPORT_MANUAL_COOLDOWN_HOURS = config(
 PAID_DATA_HUB = config("PAID_DATA_HUB", default=False, cast=bool)
 
 if CLICKHOUSE_EXPORT_HOST:
-    CELERY_BEAT_SCHEDULE["weekly_export_to_ch"] = {
+    CELERY_BEAT_SCHEDULE["regular_export_to_data_hub"] = {
         "task": "ch_export.tasks.start_export_tasks",
-        "schedule": crontab(hour="2", minute=randmin(), day_of_week="6"),
-        "options": {"queue": "ch_export"},  # Separate queue
+        "schedule": crontab(hour="2", minute=randmin()),  # every day at 2:00-2:59
     }
 
 # we buffer logging messages in redis, so we can send them to clickhouse in batches
