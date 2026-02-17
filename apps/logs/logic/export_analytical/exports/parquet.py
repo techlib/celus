@@ -29,10 +29,6 @@ class ParquetExport(AnalyticalExportBackend):
     def _pre_export(self, cols):
         # Remember the exact column order for stable row writing
         self._cols = list(cols)
-        if self._has_yop:
-            yop_index = self._cols.index("yop")
-            self._cols.insert(yop_index + 1, "yop__number")
-
         # Create schema based on column types
         schema_fields = []
         for col in self._cols:

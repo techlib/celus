@@ -650,3 +650,59 @@ class TestRealAccessLogExportTaskExport:
         assert self.table_exists(exp.ch_database, "DR_merged")
         assert self.table_exists(exp.ch_database, "PR_merged")
         assert self.table_exists(exp.ch_database, "IR_M1_merged")
+
+    def test_merged_tables_include_yop_number_column(self, counter_report_types, organizations):
+        """TR_merged and other merged views that have yop dimension must include yop__number."""
+        exp = AccessLogExportFactory.create(organization=organizations[0])
+        export_batch = exp.create_batch(start_tasks=False)
+        for rt in exp.report_types():
+            task = AccessLogExportTask.objects.create(
+                batch=export_batch, report_type=rt, task_id=f"{rt.short_name}-1"
+            )
+            task.export_to_ch()
+            task.refresh_from_db()
+
+        # TR has yop dimension, so TR_merged view must have yop__number column
+        tr_merged_columns = ch_export_client.execute(
+            "SELECT name FROM system.columns WHERE database = %(db)s AND table = %(table)s",
+            {"db": exp.ch_database, "table": "TR_merged"},
+        )
+        column_names = [row[0] for row in tr_merged_columns]
+        assert "yop__number" in column_names, (
+            "TR_merged view must include yop__number column (same as TR/TR51 export tables)"
+        )
+        # Sanity: yop should appear before yop__number
+        assert "yop" in column_names
+        assert column_names.index("yop__number") == column_names.index("yop") + 1
+
+    def test_yop_converted_to_yop_number_in_export(self, tr51_mdu_with_data):
+        """
+        Data with non-empty yop must have yop__number correctly set to the numeric year
+        during chexport (e.g. yop='2022' -> yop__number=2022).
+        """
+        from logs.logic.export_analytical.exports.generic import yop_to_number
+
+        mdu = tr51_mdu_with_data
+        rt = mdu.report_type
+        organization = mdu.organization
+
+        exp = AccessLogExportFactory.create(organization=organization)
+        export_batch = exp.create_batch(start_tasks=False)
+        task = AccessLogExportTask.objects.create(
+            batch=export_batch, report_type=rt, task_id=f"{rt.short_name}-1"
+        )
+        task.export_to_ch()
+        task.refresh_from_db()
+        assert task.finished is not None
+
+        rows_with_yop = ch_export_client.execute(
+            f"SELECT yop, yop__number FROM {exp.ch_database}.{rt.short_name} WHERE yop != ''"
+        )
+        assert len(rows_with_yop) > 0, (
+            "Test data must contain at least one row with non-empty yop to verify conversion"
+        )
+        for yop_str, yop_number in rows_with_yop:
+            expected = yop_to_number(yop_str)
+            assert yop_number == expected, (
+                f"yop={yop_str!r} should convert to yop__number={expected}, got {yop_number}"
+            )

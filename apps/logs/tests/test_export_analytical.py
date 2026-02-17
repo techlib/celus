@@ -17,7 +17,7 @@ from logs.logic.export_analytical import (
     ParquetExport,
     convert_list_to_csv_row,
 )
-from logs.logic.export_analytical.exports.generic import AnalyticalExportBackend
+from logs.logic.export_analytical.exports.generic import yop_to_number
 from logs.models import AccessLog, ImportBatch
 from test_scenarios.basic import *  # noqa - fixtures
 
@@ -79,6 +79,7 @@ def tag_data():
         ("a1234b", 1234),
         ("1234a", 1234),
         ("a1234", 1234),
+        ("1896-1899", 1896),
         # Mixed text with more than 4 consecutive digits — invalid
         ("abc12345def", 0),
         ("12345a", 0),
@@ -91,7 +92,7 @@ def tag_data():
     ids=lambda val: repr(val),
 )
 def test_extract_yop_number(yop_str, expected):
-    assert AnalyticalExportBackend._extract_yop_number(yop_str) == expected
+    assert yop_to_number(yop_str) == expected
 
 
 def test_convert_list_to_csv_row():

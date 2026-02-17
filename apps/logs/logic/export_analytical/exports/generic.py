@@ -28,6 +28,26 @@ class Noop:
 Noop = Noop()
 
 
+def yop_to_number(yop_str: Optional[str]) -> int:
+    """Extract a numeric year from YOP string, or return 0 if invalid."""
+    if not yop_str:
+        return 0
+
+    stripped = yop_str.strip()
+    if not stripped:
+        return 0
+
+    if stripped.isdigit():
+        return int(stripped)
+
+    # Try to find exactly 4 consecutive digits
+    # See test_extract_yop_number for details
+    if match := re.search(r"(?<!\d)\d{4}(?!\d)", stripped):
+        return int(match.group())
+
+    return 0
+
+
 class AnalyticalExportBackend:
     NAME = "dummy"
 
@@ -73,6 +93,10 @@ class AnalyticalExportBackend:
     # Columns to append after dimensions
     APPEND_COLS = {"value": "value", "date": "date", "import_batch_id": "import_batch_id"}
 
+    # computed columns
+    COMPUTED_COLS = {"yop__number": {"derive_from": "yop", "fn": yop_to_number, "default": 0}}
+    _col_to_derived = {rec["derive_from"]: key for key, rec in COMPUTED_COLS.items()}
+
     # These columns will be taken out and placed after dimension columns
     DIM_BEFORE = ("value", "date", "import_batch_id")
 
@@ -116,38 +140,19 @@ class AnalyticalExportBackend:
                 else:
                     dim_name = "platform_in_counter_data"
             self.cols[f"dim{n + 1}"] = dim_name.lower()
+            # append computed columns that are derived from the dimension
+            if derived_col := self._col_to_derived.get(dim_name.lower()):
+                self.cols[derived_col] = derived_col
 
         # Add append columns at the end
         self.cols.update(self.APPEND_COLS)
-        # Track whether YOP column exists
-        self._has_yop = "yop" in self.cols.values()
+        self._cols_reverse = {v: k for k, v in self.cols.items()}
 
     def _pre_export(self, cols: Iterable[str]):
         pass
 
     def _export_row(self, row: Dict[str, Any]):
         pass
-
-    @staticmethod
-    def _extract_yop_number(yop_str: str) -> int:
-        """Extract a numeric year from YOP string, or return 0 if invalid."""
-        if not yop_str:
-            return 0
-
-        stripped = yop_str.strip()
-        if not stripped:
-            return 0
-
-        if stripped.isdigit():
-            return int(stripped)
-
-        # Try to find exactly 4 consecutive digits
-        # See test_extract_yop_number for details
-        match = re.search(r"(?<!\d)\d{4}(?!\d)", stripped)
-        if match:
-            return int(match.group())
-
-        return 0
 
     def get_dim_texts(self) -> Dict[str, Dict[int, str]]:
         dim_text_maps = {}
@@ -182,11 +187,15 @@ class AnalyticalExportBackend:
                 if k in self._tag_cols:
                     # tags will be dealt with separately later in the loop
                     continue
-                row_dict[target_k] = getattr(row, k)
+                if computed_def := self.COMPUTED_COLS.get(k):
+                    # the computed column is always present after the ``derived_from`` column
+                    # so we can use the value from `row_dict` to get the `derive_from` value.
+                    # then we apply the `fn` function to it
+                    row_dict[target_k] = computed_def["fn"](row_dict[computed_def["derive_from"]])
+                else:
+                    row_dict[target_k] = getattr(row, k)
                 if (dim_text_map := dim_text_maps.get(k)) and (val := row_dict[target_k]):
                     row_dict[target_k] = dim_text_map[val]
-                if self._has_yop and target_k == "yop":
-                    row_dict["yop__number"] = self._extract_yop_number(row_dict.get("yop", ""))
 
             self._export_row(row_dict)  # order
 
@@ -211,7 +220,9 @@ class AnalyticalExportBackend:
         return total_count
 
     def rows(self):
-        cols = [k for k in self.cols.keys() if not k.endswith("tags")]
+        cols = [
+            k for k in self.cols.keys() if not k.endswith("tags") and k not in self.COMPUTED_COLS
+        ]
         return (
             self._rows_clickhouse() if settings.CLICKHOUSE_QUERY_ACTIVE else self._rows_django(cols)
         )

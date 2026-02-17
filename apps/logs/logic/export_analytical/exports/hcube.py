@@ -275,14 +275,12 @@ class HCubeExport(AnalyticalExportBackend):
             dim: Dimension = getattr(self.cube, col)
             if isinstance(dim, Metric):
                 self._col_defaults.append(0)
+            elif computed_def := self.COMPUTED_COLS.get(col):
+                self._col_defaults.append(computed_def["default"])
             elif not dim.null:
                 self._col_defaults.append(dim.default)
             else:
                 self._col_defaults.append(None)
-
-        if self._has_yop:
-            self._col_names.append("yop__number")
-            self._col_defaults.append(0)  # Default value for computed yop__number
 
     def _get_dim_help_texts(self) -> Dict[str, str]:
         dim_help_texts: Dict[str, str] = {}

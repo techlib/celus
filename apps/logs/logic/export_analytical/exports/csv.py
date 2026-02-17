@@ -36,10 +36,6 @@ class CsvExport(AnalyticalExportBackend):
 
     def _pre_export(self, cols):
         self._cols = list(cols)
-        # Insert yop__number right after yop if it exists
-        if self._has_yop:
-            yop_index = self._cols.index("yop")
-            self._cols.insert(yop_index + 1, "yop__number")
         self._writer.writerow(self._cols)
 
     def _export_row(self, row: Dict[str, Any]):

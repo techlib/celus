@@ -66,6 +66,7 @@ class PostgresqlImport(DbImport):
         "internal_tags": "text[]",
         "organization_tags": "text[]",
         "platform_tags": "text[]",
+        "yop__number": "integer",
     }
 
     def generate_table(self, tb_name):
@@ -132,6 +133,7 @@ class ClickhouseImport(DbImport):
         "internal_tags": "Array(LowCardinality(String))",
         "organization_tags": "Array(LowCardinality(String))",
         "platform_tags": "Array(LowCardinality(String))",
+        "yop__number": "Int16",
     }
 
     def generate_table(self, tb_name):

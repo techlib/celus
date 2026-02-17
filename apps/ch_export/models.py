@@ -39,7 +39,7 @@ class MergableRTS(StrEnum):
     @classmethod
     def view_fields(self, rt1, rt2):
         def fields(rt):
-            aeb = AnalyticalExportBackend(report_type=rt1)
+            aeb = AnalyticalExportBackend(report_type=rt)
             return [sanitize_identifier(e) for e in aeb.cols.values()]
 
         fields1 = fields(rt1)
