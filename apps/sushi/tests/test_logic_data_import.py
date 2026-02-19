@@ -417,7 +417,7 @@ class TestLogicDataImportXLSX:
             type=DataSource.TYPE_KNOWLEDGEBASE, url=fake.url(), token=fake.uuid4()
         )
         name = fake.company()
-        name2 = name if name_is_identical else fake.company()
+        name2 = name if name_is_identical else name + "xx"
         PlatformFactory.create(source=ds_type_org, name_en=name, knowledgebase=knowledgebases[0])
         PlatformFactory.create(source=ds_type_kb, name_en=name2, knowledgebase=knowledgebases[0])
         records = [
