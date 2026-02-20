@@ -4,13 +4,17 @@ en:
     title: Database Connection Information
     host: Host
     port: Port
-    port_value: 9440 (TCP) or 8443 (HTTPS) - select the one that works for your client
+    port_value: 8443 (HTTPS, recommended) or 9440 (TCP) - select the one that works for your client
     database: Database
     username: Username
     password: Password
     tls: TLS/SSL
     tls_enabled: Required
     info: Use these credentials to connect to the ClickHouse database. TLS/SSL must be enabled. The password is a sensitive information - keep it secure and do not share it with unauthorized persons.
+    connection_string_tooltip: |
+      The connection string encodes the connection details in format suitable for use in some data analytics tools.
+      We display it for your convenience if you need it.
+    connection_string: Connection string
   password_modal:
     title: Password
     warning: This is your password for the database. Keep it secret and do not share it with unauthorized persons.
@@ -36,6 +40,10 @@ cs:
     tls: TLS/SSL
     tls_enabled: Povinné
     info: Použijte tyto přihlašovací údaje pro připojení k databázi ClickHouse. TLS/SSL musí být zapnuto. Heslo je citlivá informace - uchovávejte ho v bezpečí a nesdílejte ho s neoprávněnými osobami.
+    connection_string_tooltip: |
+      Connection string je kódování připojovacích údajů v formátu vhodném pro použití v některých analytických nástrojích.
+      Zobrazujeme ho pro váše pohodlí, pokud ho budete potřebovat.
+    connection_string: Připojovací řetězec
   password_modal:
     title: Heslo
     warning: Toto je vaše heslo pro databázi. Uchovávejte ho v tajnosti a nesdílejte ho s neoprávněnými osobami.
@@ -134,6 +142,30 @@ cs:
                 <v-icon start size="x-small">fa fa-lock</v-icon>
                 {{ $t("database_connection.tls_enabled") }}
               </v-chip>
+            </td>
+          </tr>
+          <tr>
+            <td class="text-subtitle-2 font-weight-medium">
+              <v-tooltip
+                location="bottom"
+                max-width="600px"
+                :text="$t('database_connection.connection_string_tooltip')"
+              >
+                <template #activator="{ props }">
+                  <span v-bind="props"
+                    >{{ $t("database_connection.connection_string") }}
+                    <v-icon size="x-small" color="grey"
+                      >fa fa-info-circle</v-icon
+                    >
+                  </span>
+                </template>
+              </v-tooltip>
+            </td>
+            <td>
+              <div class="d-flex align-center">
+                <span class="flex-grow-0">{{ connectionString }}</span>
+                <CopyToClipboardButton :value="connectionString" class="ml-2" />
+              </div>
             </td>
           </tr>
         </tbody>
@@ -269,6 +301,9 @@ export default {
       });
 
       return this.$t("export_available_in", { time: timeString });
+    },
+    connectionString() {
+      return `host=${this.clickhouseExportHost};port=8443;user=${this.exportObj.ch_database}`;
     },
   },
 
