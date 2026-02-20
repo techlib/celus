@@ -1,5 +1,7 @@
+import itertools
 import uuid
 from copy import deepcopy
+from datetime import date
 from unittest import mock
 
 import pytest
@@ -15,6 +17,7 @@ from core.tests.conftest import (  # noqa - fixtures
     master_user_identity,
     valid_identity,
 )
+from dateutil.relativedelta import relativedelta
 from django.core.management import call_command
 from django.db.models import Sum
 from django.urls import reverse
@@ -3563,8 +3566,13 @@ class TestItemViewSet:
         pl = PlatformFactory()
         org = OrganizationFactory()
         title = TitleFactory()
+        counts = itertools.count()
         items = ItemFactory.create_batch(
-            10, usage__platform=pl, usage__organization=org, usage__title=title
+            10,
+            usage__platform=pl,
+            usage__organization=org,
+            usage__title=title,
+            usage__date=(date(2025, 1, 1) + relativedelta(months=i) for i in counts),
         )
         # create some extra items that should not be in the response
         ItemFactory.create_batch(3, usage__platform=pl)

@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from random import random
 
 import factory
@@ -124,6 +125,9 @@ class ItemFactory(factory.django.DjangoModelFactory):
         organization = kwargs.get("organization") or OrganizationFactory()
         value = kwargs.get("value") or fake.random_int(min=1, max=1000)
         date = kwargs.get("date") or fake.date_this_century()
+        # Iterator can be passed in order to get unique dates
+        date = next(date) if isinstance(date, Iterator) else date
+        date = date or fake.date_this_century()
         metric = kwargs.get("metric") or MetricFactory()
         title = kwargs.get("title") or TitleFactory()
         al_count = kwargs.get("count", 1)
