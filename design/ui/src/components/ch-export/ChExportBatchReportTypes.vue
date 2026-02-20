@@ -100,7 +100,7 @@ cs:
           <v-tooltip location="bottom">
             <template #activator="{ props }">
               <v-chip
-                :href="describeTableUrl(task.report_type)"
+                :href="describeTableUrl(task.table)"
                 target="_blank"
                 color="primary"
                 class="me-1 mb-1"

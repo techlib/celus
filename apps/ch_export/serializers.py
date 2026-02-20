@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Optional
 
+from logs.logic.export_analytical.exports.hcube import sanitize_identifier
 from rest_framework import serializers
 
 from .models import AccessLogExport, AccessLogExportBatch, AccessLogExportTask
@@ -77,12 +78,14 @@ class AccessLogExportTaskSerializer(serializers.ModelSerializer):
     report_type = serializers.CharField(source="report_type.short_name", read_only=True)
     eta = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
+    table = serializers.SerializerMethodField()
 
     class Meta:
         model = AccessLogExportTask
         fields = [
             "id",
             "report_type",
+            "table",
             "started",
             "finished",
             "error",
@@ -107,6 +110,9 @@ class AccessLogExportTaskSerializer(serializers.ModelSerializer):
         if obj.started:
             return "running"
         return "pending"
+
+    def get_table(self, obj) -> str:
+        return sanitize_identifier(obj.report_type.short_name)
 
 
 class AccessLogExportBatchProgressSerializer(serializers.ModelSerializer):
