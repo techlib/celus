@@ -164,6 +164,49 @@ class TestSushiCredentialsViewSet:
         )
         assert resp.status_code == 404, "invalid page number"
 
+    def test_retrieve_keys(self, admin_client):
+        """
+        Test that the API returns the correct keys when retrieving a credentials object.
+        """
+        cr = CredentialsFactory()
+        resp = admin_client.get(reverse("sushi-credentials-detail", args=[cr.pk]))
+        assert resp.status_code == 200
+        assert set(resp.json().keys()) == {
+            "pk",
+            "title",
+            "organization",
+            "platform",
+            "enabled",
+            "url",
+            "counter_version",
+            "requestor_id",
+            "customer_id",
+            "http_username",
+            "http_password",
+            "api_key",
+            "extra_params",
+            "counter_reports_long",
+            "lock_level",
+            "locked",
+            "outside_consortium",
+            "broken",
+            "verified",
+            "same_global",
+            "same_in_org",
+            "auto_update_url",
+            "can_update",
+            "has_51_provider",
+            "any_broken",
+            "last_updated_by",
+            "last_updated",
+            "use_counter_reports_from_platform",
+            "last_harvestable_month",
+            "last_harvestable_month_user_id",
+            "last_harvestable_month_attempt_id",
+            "can_lock",
+            "locked_for_me",
+        }
+
     @pytest.mark.parametrize(
         "params,creds_indexes,consortial_installation",
         (

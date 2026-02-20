@@ -257,17 +257,18 @@ class SushiCredentialsViewSet(ModelViewSet):
         serializer = self.get_serializer(qs or [], many=True)
         return self.get_paginated_response(serializer.data)
 
-    @method_decorator(create_revision())
-    def update(self, request, *args, **kwargs):
-        reversion.set_comment("Updated through API")
-        super().update(request, *args, **kwargs)
+    def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
-
-        # Need to update verified status so it is up-to-date
         instance.verified = instance.is_verified
         self._post_process_queryset([instance])
         serializer = self.get_serializer(instance)
         return Response(serializer.data)
+
+    @method_decorator(create_revision())
+    def update(self, request, *args, **kwargs):
+        reversion.set_comment("Updated through API")
+        super().update(request, *args, **kwargs)
+        return self.retrieve(request, *args, **kwargs)
 
     @method_decorator(create_revision())
     def create(self, request, *args, **kwargs):
