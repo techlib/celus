@@ -37,7 +37,7 @@ def yop_to_number(yop_str: Optional[str]) -> int:
     if not stripped:
         return 0
 
-    if stripped.isdigit():
+    if stripped.isdigit() and len(stripped) <= 4:
         return int(stripped)
 
     # Try to find exactly 4 consecutive digits

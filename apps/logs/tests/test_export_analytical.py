@@ -69,10 +69,12 @@ def tag_data():
         ("2020", 2020),
         ("0001", 1),
         ("9999", 9999),
-        # any number — valid
+        # any 1-4 digit number — valid
         ("202", 202),
-        ("12345", 12345),
         ("1", 1),
+        # more than 4 digits — invalid
+        ("12345", 0),
+        ("123456789012", 0),
         # Non-numeric strings
         ("abc", 0),
         # Mixed text with exactly 4 digits embedded
