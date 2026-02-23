@@ -195,7 +195,7 @@ parts:
       - name: TR51 & TR
         formula: tr51_b1_items | tr_b1_items
 
-  - name: "184.1 - Vollanzeigen von digitalen Einzeldokumenten, darunter: Vollanzeigen aus kommerziell vertriebenen E-Books / Titel"
+  - name: "184.1 - Vollanzeigen aus kommerziell vertriebenen E-Books / Titel"
     explanation: |
       Hier soll die Zahl der Vollanzeigen von Artikeln/Kapiteln in lizenzierten kommerziell
       vertriebenen E-Books gezählt werden, die unter (113.1) erfasst sind. Für E-Books, die auf
@@ -213,7 +213,7 @@ parts:
       - name: TR51 & TR
         formula: tr51_b1_controlled_titles | tr_b1_controlled_titles
 
-  - name: "184.1 - Vollanzeigen von digitalen Einzeldokumenten, darunter: Vollanzeigen aus kommerziell vertriebenen E-Books / Items"
+  - name: "184.1 - Vollanzeigen aus kommerziell vertriebenen E-Books / Items"
     explanation: |
       Hier soll die Zahl der Vollanzeigen von Artikeln/Kapiteln in lizenzierten kommerziell
       vertriebenen E-Books gezählt werden, die unter (113.1) erfasst sind. Für E-Books, die auf
