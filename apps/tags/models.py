@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from functools import reduce
 from typing import BinaryIO, Callable, Dict, Iterable, List, Optional, Tuple, Type, Union
 
+from cachalot.api import cachalot_disabled
 from colorfield.fields import ColorField
 from core.models import REL_ORG_ADMIN, CreatedUpdatedMixin, User
 from core.validators import validate_mime_type_csv as validate_mime_type
@@ -811,6 +812,7 @@ class TaggingBatch(CreatedUpdatedMixin, models.Model):
         else:
             raise ValueError("We should never get here in imported state")
 
+    @cachalot_disabled(True)
     def compute_preflight(
         self,
         dump_file: Optional[BinaryIO] = None,
@@ -834,6 +836,7 @@ class TaggingBatch(CreatedUpdatedMixin, models.Model):
         total = self.file_row_count()
         tag_to_matched_lines = Counter()
         tag_to_unique_title_ids = defaultdict(set)
+
         for rec in reader.process_source(self.source_file, dump_file=dump_file):
             stats["row_count"] += 1
             unique_title_ids |= rec.title_ids
@@ -879,6 +882,7 @@ class TaggingBatch(CreatedUpdatedMixin, models.Model):
         if self.misses_tag_column:
             raise ValueError("The source file does not contain the `tag` column")
 
+    @cachalot_disabled(True)
     def do_preflight(
         self,
         title_id_formatter: Callable[[int], str] = str,
@@ -913,6 +917,7 @@ class TaggingBatch(CreatedUpdatedMixin, models.Model):
             self._last_preflights.insert(0, preflight)
         return preflight
 
+    @cachalot_disabled(True)
     def assign_tag(
         self,
         title_id_formatter: Callable[[int], str] = str,
