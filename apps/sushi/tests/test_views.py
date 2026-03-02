@@ -74,17 +74,27 @@ def list_credentials(organizations, platforms, counter_report_types):
             counter_version=5,
             last_harvestable_month=date(2025, 1, 1),
         ),
+        CredentialsFactory(
+            organization=organizations["branch"],
+            platform=platforms["standalone"],
+            enabled=True,
+            counter_version=5,
+            last_harvestable_month=None,
+        ),
     ]
     platforms["standalone"].knowledgebase = {"providers": [{"counter_version": 51}]}
     platforms["standalone"].save()
     CounterReportsToCredentialsFactory(
-        credentials=creds[3], counter_report=counter_report_types["tr51"], broken=BS.BROKEN_SUSHI
+        credentials=creds[3], counter_report=counter_report_types["tr51"], broken=None
     )
     CounterReportsToCredentialsFactory(
         credentials=creds[0], counter_report=counter_report_types["jr1"], broken=None
     )
     CounterReportsToCredentialsFactory(
         credentials=creds[1], counter_report=counter_report_types["pr"], broken=None
+    )
+    CounterReportsToCredentialsFactory(
+        credentials=creds[4], counter_report=counter_report_types["tr"], broken=BS.BROKEN_SUSHI
     )
     creds[3].force_current_version_verified()
     SushiCredentials.objects.filter(pk__in=[creds[0].pk, creds[1].pk, creds[2].pk]).update(
@@ -210,20 +220,20 @@ class TestSushiCredentialsViewSet:
     @pytest.mark.parametrize(
         "params,creds_indexes,consortial_installation",
         (
-            ({}, {0, 1, 2, 3}, None),
+            ({}, {0, 1, 2, 3, 4}, None),
             ({"counter_version": 4}, {0}, None),
-            ({"counter_version": 5}, {1, 3}, None),
+            ({"counter_version": 5}, {1, 3, 4}, None),
             ({"counter_version": 51}, {2}, None),
             ({"organization": "standalone"}, {0, 1, 3}, None),
-            ({"organization": "branch"}, {2}, None),
-            ({"platform": "standalone"}, {0, 3}, None),
+            ({"organization": "branch"}, {2, 4}, None),
+            ({"platform": "standalone"}, {0, 3, 4}, None),
             ({"platform": "branch"}, {1, 2}, None),
             ({"last_harvestable_month": True}, {0, 1, 3}, None),
-            ({"last_harvestable_month": False}, {2}, None),
-            ({"enabled": True}, {0, 3}, None),
+            ({"last_harvestable_month": False}, {2, 4}, None),
+            ({"enabled": True}, {0, 3, 4}, None),
             ({"enabled": False}, {1, 2}, None),
-            ({"potential_issues": "broken"}, {0, 3}, None),
-            ({"potential_issues": "not_validated"}, {0, 1, 2}, None),
+            ({"potential_issues": "broken"}, {0, 4}, None),
+            ({"potential_issues": "not_validated"}, {0, 1, 2, 4}, None),
             ({"potential_issues": "can_update"}, {1, 3}, None),
             ({"potential_issues": "can_update_verified"}, {3}, None),
             ({"potential_issues": "duplicated"}, {0, 1, 2}, True),
@@ -292,12 +302,12 @@ class TestSushiCredentialsViewSet:
             platforms["standalone"].pk,
             platforms["branch"].pk,
         }, "list platforms in paginator"
-        assert len(resp.data["results"]) == 4
-        assert resp.data["count"] == 4
+        assert len(resp.data["results"]) == 5
+        assert resp.data["count"] == 5
         assert resp.data["inactive_count"] == 2
         assert resp.data["broken_count"] == 1
         assert resp.data["broken_report_count"] == 1
-        assert resp.data["report_count"] == 3
+        assert resp.data["report_count"] == 4
         assert resp.data["report_from_broken_credentials_count"] == 1
         assert resp.data["report_from_inactive_credentials_count"] == 1
 
@@ -310,12 +320,12 @@ class TestSushiCredentialsViewSet:
             platforms["standalone"].pk,
             platforms["branch"].pk,
         }, "list platforms in paginator - platform filter doesn't affect that"
-        assert len(resp.data["results"]) == 2
-        assert resp.data["count"] == 2
+        assert len(resp.data["results"]) == 3
+        assert resp.data["count"] == 3
         assert resp.data["inactive_count"] == 0
         assert resp.data["broken_count"] == 1
         assert resp.data["broken_report_count"] == 1
-        assert resp.data["report_count"] == 2
+        assert resp.data["report_count"] == 3
         assert resp.data["report_from_broken_credentials_count"] == 1
         assert resp.data["report_from_inactive_credentials_count"] == 0
 

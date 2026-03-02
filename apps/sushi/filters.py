@@ -51,9 +51,9 @@ class CredentialsPotentialIssuesFilter(filters.BaseFilterBackend):
         elif pi == PotentialIssues.NOT_VALIDATED:
             queryset = queryset.annotate_verified().filter(verified=False)
         elif pi == PotentialIssues.CAN_UPDATE_VERIFIED:
-            queryset = queryset.filter(can_update=True, has_51_provider=True)
+            queryset = queryset.filter(can_update=True, has_51_provider=True, any_broken=False)
         elif pi == PotentialIssues.CAN_UPDATE:
-            queryset = queryset.filter(can_update=True)
+            queryset = queryset.filter(can_update=True, any_broken=False)
         elif pi == PotentialIssues.DUPLICATED:
             if settings.CONSORTIAL_INSTALLATION:
                 queryset = queryset.filter(Q(same_global__gt=1))
