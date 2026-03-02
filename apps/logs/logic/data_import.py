@@ -309,15 +309,15 @@ def wipe_empty_or_partial_import_batches(
 def prepare_titles(
     tm: TitleManager, records: Iterable[CounterRecord], stats: Counter
 ) -> List[Optional[int]]:
-    title_recs = [tm.counter_record_to_title_rec(rec) for rec in records]
+    title_recs = [tm.counter_record_to_title_rec(e) for e in records]
     tm.prefetch_titles(e for e in title_recs if e)
     res = [title_rec and tm.get_or_create(title_rec) for title_rec in title_recs]
     stats["warn missing title"] += sum(not e for e in res)
     return res
 
 
-def prepare_items(im, records: Iterable[CounterRecord], stats: Counter):
-    item_recs = [im.counter_record_to_item_rec(e) for e in records]
+def prepare_items(im, records: Iterable[CounterRecord], stats: Counter, report_type: ReportType):
+    item_recs = [im.counter_record_to_item_rec(e, report_type) for e in records]
     im.prefetch_items(e for e in item_recs if e)
     res = [item_rec and im.get_or_create(item_rec) for item_rec in item_recs]
     stats["warn missing item"] += sum(not e for e in res)
@@ -417,7 +417,7 @@ def _preprocess_counter_records(
         text_to_int_remaps[dim_text["dimension_id"]][dim_text["text"]] = dim_text
     log_memory("X-1.3")
     title_ids = prepare_titles(tm, records, stats)
-    item_ids = prepare_items(im, records, stats)
+    item_ids = prepare_items(im, records, stats, report_type)
     # prepare raw data to be inserted into the database
     dimensions = report_type.dimensions_sorted
     log_memory("X-1")

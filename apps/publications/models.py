@@ -270,6 +270,10 @@ class PubTypeMixin(models.Model):
     PUB_TYPE_PLATFORM = "P"
     PUB_TYPE_REPOSITORY_ITEM = "I"
     PUB_TYPE_THESIS_OR_DISSERTATION = "H"
+    PUB_TYPE_AUDIOVISUAL = "AV"
+    PUB_TYPE_IMAGE = "IM"
+    PUB_TYPE_INTERACTIVE_RESOURCE = "IR"
+    PUB_TYPE_SOUND = "SN"
 
     PUB_TYPE_CHOICES = (
         (PUB_TYPE_BOOK, _("Book")),
@@ -286,6 +290,10 @@ class PubTypeMixin(models.Model):
         (PUB_TYPE_PLATFORM, _("Platform")),
         (PUB_TYPE_REPOSITORY_ITEM, _("Repository item")),
         (PUB_TYPE_THESIS_OR_DISSERTATION, _("Thesis or dissertation")),
+        (PUB_TYPE_AUDIOVISUAL, _("Audiovisual")),
+        (PUB_TYPE_IMAGE, _("Image")),
+        (PUB_TYPE_INTERACTIVE_RESOURCE, _("Interactive resource")),
+        (PUB_TYPE_SOUND, _("Sound")),
     )
     PUB_TYPE_MAP = dict(PUB_TYPE_CHOICES)
 
@@ -303,10 +311,14 @@ class PubTypeMixin(models.Model):
         "platform": PUB_TYPE_PLATFORM,
         "repository_item": PUB_TYPE_REPOSITORY_ITEM,
         "thesis_or_dissertation": PUB_TYPE_THESIS_OR_DISSERTATION,
+        "audiovisual": PUB_TYPE_AUDIOVISUAL,
+        "image": PUB_TYPE_IMAGE,
+        "interactive_resource": PUB_TYPE_INTERACTIVE_RESOURCE,
+        "sound": PUB_TYPE_SOUND,
     }
 
     pub_type = models.CharField(
-        max_length=1,
+        max_length=2,
         choices=PUB_TYPE_CHOICES,
         default=PUB_TYPE_UNKNOWN,
         verbose_name="Publication type",

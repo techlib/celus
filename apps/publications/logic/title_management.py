@@ -405,10 +405,6 @@ class TitleManager:
                 pub_type = Title.PUB_TYPE_BOOK
         return pub_type
 
-    def get_or_create_from_counter_record(self, record: CounterRecord) -> int:
-        title_rec = self.counter_record_to_title_rec(record)
-        return self.get_or_create(title_rec)
-
     @classmethod
     def resolve_unknown_title_pub_types_in_db(cls):
         """

@@ -466,3 +466,35 @@ class TestTitleManager:
         for key in ["issn", "eissn", "isbn", "doi", "proprietary_ids", "uri"]:
             if key not in attrs:
                 assert not getattr(title_rec, key), "unset attribute should be empty"
+
+    @pytest.mark.parametrize(
+        "data_type,expected_pub_type",
+        [
+            ("Journal", Title.PUB_TYPE_JOURNAL),
+            ("Book", Title.PUB_TYPE_BOOK),
+            ("Database", Title.PUB_TYPE_DATABASE),
+            ("Other", Title.PUB_TYPE_OTHER),
+            ("Report", Title.PUB_TYPE_REPORT),
+            ("Newspaper_or_Newsletter", Title.PUB_TYPE_NEWSPAPER),
+            ("Multimedia", Title.PUB_TYPE_MULTIMEDIA),
+            ("Article", Title.PUB_TYPE_ARTICLE),
+            ("Book_Segment", Title.PUB_TYPE_BOOK_SEGMENT),
+            ("Dataset", Title.PUB_TYPE_DATASET),
+            ("Platform", Title.PUB_TYPE_PLATFORM),
+            ("Repository_Item", Title.PUB_TYPE_REPOSITORY_ITEM),
+            ("Thesis_or_Dissertation", Title.PUB_TYPE_THESIS_OR_DISSERTATION),
+            ("Audiovisual", Title.PUB_TYPE_AUDIOVISUAL),
+            ("Image", Title.PUB_TYPE_IMAGE),
+            ("Interactive_Resource", Title.PUB_TYPE_INTERACTIVE_RESOURCE),
+            ("Sound", Title.PUB_TYPE_SOUND),
+            (None, Title.PUB_TYPE_JOURNAL),  # issn => journal
+        ],
+    )
+    def test_counter_record_to_item_rec_with_data_types(self, data_type, expected_pub_type):
+        cr = CounterRecordFactory.create(
+            title_ids={"Print_ISSN": "1111-2222"},
+            dimension_data={"Data_Type": data_type} if data_type else {},
+        )
+        tm = TitleManager()
+        title_rec = tm.counter_record_to_title_rec(cr)
+        assert title_rec.pub_type == expected_pub_type

@@ -10,6 +10,7 @@ from core.logic.dates import parse_date
 from django.contrib.postgres.expressions import ArraySubquery
 from django.db.models import OuterRef
 from django.db.models.functions import Lower
+from logs.models import ReportType
 
 from publications import models
 
@@ -374,20 +375,24 @@ class ItemManager:
         return TitleManager.normalize_title(name)
 
     @classmethod
-    def deduce_pub_type(cls, eissn, isbn, issn, record):
+    def deduce_pub_type(cls, eissn, isbn, issn, record, report_type: ReportType):
         pub_type = Item.PUB_TYPE_UNKNOWN
         if "Data_Type" in record.dimension_data:
             data_type = record.dimension_data["Data_Type"]
             pub_type = Item.data_type_to_pub_type(data_type)
         if pub_type == Item.PUB_TYPE_UNKNOWN:
-            # we try harder - based on isbn, issn, etc.
-            if (issn or eissn) and not isbn:
+            # we try harder - based on report type, isbn, issn, etc.
+            if report_type.short_name == "IR_M1":
+                pub_type = Item.PUB_TYPE_MULTIMEDIA
+            elif (issn or eissn) and not isbn:
                 pub_type = Item.PUB_TYPE_ARTICLE
             elif isbn and not (issn or eissn):
                 pub_type = Item.PUB_TYPE_BOOK_SEGMENT
         return pub_type
 
-    def counter_record_to_item_rec(self, record: CounterRecord) -> Optional[ItemRec]:
+    def counter_record_to_item_rec(
+        self, record: CounterRecord, report_type: ReportType
+    ) -> Optional[ItemRec]:
         # short-circuit if there is no item
         if not record.item:
             return None
@@ -396,7 +401,11 @@ class ItemManager:
             return item_rec
 
         pub_type = self.deduce_pub_type(
-            record.item_ids.Online_ISSN, record.item_ids.ISBN, record.item_ids.Print_ISSN, record
+            record.item_ids.Online_ISSN,
+            record.item_ids.ISBN,
+            record.item_ids.Print_ISSN,
+            record,
+            report_type,
         )
         item = ItemRec.from_counter_record(record, pub_type=pub_type)
         self._counter_rec_to_item_rec_cache[cache_key] = item

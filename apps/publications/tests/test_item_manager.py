@@ -2,7 +2,7 @@ from collections import Counter
 
 import pytest
 from celus_nigiri.record import Author as NigiriAuthor
-from logs.fake_data import CounterRecordFactory
+from logs.fake_data import CounterRecordFactory, ReportTypeFactory
 
 from publications.logic.item_management import ItemManager, ItemRec
 from publications.logic.validation import normalize_isbn, normalize_title
@@ -567,9 +567,63 @@ class TestItemManager:
     def test_counter_record_to_item_rec(self, ids, attrs):
         cr = CounterRecordFactory.create(item_ids=ids)
         im = ItemManager()
-        item_rec = im.counter_record_to_item_rec(cr)
+        report_type = ReportTypeFactory(short_name="IR")
+        item_rec = im.counter_record_to_item_rec(cr, report_type)
         for key, value in attrs.items():
             assert getattr(item_rec, key) == value
         for key in ["issn", "eissn", "isbn", "doi", "proprietary_ids", "uris"]:
             if key not in attrs:
                 assert not getattr(item_rec, key), "unset attribute should be empty"
+
+    @pytest.mark.parametrize(
+        "report_name,data_type,expected_pub_type",
+        [
+            ("IR51_M1", "Journal", Item.PUB_TYPE_JOURNAL),
+            ("IR51_M1", "Book", Item.PUB_TYPE_BOOK),
+            ("IR51_M1", "Database", Item.PUB_TYPE_DATABASE),
+            ("IR51_M1", "Other", Item.PUB_TYPE_OTHER),
+            ("IR51_M1", "Report", Item.PUB_TYPE_REPORT),
+            ("IR51_M1", "Newspaper_or_Newsletter", Item.PUB_TYPE_NEWSPAPER),
+            ("IR51_M1", "Multimedia", Item.PUB_TYPE_MULTIMEDIA),
+            ("IR51_M1", "Article", Item.PUB_TYPE_ARTICLE),
+            ("IR51_M1", "Book_Segment", Item.PUB_TYPE_BOOK_SEGMENT),
+            ("IR51_M1", "Dataset", Item.PUB_TYPE_DATASET),
+            ("IR51_M1", "Platform", Item.PUB_TYPE_PLATFORM),
+            ("IR51_M1", "Repository_Item", Item.PUB_TYPE_REPOSITORY_ITEM),
+            ("IR51_M1", "Thesis_or_Dissertation", Item.PUB_TYPE_THESIS_OR_DISSERTATION),
+            ("IR51_M1", "Audiovisual", Item.PUB_TYPE_AUDIOVISUAL),
+            ("IR51_M1", "Image", Item.PUB_TYPE_IMAGE),
+            ("IR51_M1", "Interactive_Resource", Item.PUB_TYPE_INTERACTIVE_RESOURCE),
+            ("IR51_M1", "Sound", Item.PUB_TYPE_SOUND),
+            ("IR51_M1", None, Item.PUB_TYPE_ARTICLE),  # has issn => article
+            ("IR_M1", "Journal", Item.PUB_TYPE_JOURNAL),
+            ("IR_M1", "Book", Item.PUB_TYPE_BOOK),
+            ("IR_M1", "Database", Item.PUB_TYPE_DATABASE),
+            ("IR_M1", "Other", Item.PUB_TYPE_OTHER),
+            ("IR_M1", "Report", Item.PUB_TYPE_REPORT),
+            ("IR_M1", "Newspaper_or_Newsletter", Item.PUB_TYPE_NEWSPAPER),
+            ("IR_M1", "Multimedia", Item.PUB_TYPE_MULTIMEDIA),
+            ("IR_M1", "Article", Item.PUB_TYPE_ARTICLE),
+            ("IR_M1", "Book_Segment", Item.PUB_TYPE_BOOK_SEGMENT),
+            ("IR_M1", "Dataset", Item.PUB_TYPE_DATASET),
+            ("IR_M1", "Platform", Item.PUB_TYPE_PLATFORM),
+            ("IR_M1", "Repository_Item", Item.PUB_TYPE_REPOSITORY_ITEM),
+            ("IR_M1", "Thesis_or_Dissertation", Item.PUB_TYPE_THESIS_OR_DISSERTATION),
+            ("IR_M1", "Audiovisual", Item.PUB_TYPE_AUDIOVISUAL),
+            ("IR_M1", "Image", Item.PUB_TYPE_IMAGE),
+            ("IR_M1", "Interactive_Resource", Item.PUB_TYPE_INTERACTIVE_RESOURCE),
+            ("IR_M1", "Sound", Item.PUB_TYPE_SOUND),
+            ("IR_M1", None, Item.PUB_TYPE_MULTIMEDIA),
+        ],
+    )
+    def test_counter_record_to_item_rec_with_data_types(
+        self, report_name, data_type, expected_pub_type
+    ):
+        cr = CounterRecordFactory.create(
+            item_ids={"Print_ISSN": "1111-2222"},
+            dimension_data={"Data_Type": data_type} if data_type else {},
+        )
+        im = ItemManager()
+        report_type = ReportTypeFactory(short_name=report_name)
+        item_rec = im.counter_record_to_item_rec(cr, report_type)
+        assert item_rec.pub_type == expected_pub_type
