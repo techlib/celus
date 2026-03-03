@@ -5,12 +5,13 @@ generalInfo: |
 position: 65
 dataSources:
   # for question 180
-  - id: pr
-    reportType: PR
-    metric: Unique_Item_Investigations
   - id: pr51
     reportType: PR51
     metric: Unique_Item_Investigations
+  - id: pr
+    reportType: PR
+    metric: Unique_Item_Investigations
+    fallbackFor: pr51
 
   # for question 184
   - id: tr51_b1_titles
