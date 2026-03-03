@@ -664,8 +664,9 @@ class FlexibleDataExporter(ABC):
         skip = 0
         for explicit, remapped, _model, dim_name in self.primary_dim_metadata:
             skip += 1  # Main column for this dimension
-            if remapped and not explicit:
+            if remapped and not explicit and not self.slicer.tag_roll_up:
                 # Add extra columns (e.g., ISSN, EISSN, ISBN for title)
+                # Skip when tag_roll_up is True since write_qs_to_output also skips them
                 remap_keys = self.object_remapped_dims.get(dim_name, {}).get("columns", ["name"])
                 skip += len(remap_keys) - 1  # -1 because first is main column
 

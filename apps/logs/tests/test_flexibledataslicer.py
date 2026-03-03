@@ -2576,3 +2576,25 @@ class TestFlexibleDataExcelExporter:
             assert workbook.sheetnames == ["metadata", "report", "Chart - report"]
         else:
             assert workbook.sheetnames == ["metadata", "report"]
+
+    def test_include_charts_trend_mode_with_tag_roll_up(self, flexible_slicer_test_data_with_tags):
+        """
+        Regression test: exporting with charts enabled, trend_mode=True and tag_roll_up=True
+        used to raise EmptyChartSeries because sum_row_skip_cols() incorrectly counted remap
+        columns (ISSN, EISSN, etc.) for the target dimension even though write_qs_to_output()
+        skips them when tag_roll_up=True, causing the chart series range to be empty.
+        """
+        slicer = FlexibleDataSlicer(
+            ["target"],
+            tag_roll_up=True,
+            trend_mode=True,
+            base_subset_filters=[DateDimensionFilter("date", "2019-12-01", "2019-12-31")],
+            compared_subset_filters=[DateDimensionFilter("date", "2020-01-01", "2020-03-31")],
+        )
+        exporter = FlexibleDataExcelExporter(slicer, include_tags=False, include_charts=True)
+        out = BytesIO()
+        # Should not raise xlsxwriter.exceptions.EmptyChartSeries
+        exporter.stream_data_to_sink(out)
+        out.seek(0)
+        workbook = openpyxl.load_workbook(out)
+        assert "Chart - report" in workbook.sheetnames
