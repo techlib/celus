@@ -170,6 +170,30 @@ export default {
   },
 
   methods: {
+    getSelectedTagObjects() {
+      // this.modelValue may be an object if `singleTag` is true, otherwise it is an Array
+      const selectedValues = Array.isArray(this.modelValue)
+        ? this.modelValue
+        : this.modelValue == null
+          ? []
+          : [this.modelValue];
+
+      const selectedObjects = selectedValues
+        .map((selectedValue) => {
+          if (typeof selectedValue === "object") {
+            return selectedValue;
+          }
+          return this.tags.find((tag) => tag.pk === Number(selectedValue));
+        })
+        .filter(Boolean);
+
+      return Array.isArray(this.modelValue)
+        ? selectedObjects
+        : selectedObjects[0] || null;
+    },
+    emitSelectedTagObjects() {
+      this.$emit("update:selectedTagObjects", this.getSelectedTagObjects());
+    },
     async fetchTags() {
       this.loading = true;
       this.tags = [];
@@ -182,6 +206,7 @@ export default {
       if (!reply.error) {
         this.tags = reply.response.data;
       }
+      this.emitSelectedTagObjects();
     },
     unselect(itemId) {
       this.selectedTags = this.selectedTags.filter((item) => item !== itemId);
@@ -201,11 +226,21 @@ export default {
       // we want to add it to the end so that it is visible right up from
       // the button for adding new tags
       this.tags.push(newTag);
+      this.emitSelectedTagObjects();
     },
   },
 
   mounted() {
     this.fetchTags();
+  },
+
+  watch: {
+    modelValue: {
+      handler() {
+        this.emitSelectedTagObjects();
+      },
+      immediate: true,
+    },
   },
 };
 </script>

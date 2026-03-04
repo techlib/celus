@@ -223,11 +223,11 @@ cs:
           </v-col>
           <v-col cols="4" md="2" style="min-width: 165px">
             <AccessLevelSelector
-              ref="accessLevel"
-              :owner-organization="ownerOrganization"
+              :organization="ownerOrganization"
               :disabled="readOnly"
               :model-value="accessLevel"
               @update:modelValue="updateAccessLevel"
+              @update:organization="ownerOrganization = $event"
               @update:isValidOrg="accessLevelValid = $event"
               :createNew="true"
             ></AccessLevelSelector>
@@ -675,52 +675,14 @@ cs:
                         v-model="filterOrgsByTag"
                         :disabled="disableDimValuesSelectors || readOnly"
                       >
-                        <div v-if="showOrganizationDimValueSelector">
-                          <DimensionKeySelector
-                            :query-url="selectorBaseUrl"
-                            v-model="selectedOrganizations"
-                            dimension="organization"
-                            :translator="translators.organization"
-                            :disabled="disableDimValuesSelectors"
-                            :read-only="readOnly"
-                          ></DimensionKeySelector>
-                          <v-alert
-                            v-if="showPruneOrganizationWarning"
-                            type="warning"
-                            variant="outlined"
-                            class="mt-2"
-                          >
-                            <template #title>
-                              <span class="text-body-2 font-weight-bold">
-                                {{ $t("warnings.organization_filter_pruned") }}
-                              </span>
-                            </template>
-                            {{
-                              $t("warnings.organization_filter_pruned_detail")
-                            }}
-                          </v-alert>
-                        </div>
-                        <v-alert
-                          v-else
-                          type="warning"
-                          variant="outlined"
-                          class="mt-2"
-                        >
-                          <template #title>
-                            <span class="text-body-2 font-weight-bold">
-                              {{
-                                $t(
-                                  "warnings.saved_without_current_organization",
-                                )
-                              }}
-                            </span>
-                          </template>
-                          {{
-                            $t(
-                              "warnings.saved_without_current_organization_detail",
-                            )
-                          }}
-                        </v-alert>
+                        <DimensionKeySelector
+                          :query-url="selectorBaseUrl"
+                          v-model="selectedOrganizations"
+                          dimension="organization"
+                          :translator="translators.organization"
+                          :disabled="disableDimValuesSelectors"
+                          :read-only="readOnly"
+                        ></DimensionKeySelector>
                         <template #alt_content>
                           <TagSelector
                             scope="organization"
@@ -757,6 +719,9 @@ cs:
                           <TagSelector
                             scope="platform"
                             v-model="selectedPlatformTags"
+                            @update:selectedTagObjects="
+                              selectedPlatformTagObjects = $event
+                            "
                             :disabled="disableDimValuesSelectors || readOnly"
                             :label="$t('platform_tags')"
                             dont-check-exclusive
@@ -781,6 +746,9 @@ cs:
                         <TagSelector
                           scope="title"
                           v-model="selectedTitleTags"
+                          @update:selectedTagObjects="
+                            selectedTitleTagObjects = $event
+                          "
                           :disabled="disableDimValuesSelectors || readOnly"
                           :label="$t('title_tags')"
                           :tooltip="$t('title_tags_tt')"
@@ -951,6 +919,18 @@ cs:
             </v-alert>
           </v-col>
         </v-row>
+        <v-row>
+          <v-alert
+            type="warning"
+            variant="outlined"
+            class="mx-3 my-2"
+            v-if="reportPk && accessLevel === 'sys' && disabledSaveButton"
+          >
+            <span>
+              {{ $t("warnings.saved_with_tags") }}
+            </span>
+          </v-alert>
+        </v-row>
         <v-row :class="{ 'mt-4': collapsed }">
           <v-col v-if="!reportRunning" cols="auto">
             <v-tooltip location="bottom">
@@ -959,8 +939,7 @@ cs:
                   @click="runReport"
                   :disabled="
                     !(isFormActuallyValid && hasGroupBy && hasValidRows) ||
-                    reportRunning ||
-                    !showOrganizationDimValueSelector
+                    reportRunning
                   "
                   v-bind="props"
                   min-width="12rem"
@@ -1003,8 +982,7 @@ cs:
                 <v-btn
                   v-bind="props"
                   :disabled="
-                    !(isFormActuallyValid && hasGroupBy && hasValidRows) ||
-                    !showOrganizationDimValueSelector
+                    !(isFormActuallyValid && hasGroupBy && hasValidRows)
                   "
                   color="defaultButton"
                 >
@@ -1121,7 +1099,9 @@ cs:
               @click="wantsSave ? saveReport() : (showNameEditDialog = true)"
               color="primary"
               :disabled="
-                !(isFormActuallyValid && hasGroupBy) || !accessLevelValid
+                !(isFormActuallyValid && hasGroupBy) ||
+                !accessLevelValid ||
+                (reportPk && disabledSaveButton)
               "
             >
               <v-icon class="mr-2" size="small">far fa-hdd</v-icon>
@@ -1135,12 +1115,13 @@ cs:
           :title="$t('name_the_report')"
           :name="reportPk ? reportName : ''"
           :description="reportPk ? reportDescription : ''"
-          :ownershipType="reportPk ? accessLevel : null"
+          :ownershipType="reportPk ? accessLevel : 'user'"
           :reportAccess="reportPk ? accessLevel : null"
           :createdOrg="reportPk ? ownerOrganization : selectedOrganizationId"
           :input-label="$t('labels.report_name')"
           :copyReport="!!reportPk"
-          :consortiumOrgFilter="filters.includes('organization')"
+          :consortiumOrgFilter="consortiumOrgFilter"
+          :disabledSaveButton="disabledSaveButton"
           @cancel="showNameEditDialog = false"
           @update="(data) => (reportPk ? saveAsReport(data) : firstSave(data))"
         ></ReportNamingWidget>
@@ -1183,6 +1164,7 @@ import {
 import { explicitDimensions } from "@/libs/dimensions";
 import { FlexiReport } from "@/libs/flexi-reports";
 import { fromBase64Object, toBase64JSON } from "@/libs/serialization";
+import { accessLevels } from "@/libs/tags";
 import cancellation from "@/mixins/cancellation";
 import { dimensionMixin } from "@/mixins/dimensions";
 import formRulesMixin from "@/mixins/formRulesMixin";
@@ -1344,9 +1326,8 @@ export default {
       showDescriptionDialog: false,
       newReportDescription: "",
       autoRun: false,
-      loadedReportHadOrganizationFilter: false,
-      showPruneOrganizationWarning: false,
-      storedOrganizations: null,
+      selectedTitleTagObjects: [],
+      selectedPlatformTagObjects: [],
     };
   },
 
@@ -1404,6 +1385,30 @@ export default {
     readOnly() {
       return !this.canEdit;
     },
+    // only block save if selected tags or tag classes are not consortium-compatible.
+    disabledSaveButton() {
+      return Boolean(
+        this.accessLevel === "sys" &&
+          ((this.appliedFilters?.tag__platform?.length &&
+            !this.hasConsortiumCompatibleTagVisibility(
+              this.selectedPlatformTagObjects,
+            )) ||
+            (this.appliedFilters?.tag__target?.length &&
+              !this.hasConsortiumCompatibleTagVisibility(
+                this.selectedTitleTagObjects,
+              )) ||
+            (this.appliedFilters?.tag_class__target?.length &&
+              !this.hasConsortiumCompatibleTagClassVisibility(
+                this.selectedTitleTagClass,
+              ))),
+      );
+    },
+    consortiumOrgFilter() {
+      return Boolean(
+        this.appliedFilters?.organization?.length ||
+          this.appliedFilters?.tag__organization?.length,
+      );
+    },
     possibleRows() {
       let base = [...this.dimensions, ...this.explicitDims];
       if (this.trendMode) {
@@ -1416,21 +1421,6 @@ export default {
       return base.filter((d) => this.isValidDim(d.id));
     },
 
-    showOrganizationDimValueSelector() {
-      if (!this.reportPk) {
-        return true;
-      }
-      if (!this.loadedReportHadOrganizationFilter) {
-        return true;
-      }
-      if (!this.organizations || !Object.keys(this.organizations).length) {
-        return true;
-      }
-      const validSelected = this.selectedOrganizations.filter(
-        (pk) => !!this.organizations[pk],
-      );
-      return validSelected.length > 0;
-    },
     possibleSplits() {
       // when merging report types, we cannot split by report type
       const mergingReportTypes =
@@ -2033,12 +2023,6 @@ export default {
     },
     loadSettings(settings) {
       let config = settings.config;
-      this.loadedReportHadOrganizationFilter = !!(
-        config.filters &&
-        config.filters.some((f) => f.dimension === "organization")
-      );
-      this.showPruneOrganizationWarning = false;
-      this.storedOrganizations = null;
       // Handle both old primary_dimension and new primary_dimensions for backward compatibility
       if (config.primary_dimensions) {
         this.rows = config.primary_dimensions;
@@ -2102,11 +2086,6 @@ export default {
           } else if (configToAttr.has(filter.dimension)) {
             this[configToAttr.get(filter.dimension)] = filter.values;
             this.filters.push(filter.dimension);
-            if (filter.dimension === "organization") {
-              this.storedOrganizations = Array.isArray(filter.values)
-                ? [...filter.values]
-                : [];
-            }
           } else if (filter.dimension.substring(0, 3) === "dim") {
             this.selectedDimValues[filter.dimension] = filter.values;
             this.filters.push(filter.dimension);
@@ -2170,9 +2149,52 @@ export default {
         }
       }
     },
-    updateAccessLevel({ owner, owner_organization }) {
-      this.owner = owner;
-      this.ownerOrganization = owner_organization;
+    // after refactoring AccessLevelSelector it receives only "user" | "org" | "sys" and translates that into owner / ownerOrganization locally.
+    updateAccessLevel(accessLevel) {
+      if (accessLevel === "user") {
+        this.owner = this.user.pk;
+        this.ownerOrganization = null;
+      } else if (accessLevel === "org") {
+        this.owner = null;
+        if (!this.ownerOrganization) {
+          this.ownerOrganization = this.selectedOrganizationId || null;
+        }
+      } else {
+        this.owner = null;
+        this.ownerOrganization = null;
+      }
+    },
+    // helpers for visibility checks:
+
+    // which tag visibilities are acceptable for consortium-level reports
+    isConsortiumCompatibleVisibility(accessLevel) {
+      return [accessLevels.EVERYBODY, accessLevels.CONS_ADMINS].includes(
+        accessLevel,
+      );
+    },
+    // if all selected tags have consortium-compatible can_see visibility.
+    hasConsortiumCompatibleTagVisibility(selectedTags) {
+      if (!selectedTags?.length) {
+        return true;
+      }
+
+      return selectedTags.every((selectedTag) =>
+        this.isConsortiumCompatibleVisibility(selectedTag.can_see),
+      );
+    },
+    // checks the visibility of the tag class.
+    hasConsortiumCompatibleTagClassVisibility(selectedTagClass) {
+      if (!selectedTagClass) {
+        return true;
+      }
+
+      if (typeof selectedTagClass !== "object") {
+        return false;
+      }
+
+      return this.isConsortiumCompatibleVisibility(
+        selectedTagClass.default_tag_can_see,
+      );
     },
     async fetchAccessibleTags() {
       if (this.tagRollUpPossible) {
@@ -2338,27 +2360,6 @@ export default {
         await this.fetchSettings();
       }
     },
-    pruneSelectedOrganizationsToKnown() {
-      if (!this.loadedReportHadOrganizationFilter) {
-        return;
-      }
-      if (!this.organizations || !Object.keys(this.organizations).length) {
-        return;
-      }
-      const pruned = this.selectedOrganizations.filter(
-        (pk) => !!this.organizations[pk],
-      );
-      if (!isEqual(pruned, this.selectedOrganizations)) {
-        const selectionCameFromStoredReport =
-          !!this.reportPk &&
-          Array.isArray(this.storedOrganizations) &&
-          isEqual(this.selectedOrganizations, this.storedOrganizations);
-        if (selectionCameFromStoredReport) {
-          this.showPruneOrganizationWarning = true;
-        }
-        this.selectedOrganizations = pruned;
-      }
-    },
   },
 
   async mounted() {
@@ -2433,18 +2434,6 @@ export default {
           }
         }
         this.fetchAccessibleTags();
-      },
-    },
-    organizations: {
-      deep: true,
-      handler() {
-        this.pruneSelectedOrganizationsToKnown();
-      },
-    },
-    selectedOrganizations: {
-      deep: true,
-      handler() {
-        this.pruneSelectedOrganizationsToKnown();
       },
     },
     splitBy() {

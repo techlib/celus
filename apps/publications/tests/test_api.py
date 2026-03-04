@@ -2804,6 +2804,18 @@ class TestGlobalPlatformsAPI:
         assert len(data) == len(pks)
         assert data == set(pks)
 
+    @pytest.mark.parametrize("client_key", ["user1", "admin1", "master_admin"])
+    def test_platfrom_list_filter_with_pks(self, clients, platforms, client_key):
+        """
+        Test that authenticated users can retrieve explicitly requested platforms via
+        `pks`, even if they are not in their accessible platforms.
+        """
+        pks = [platforms["standalone"].pk]
+        pks_str = ",".join(map(str, pks))
+        resp = clients[client_key].get(reverse("global-platforms-list"), {"pks": pks_str})
+        assert resp.status_code == 200
+        assert {rec["pk"] for rec in resp.json()} == set(pks)
+
 
 @pytest.fixture
 def accesslogs_with_interest(organizations, platforms, titles, report_type_nd, interest_rt):

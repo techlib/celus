@@ -21,13 +21,20 @@
           class="mt-2"
         ></v-textarea>
         <AccessLevelSelector
-          ref="accessLevel"
-          :model-value="ownershipType"
+          v-model="selectedOwnershipType"
+          v-model:organization="selectedOrganization"
           :copyReport="copyReport"
           :reportAccess="reportAccess"
           :createdOrg="createdOrg"
           :consortiumOrgFilter="consortiumOrgFilter"
         ></AccessLevelSelector>
+        <v-alert
+          v-if="disabledSaveButtonComputed"
+          type="warning"
+          variant="outlined"
+        >
+          {{ $t("warnings.saved_with_tags") }}
+        </v-alert>
       </v-card-text>
       <v-card-actions>
         <v-spacer></v-spacer>
@@ -37,7 +44,7 @@
         <v-btn
           type="submit"
           color="primary"
-          :disabled="!valid || loading"
+          :disabled="!valid || loading || disabledSaveButtonComputed"
           :loading="loading"
           variant="elevated"
           >{{ submitButtonText }}
@@ -50,6 +57,7 @@
 <script>
 import AccessLevelSelector from "@/components/reporting/AccessLevelSelector";
 import formRulesMixin from "@/mixins/formRulesMixin";
+import { mapState } from "vuex";
 
 export default {
   name: "ReportNamingWidget",
@@ -76,17 +84,21 @@ export default {
     },
     reportAccess: { type: String, required: false },
     createdOrg: { type: Number, required: false },
+    disabledSaveButton: { type: Boolean, required: false, default: false },
   },
-  emits: ["update", "cancel"],
+  emits: ["update", "cancel", "update:ownershipType"],
   data() {
     return {
       newTitle: this.name,
       valid: false,
       newDescription: this.description,
+      selectedOwnershipType: this.ownershipType || "user",
+      selectedOrganization: this.createdOrg || null,
     };
   },
 
   computed: {
+    ...mapState(["user"]),
     submitButtonText() {
       return this.submitText || this.$t("save");
     },
@@ -96,10 +108,25 @@ export default {
     inputLabelComputed() {
       return this.inputLabel || this.$t("new_title");
     },
+    disabledSaveButtonComputed() {
+      return this.selectedOwnershipType === "sys" && this.disabledSaveButton;
+    },
+    // part of refactoring AccessLevelSelector instead of $refs, now it's in AccessLevelSelector.vue
+    accessData() {
+      let access = { owner: null, owner_organization: null };
+      if (this.selectedOwnershipType === "user") {
+        access.owner = this.user.pk;
+      } else if (this.selectedOwnershipType === "org") {
+        access.owner_organization = this.selectedOrganization;
+      }
+      return access;
+    },
   },
 
   mounted() {
-    this.$nextTick(() => this.$refs.title.focus());
+    this.$nextTick(() => {
+      this.$refs.title.focus();
+    });
   },
 
   methods: {
@@ -110,8 +137,20 @@ export default {
       this.$emit("update", {
         title: this.newTitle,
         description: this.newDescription,
-        access: this.$refs.accessLevel.valueFromData,
+        access: this.accessData,
       });
+    },
+  },
+
+  watch: {
+    ownershipType(newValue) {
+      this.selectedOwnershipType = newValue || "user";
+    },
+    createdOrg(newValue) {
+      this.selectedOrganization = newValue;
+    },
+    selectedOwnershipType(newValue) {
+      this.$emit("update:ownershipType", newValue);
     },
   },
 };

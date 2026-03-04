@@ -7,8 +7,8 @@ from api.auth import extract_org_from_request_api_key
 from api.permissions import HasOrganizationAPIKey
 from charts.models import ReportDataView
 from charts.serializers import ReportDataViewSerializer
+from core import filters as core_filters
 from core.exceptions import BadRequestException
-from core.filters import PkMultiValueFilterBackend
 from core.logic.dates import date_filter_from_params, parse_month
 from core.logic.type_conversion import to_bool
 from core.logic.util import text_hash
@@ -26,8 +26,8 @@ from django.db.models.functions import Coalesce
 from hcube.api.models.aggregation import ArrayAgg as HArrayAgg
 from hcube.api.models.aggregation import Count as CubeCount
 from hcube.api.models.aggregation import Sum as HSum
+from logs import filters as logs_filters
 from logs.cubes import AccessLogCube, ch_backend
-from logs.filters import OrderByFilter
 from logs.logic.interest.structure import (
     get_interest_metrics,
     get_interest_metrics_implying_availability,
@@ -85,7 +85,7 @@ from publications.serializers import (
     UseCaseSerializer,
 )
 
-from .filters import HasWhiteListedIrReportFilter, PlatformFilter, PubTypeFilter
+from . import filters
 from .logic.use_cases import get_use_cases
 from .serializers import AllPlatformSerializer, PlatformSerializer, TitleSerializer
 from .tasks import (
@@ -103,7 +103,7 @@ class AllPlatformsViewSet(ReadOnlyModelViewSet):
     permission_classes = [ViewPlatformPermission]
 
     serializer_class = AllPlatformSerializer
-    filter_backends = [PlatformFilter, HasWhiteListedIrReportFilter]
+    filter_backends = [filters.PlatformFilter, filters.HasWhiteListedIrReportFilter]
 
     @classmethod
     def _organization_pk_to_obj(cls, organization_pk):
@@ -507,7 +507,7 @@ class GlobalPlatformsViewSet(ReadOnlyModelViewSet):
     permission_classes = [ViewPlatformPermission | HasOrganizationAPIKey]
     serializer_class = SimplePlatformSerializer
     queryset = Platform.objects.all()
-    filter_backends = [PkMultiValueFilterBackend]
+    filter_backends = [core_filters.PkMultiValueFilterBackend]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -524,7 +524,9 @@ class GlobalPlatformsViewSet(ReadOnlyModelViewSet):
                 raise PermissionDenied(
                     "cannot access the view without api key or session based authentication"
                 )
-        else:
+        elif "pks" not in self.request.query_params:
+            # if there is `pks` in query params, we make all platform visible
+            # the `core_filters.PkMultiValueFilterBackend` will then do the filtering
             qs = qs.filter(pk__in=self.request.user.accessible_platforms())
         return qs.order_by("name")
 
@@ -533,7 +535,7 @@ class GlobalTitleViewSet(ReadOnlyModelViewSet):
     serializer_class = TitleSerializer
     queryset = Title.objects.all()
     pagination_class = StandardResultsSetPagination
-    filter_backends = [PkMultiValueFilterBackend]
+    filter_backends = [core_filters.PkMultiValueFilterBackend]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -1246,7 +1248,12 @@ class OrganizationAltNameViewSet(CreateModelMixin, DestroyModelMixin, GenericVie
 
 class ItemViewSet(ReadOnlyModelViewSet):
     serializer_class = ItemSerializer
-    filter_backends = [SearchFilter, PkMultiValueFilterBackend, OrderByFilter, PubTypeFilter]
+    filter_backends = [
+        SearchFilter,
+        core_filters.PkMultiValueFilterBackend,
+        logs_filters.OrderByFilter,
+        filters.PubTypeFilter,
+    ]
     search_fields = ["name", "doi", "issn", "eissn", "isbn", "authors__name"]
     pagination_class = StandardResultsSetPagination
 

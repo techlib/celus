@@ -4,11 +4,12 @@ from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 from organizations.models import UserOrganization
 from organizations.tests.conftest import organizations  # noqa
+from publications.fake_data import PlatformFactory
 from tags.fake_data import TagForTitleFactory
 
 from logs.fake_data import ReportTypeFactory
 from logs.models import FlexibleReport, FlexibleReportUserEmail
-from test_scenarios.basic import users  # noqa
+from test_scenarios.basic import clients, identities, users  # noqa
 
 
 @pytest.mark.django_db
@@ -221,6 +222,86 @@ class TestFlexibleReportAPI:
         assert report.report_config["group_by"] == ["metric"]
         assert report.report_config["filters"][0]["dimension"] == "target"
         assert report.report_config["filters"][0]["tag_ids"] == [tag.pk]
+
+    @pytest.mark.parametrize(
+        ("with_organization_filter", "report_name"),
+        [(True, "org scoped consortium report"), (False, "unfiltered consortium report")],
+        ids=["organization-filter", "without-organization-filter"],
+    )
+    @pytest.mark.parametrize(
+        ("user_key", "can_see_when_org_filtered"),
+        [
+            ("master_admin", True),
+            ("su", True),
+            ("master_user", True),
+            ("admin1", False),
+            ("user1", False),
+            ("admin2", False),
+            ("user2", False),
+            ("empty", False),
+        ],
+    )
+    def test_consortium_report_visibility_depends_on_organization_filter(
+        self,
+        client,
+        clients,
+        users,
+        organizations,
+        settings,
+        user_organizations,
+        user_key,
+        can_see_when_org_filtered,
+        with_organization_filter,
+        report_name,
+    ):
+        """A consortium-level report with an organization filter is visible
+        only to consortium staff; without that filter it is visible to everyone."""
+        org_normal, _, org_master = organizations
+        settings.MASTER_ORGANIZATIONS = [org_master.internal_id]
+
+        UserOrganization.objects.create(
+            user=users["master_admin"], organization=org_master, is_admin=True
+        )
+        UserOrganization.objects.create(
+            user=users["master_user"], organization=org_master, is_admin=False
+        )
+
+        report_type = ReportTypeFactory.create()
+        platform = PlatformFactory.create()
+        report_filters = {"report_type": [report_type.pk], "platform": [platform.pk]}
+        if with_organization_filter:
+            report_filters["organization"] = [org_normal.pk]
+
+        resp = clients["master_admin"].post(
+            reverse("flexible-report-list"),
+            {
+                "name": report_name,
+                "owner": None,
+                "owner_organization": None,
+                "config": {
+                    "primary_dimensions": b64json(["platform"]),
+                    "groups": b64json(["metric"]),
+                    "filters": b64json(report_filters),
+                },
+            },
+            content_type="application/json",
+        )
+        assert resp.status_code == 201
+        report_pk = resp.json()["pk"]
+
+        can_see_report = can_see_when_org_filtered or not with_organization_filter
+
+        user_client = clients.get(user_key)
+        if user_client is None:
+            client.force_login(users[user_key])
+            user_client = client
+
+        assert user_client.get(reverse("flexible-report-detail", args=[report_pk])).status_code == (
+            200 if can_see_report else 404
+        )
+        resp = user_client.get(reverse("flexible-report-list"))
+        names = {rec["name"] for rec in resp.json()}
+        assert (report_name in names) is can_see_report
 
     @pytest.mark.parametrize("reverse_order", [True, False])
     def test_create_with_filter_preserves_order(self, admin_client, admin_user, reverse_order):

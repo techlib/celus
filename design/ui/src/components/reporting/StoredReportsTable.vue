@@ -530,7 +530,7 @@ export default {
       translatedValue: null,
       showNameDialog: false,
       selectedRowDim: null,
-      orderBy: [{ key: "name", order: "asc" }],
+      orderBy: [{ key: "lastUpdated", order: "desc" }],
       selectedRows: [],
       showMailingPreferences: false,
       overrideDates: false,

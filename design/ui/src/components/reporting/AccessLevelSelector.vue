@@ -37,7 +37,7 @@
       v-if="isSystemWithOrgFilter"
       class="text-warning text-caption d-flex align-center"
     >
-      <v-icon color="warning" class="mr-1 fa-fw" size="x-small"
+      <v-icon color="warning" class="mr-4 fa-fw" size="x-small"
         >fa fa-exclamation-triangle</v-icon
       >
       <span>{{ $t("warnings.saved_with_organization_filter") }}</span>
@@ -63,10 +63,12 @@ export default {
 
   mixins: [formRulesMixin],
 
+  emits: ["update:modelValue", "update:organization", "update:isValidOrg"],
+
   props: {
     createdOrg: { type: Number, required: false },
-    modelValue: { required: true, type: String },
-    ownerOrganization: { required: false, type: Number },
+    modelValue: { type: String, required: false, default: "user" },
+    organization: { type: Number, required: false, default: null },
     short: { default: false, type: Boolean },
     disabled: { default: false, type: Boolean },
     copyReport: {
@@ -80,13 +82,13 @@ export default {
 
   data() {
     return {
-      ownershipType: this.modelValue,
-      selectedOrganization: this.ownerOrganization || this.createdOrg,
+      ownershipType: this.modelValue || "user",
+      selectedOrganization: this.organization || this.createdOrg,
     };
   },
 
   computed: {
-    ...mapState(["user", "organizations"]),
+    ...mapState(["user"]),
     ...mapGetters(["organizationItems"]),
     canCreateOrganizationReport() {
       if (this.user.is_superuser || this.user.is_admin_of_master_organization) {
@@ -157,24 +159,6 @@ export default {
         }));
       }
     },
-    valueFromData() {
-      let ret = { owner: null, owner_organization: null };
-      if (this.ownershipType === "user") {
-        ret["owner"] = this.user.pk;
-      } else if (this.ownershipType === "org") {
-        ret["owner_organization"] = this.selectedOrganization;
-      }
-      return ret;
-    },
-    icon() {
-      return FlexiReport.accessLeveLToIcon[this.ownershipType];
-    },
-    organization() {
-      if (this.ownerOrganization) {
-        return this.organizations[this.ownerOrganization];
-      }
-      return null;
-    },
     isValidOrg() {
       if (this.ownershipType === "org") {
         return !!this.selectedOrganization;
@@ -184,6 +168,41 @@ export default {
   },
 
   methods: {
+    // Use separate emitters so the parent gets an up-to-date isValidOrg
+    // when either ownershipType or selectedOrganization changes.
+    emitState() {
+      this.$emit("update:modelValue", this.ownershipType);
+      this.$emit("update:isValidOrg", this.isValidOrg);
+    },
+    emitOrganization() {
+      this.$emit("update:organization", this.selectedOrganization);
+      this.$emit("update:isValidOrg", this.isValidOrg);
+    },
+    // when switching to org access, keep a valid organization selected
+    ensureSelectedOrganization() {
+      if (
+        this.copyReport &&
+        this.availableOrganizations.some(
+          (org) => org.value === this.selectedOrganization,
+        )
+      ) {
+        return;
+      }
+
+      const firstAdminOrg = this.organizationItems.find(
+        (item) => item.is_admin,
+      );
+      if (firstAdminOrg) {
+        this.selectedOrganization = firstAdminOrg.pk;
+      } else if (
+        this.createdOrg &&
+        this.availableOrganizations.some((org) => org.value === this.createdOrg)
+      ) {
+        this.selectedOrganization = this.createdOrg;
+      } else {
+        this.selectedOrganization = null;
+      }
+    },
     defaultOwnerShip() {
       const consortUser =
         this.user.is_superuser ||
@@ -216,47 +235,24 @@ export default {
 
   created() {
     this.defaultOwnerShip();
+    this.emitState();
   },
 
   watch: {
-    modelValue() {
-      this.ownershipType = this.modelValue;
+    modelValue(newValue) {
+      this.ownershipType = newValue || "user";
     },
-    ownerOrganization() {
-      this.selectedOrganization = this.ownerOrganization;
+    organization(newValue) {
+      this.selectedOrganization = newValue;
     },
     ownershipType(newValue) {
-      this.ownershipType = newValue;
       if (newValue === "org") {
-        if (
-          !this.copyReport ||
-          !this.availableOrganizations.some(
-            (org) => org.value === this.selectedOrganization,
-          )
-        ) {
-          const firstAdminOrg = this.organizationItems.find(
-            (item) => item.is_admin,
-          );
-          if (firstAdminOrg) {
-            this.selectedOrganization = firstAdminOrg.pk;
-          } else if (
-            this.createdOrg &&
-            this.availableOrganizations.some(
-              (org) => org.value === this.createdOrg,
-            )
-          ) {
-            this.selectedOrganization = this.createdOrg;
-          } else {
-            this.selectedOrganization = null;
-          }
-        }
+        this.ensureSelectedOrganization();
       }
-      this.$emit("update:modelValue", this.valueFromData);
-      this.$emit("update:isValidOrg", this.isValidOrg);
+      this.emitState();
     },
     selectedOrganization() {
-      this.$emit("update:modelValue", this.valueFromData);
-      this.$emit("update:isValidOrg", this.isValidOrg);
+      this.emitOrganization();
     },
   },
 };

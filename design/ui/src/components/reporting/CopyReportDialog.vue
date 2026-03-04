@@ -54,33 +54,9 @@ export default {
   },
 
   computed: {
-    ...mapState(["user", "organizations"]),
+    ...mapState(["user"]),
   },
   methods: {
-    pruneOrganizationFilterToAccessible(report) {
-      const orgMap = this.organizations;
-      if (!orgMap || !Object.keys(orgMap).length) {
-        return;
-      }
-      if (!Array.isArray(report?.filters)) {
-        return;
-      }
-
-      report.filters = report.filters.filter((fltr) => {
-        if (fltr?.dimension?.ref !== "organization") {
-          return true;
-        }
-        if (!Array.isArray(fltr.values)) {
-          return true;
-        }
-        const pruned = fltr.values.filter((pk) => !!orgMap[pk]);
-        if (pruned.length === 0) {
-          return false;
-        }
-        fltr.values = pruned;
-        return true;
-      });
-    },
     async copyReport({ title, description, access }) {
       this.justCopying = true;
       let newReport = cloneDeep(this.report);
@@ -89,7 +65,6 @@ export default {
       newReport.description = description;
       newReport.owner = access.owner;
       newReport.ownerOrganization = access.owner_organization;
-      this.pruneOrganizationFilterToAccessible(newReport);
       try {
         await newReport.save();
         this.$emit("copySuccess", newReport);

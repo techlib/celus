@@ -8,8 +8,8 @@ from pprint import pprint
 from typing import Any, Dict, Optional, Tuple
 
 from charts.models import ReportDataView
+from core import filters as core_filters
 from core.exceptions import BadRequestException
-from core.filters import PkMultiValueFilterBackend
 from core.logic.dates import date_filter_from_params, last_month, parse_month
 from core.logic.serialization import parse_b64json
 from core.logic.type_conversion import to_bool
@@ -126,7 +126,6 @@ from logs.serializers import (
 from . import filters
 from .exceptions import MultipleReportTypes, NibblerErrors, UnsupportedReportType, WhitelistingError
 from .fields import CommaSeparatedPrimaryKeyRelatedField
-from .filters import DimensionFilter, PrimaryDimensionFlexiReportFilter
 from .logic.data_coverage import DataCoverageExtractor
 from .logic.reporting.helpers import user_visible_tags
 from .logic.reporting.slicer import FlexibleDataSlicer, SlicerConfigError, SlicerConfigErrorCode
@@ -194,7 +193,7 @@ class ReportTypeViewSet(ReadOnlyModelViewSet):
     queryset = ReportType.objects.exclude_materialized().select_related(
         "source", "counterreporttype"
     )
-    filter_backends = [PkMultiValueFilterBackend]
+    filter_backends = [core_filters.PkMultiValueFilterBackend]
 
     def get_queryset(self):
         if "nonzero-only" in self.request.query_params:
@@ -213,7 +212,7 @@ class ReportTypeViewSet(ReadOnlyModelViewSet):
 class MetricViewSet(ReadOnlyModelViewSet):
     serializer_class = MetricSerializer
     queryset = Metric.objects.all()
-    filter_backends = [PkMultiValueFilterBackend]
+    filter_backends = [core_filters.PkMultiValueFilterBackend]
 
 
 class ReportInterestMetricViewSet(ReadOnlyModelViewSet):
@@ -265,7 +264,7 @@ class DimensionTextViewSet(ReadOnlyModelViewSet):
     serializer_class = DimensionTextSerializer
     queryset = DimensionText.objects.all()
     pagination_class = StandardResultsSetPagination
-    filter_backends = [PkMultiValueFilterBackend, DimensionFilter]
+    filter_backends = [core_filters.PkMultiValueFilterBackend, filters.DimensionFilter]
 
     @property
     def paginator(self):
@@ -1525,7 +1524,10 @@ class FlexibleSlicerCoverageView(FlexibleSlicerBaseView):
 class FlexibleReportViewSet(ModelViewSet):
     queryset = FlexibleReport.objects.none()
     serializer_class = FlexibleReportSerializer
-    filter_backends = [PrimaryDimensionFlexiReportFilter]
+    filter_backends = [
+        core_filters.FlexibleReportVisibilityFilterBackend,
+        filters.PrimaryDimensionFlexiReportFilter,
+    ]
 
     def get_queryset(self):
         return (
@@ -1732,7 +1734,7 @@ class FlexibleReportViewSet(ModelViewSet):
 
 class FlexibleReportUserEmailViewSet(ModelViewSet):
     serializer_class = FlexibleReportUserEmailSerializer
-    filter_backends = [PrimaryDimensionFlexiReportFilter]
+    filter_backends = [filters.PrimaryDimensionFlexiReportFilter]
 
     def get_queryset(self):
         return FlexibleReportUserEmail.objects.filter(

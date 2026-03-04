@@ -30,7 +30,7 @@ from rest_framework.fields import (
 from rest_framework.relations import PrimaryKeyRelatedField
 from rest_framework.serializers import ModelSerializer, Serializer
 
-from .filters import PotentialIssues
+from . import filters
 from .models import (
     COUNTER_REPORTS,
     AttemptStatus,
@@ -331,7 +331,9 @@ class SushiCredentialsListFilterSerializers(Serializer):
     platform = IntegerField(required=False)
     counter_version = IntegerField(required=False)
     last_harvestable_month = BooleanField(required=False)
-    pojential_issues = ChoiceField(choices=[e.value for e in PotentialIssues], required=False)
+    potential_issues = ChoiceField(
+        choices=[e.value for e in filters.PotentialIssues], required=False
+    )
     enabled = BooleanField(required=False)
     month = CharField(validators=[month_validator], required=False)
     statuses = CharField(validators=[sushi_status_list_validator], required=False)

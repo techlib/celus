@@ -314,6 +314,14 @@ class User(AbstractUser):
             org_id = extract_organization_id_from_request_query(request)
             return self.organization_relationship(org_id)
 
+    @property
+    def is_consortium_staff(self) -> bool:
+        return bool(
+            self.is_superuser
+            or self.is_user_of_master_organization
+            or self.is_admin_of_master_organization
+        )
+
     def organization_relationship(self, org_id: int) -> int:
         from organizations.models import Organization, UserOrganization
 
