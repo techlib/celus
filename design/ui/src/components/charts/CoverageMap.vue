@@ -23,12 +23,12 @@ cs:
 </template>
 
 <script>
-import cancellation from "@/mixins/cancellation";
 import LoaderWidget from "@/components/util/LoaderWidget";
+import cancellation from "@/mixins/cancellation";
 
 /* vue-echarts */
-import { use } from "echarts/core";
-import { CanvasRenderer } from "echarts/renderers";
+import IdTranslation from "@/libs/id-translation";
+import uniqueMapping from "@/libs/unique-mapping";
 import { HeatmapChart } from "echarts/charts";
 import {
   GridComponent,
@@ -36,10 +36,10 @@ import {
   TooltipComponent,
   VisualMapComponent,
 } from "echarts/components";
+import { use } from "echarts/core";
+import { CanvasRenderer } from "echarts/renderers";
 import VChart from "vue-echarts";
 import { mapState } from "vuex";
-import IdTranslation from "@/libs/id-translation";
-import uniqueMapping from "@/libs/unique-mapping";
 
 use([
   CanvasRenderer,
@@ -142,7 +142,8 @@ export default {
       const maxLen = Math.max(
         ...this.yValues.map((item) => item.toString().length),
       );
-      return maxLen * 5 + 20;
+      const estimatedWidth = maxLen * 5 + 20;
+      return Math.min(300, estimatedWidth);
     },
     xAxis() {
       return {
@@ -162,7 +163,7 @@ export default {
           show: true,
         },
         axisLabel: {
-          width: Math.min(300, this.yValuesWidth),
+          width: this.yValuesWidth,
           fontSize: 10,
           overflow: "truncate",
         },
