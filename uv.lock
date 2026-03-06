@@ -193,7 +193,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "celery", specifier = "~=5.6.0" },
-    { name = "celus-nibbler", specifier = "~=13.1.0" },
+    { name = "celus-nibbler", specifier = "~=13.1.1" },
     { name = "celus-nigiri", specifier = "~=5.0.1" },
     { name = "celus-pycounter", specifier = "~=5.0.0" },
     { name = "clickhouse-driver", specifier = "==0.2.10" },
@@ -283,7 +283,7 @@ dev = [
 
 [[package]]
 name = "celus-nibbler"
-version = "13.1.0"
+version = "13.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "celus-nigiri" },
@@ -296,10 +296,7 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "unidecode" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/40/0b/6eacf035b56dd948a4d00ff5206bd99e0233f9e9556c483a245181b2bd2c/celus_nibbler-13.1.0.tar.gz", hash = "sha256:ae5fc8c750754af45e748e5530aebb1e31e0741fadbd03311cf7bf5be6726991", size = 41033, upload-time = "2026-02-04T09:54:42.393Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/88/46/a8bdcad2efa6a0d78737b3869a3352fdd3cb74e67ae6ebac15ad79679685/celus_nibbler-13.1.0-py3-none-any.whl", hash = "sha256:3481065b4904b7404e35ae2b51eaecaac1d4020e4af1e260f3bbf80635792a44", size = 56454, upload-time = "2026-02-04T09:54:41.316Z" },
-]
+sdist = { url = "https://files.pythonhosted.org/packages/41/51/490b4a56411a270dd4965e27f1fb963f248bc08c7c6aa125d3822915f767/celus_nibbler-13.1.1.tar.gz", hash = "sha256:f6887e98075a509c8088404c5a47144b99f8c90051bcd21b7ad870c52b0eb3ad", size = 41049, upload-time = "2026-03-06T12:00:08.917Z" }
 
 [[package]]
 name = "celus-nigiri"
