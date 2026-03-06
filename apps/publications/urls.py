@@ -97,7 +97,10 @@ root_router.register(
 root_router.register("item", views.ItemViewSet, basename="global-items")
 
 
-urlpatterns = [path("run-task/erms-sync-platforms", views.StartERMSSyncPlatformsTask.as_view())]
+urlpatterns = [
+    path("run-task/erms-sync-platforms", views.StartERMSSyncPlatformsTask.as_view()),
+    path("openalex/doi/", views.OpenAlexDOIView.as_view(), name="openalex-doi"),
+]
 
 urlpatterns += root_router.urls
 urlpatterns += org_sub_router.urls

@@ -394,6 +394,9 @@ MAXIMUS_TOKEN = config("MAXIMUS_TOKEN", default="")
 KNOWLEDGEBASE_TOKEN = config("KNOWLEDGEBASE_TOKEN", default="")
 KNOWLEDGEBASE_EXPORT_DATA = config("KNOWLEDGEBASE_EXPORT_DATA", default=False, cast=bool)
 
+# OpenAlex integration
+OPENALEX_API_KEY = config("OPENALEX_API_KEY", default="")
+
 # Celery
 CELERY_RESULT_BACKEND = "django-db"
 CELERY_BROKER_URL = "redis://localhost"

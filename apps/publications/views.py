@@ -1,3 +1,4 @@
+import logging
 import typing
 from itertools import chain
 
@@ -10,12 +11,14 @@ from core.exceptions import BadRequestException
 from core.filters import PkMultiValueFilterBackend
 from core.logic.dates import date_filter_from_params, parse_month
 from core.logic.type_conversion import to_bool
+from core.logic.util import text_hash
 from core.models import DataSource
 from core.pagination import SmartPageNumberPagination
 from core.permissions import SuperuserOrAdminPermission, ViewPlatformPermission
 from core.renderers import PandasCSVRenderer, PandasExcelRenderer
 from django.conf import settings
 from django.contrib.postgres.aggregates import ArrayAgg
+from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Count, Exists, FilteredRelation, OuterRef, Prefetch, Q, Sum
@@ -1422,3 +1425,60 @@ class ItemViewSet(ReadOnlyModelViewSet):
             item_id_to_titles = self._map_item_ids_to_titles([ret.pk])
             ret.parent_titles = item_id_to_titles[ret.pk]
         return ret
+
+
+logger = logging.getLogger(__name__)
+
+OPENALEX_CACHE_TIMEOUT = 86400  # 24 hours
+
+
+class OpenAlexDOIView(APIView):
+    """
+    Proxy endpoint for fetching OpenAlex data for a given DOI.
+
+    Query parameter:
+      - doi (required): The DOI of the item. May include or omit the
+        https://doi.org/ prefix — both forms are accepted.
+
+    The response is cached in Redis for `OPENALEX_CACHE_TIMEOUT` seconds.
+    """
+
+    def get(self, request):
+        import requests as http_requests
+
+        doi = request.query_params.get("doi", "").strip()
+        if not doi:
+            raise ValidationError({"doi": "This field is required."})
+
+        # Normalise: strip any https://doi.org/ (or http://doi.org/) or doi: prefix
+        for prefix in ("https://doi.org/", "http://doi.org/", "doi.org/", "doi:"):
+            if doi.lower().startswith(prefix):
+                doi = doi[len(prefix) :]
+                break
+
+        cache_key = f"openalex_doi_{text_hash(doi)}"
+        if cached := cache.get(cache_key):
+            return Response(cached)
+
+        url = f"https://api.openalex.org/works/doi:{doi}"
+        params = {}
+        if getattr(settings, "OPENALEX_API_KEY", ""):
+            params["api_key"] = settings.OPENALEX_API_KEY
+
+        try:
+            response = http_requests.get(url, params=params, timeout=10)
+        except http_requests.RequestException as exc:
+            logger.warning("OpenAlex API request failed for DOI %s: %s", doi, exc)
+            return Response({"error": "Failed to contact OpenAlex API."}, status=502)
+
+        if response.status_code == 404:
+            return Response({"error": "DOI not found in OpenAlex."}, status=404)
+        if not response.ok:
+            logger.warning("OpenAlex API returned %s for DOI %s", response.status_code, doi)
+            return Response(
+                {"error": f"OpenAlex API returned status {response.status_code}."}, status=502
+            )
+
+        data = response.json()
+        cache.set(cache_key, data, OPENALEX_CACHE_TIMEOUT)
+        return Response(data)

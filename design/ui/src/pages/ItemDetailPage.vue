@@ -11,6 +11,8 @@ en:
   no_platform: Regardless of platform
   not_available_from_any_platform: This item did not appear on any platform in the selected time period.
   try_larger_window: Try selecting a broader date range.
+  tab_charts: Charts
+  tab_openalex: OpenAlex
 cs:
   available_from_platforms: Dostupné na platformách
   this_item_on_platform: Odkaz na tuto jednotku na uvedené platformě
@@ -19,6 +21,8 @@ cs:
   no_platform: Bez ohledu na platformu
   not_available_from_any_platform: Tato jednotka se v zvoleném časovém období neobjevila na žádné platformě.
   try_larger_window: Zkuste vybrat širší časové období.
+  tab_charts: Grafy
+  tab_openalex: OpenAlex
 </i18n>
 
 <template>
@@ -280,32 +284,56 @@ cs:
         </table>
       </v-col>
     </v-row>
-    <section>
-      <v-container fluid>
-        <v-row>
-          <v-col>
-            <h3>{{ $t("overview") }}</h3>
-          </v-col>
-        </v-row>
-        <v-row>
-          <v-col>
-            <CounterChartSet
-              :platform-id="platformId"
-              :title-id="titleId"
-              :item-id="itemId"
-              :report-views-url="reportViewsUrl"
-              scope="title"
-            >
-            </CounterChartSet>
-          </v-col>
-        </v-row>
-      </v-container>
-    </section>
+    <v-tabs
+      v-model="tab"
+      color="#2d5854"
+      centered
+      bg-color="rgb(45 88 84 / 5%)"
+      grow
+      class="mt-6"
+    >
+      <v-tab value="charts">{{ $t("tab_charts") }}</v-tab>
+      <v-tab value="openalex">{{ $t("tab_openalex") }}</v-tab>
+    </v-tabs>
+    <v-tabs-window v-model="tab">
+      <v-tabs-window-item value="charts">
+        <section>
+          <v-container fluid>
+            <v-row>
+              <v-col>
+                <h3>{{ $t("overview") }}</h3>
+              </v-col>
+            </v-row>
+            <v-row>
+              <v-col>
+                <CounterChartSet
+                  :platform-id="platformId"
+                  :title-id="titleId"
+                  :item-id="itemId"
+                  :report-views-url="reportViewsUrl"
+                  scope="title"
+                >
+                </CounterChartSet>
+              </v-col>
+            </v-row>
+          </v-container>
+        </section>
+      </v-tabs-window-item>
+      <v-tabs-window-item value="openalex">
+        <v-container fluid>
+          <OpenAlexInfo
+            v-if="tab === 'openalex'"
+            :doi="item ? item.doi : ''"
+          ></OpenAlexInfo>
+        </v-container>
+      </v-tabs-window-item>
+    </v-tabs-window>
   </v-container>
 </template>
 
 <script>
 import CounterChartSet from "@/components/charts/CounterChartSet";
+import OpenAlexInfo from "@/components/publications/OpenAlexInfo.vue";
 import ShortenText from "@/components/ShortenText.vue";
 import DoiLink from "@/components/util/DoiLink.vue";
 import { formatInteger } from "@/libs/numbers";
@@ -318,6 +346,7 @@ export default {
     ShortenText,
     DoiLink,
     CounterChartSet,
+    OpenAlexInfo,
   },
   mixins: [cancellation],
   props: {
@@ -335,6 +364,7 @@ export default {
       annotationsCount: 0,
       availableFromPlatforms: null,
       hasInterestOutsideOfTimeRange: false,
+      tab: "charts",
     };
   },
   computed: {
