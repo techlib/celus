@@ -1,4 +1,5 @@
 import datetime
+import logging
 import secrets
 import traceback
 from enum import StrEnum
@@ -28,6 +29,8 @@ from ch_export.helpers import SmarterStringIO
 
 if TYPE_CHECKING:
     from logs.logic.export_analytical.exports.hcube import HCubeExport
+
+logger = logging.getLogger(__name__)
 
 
 class MergableRTS(StrEnum):
@@ -130,12 +133,21 @@ class AccessLogExport(CreatedUpdatedMixin, models.Model):
         """
         if start_tasks is true, it will also create and start the tasks for the batch.
         """
+        from ch_export.cubes import drop_obsolete_report_type_tables  # noqa - slow import
+
         self._ensure_ch_database_and_user_exists()
         batch = AccessLogExportBatch.objects.create(export=self)
+
+        active_report_types = self.report_types()
+        active_tables = {sanitize_identifier(rt.short_name) for rt in active_report_types}
+        dropped_tables = drop_obsolete_report_type_tables(self.ch_database, active_tables)
+        if dropped_tables:
+            logger.info("Dropped obsolete report type tables: %s", dropped_tables)
+
         if start_tasks:
             from ch_export.tasks import export_to_ch_task  # local import to avoid circular import
 
-            for report_type in self.report_types():
+            for report_type in active_report_types:
                 task = AccessLogExportTask.objects.create(batch=batch, report_type=report_type)
                 celery_task = export_to_ch_task.apply_async((task.id,), countdown=2)
                 task.task_id = celery_task.id
@@ -147,26 +159,27 @@ class AccessLogExport(CreatedUpdatedMixin, models.Model):
         Return all report types which are not martedialized and have data.
         We find those by looking for import batches with non-zero record count
         and include interest report type as well.
+        COUNTER 5.x RTs are always exported - regardless if they have data or not
+        this makes sure basic COUNTER reports always exist and may be used in views
         """
-        # interest reporttype does not have import batches associated with it,
-        # so we need to include it explicitly
-
-        # white listed RTs are always exported - regardless if they have data or not
-        # this makes sure basic COUNTER reports always exist and may be used in views
         white_listed_rt_ids = list(
             CounterReportType.objects.filter(
                 counter_version__in=CounterVersionChoices.c5x()
             ).values_list("report_type_id", flat=True)
         )
-
+        # only include import batches with non-zero record count
         ib_qs = ImportBatch.objects.filter(record_count__gt=0)
         if self.organization:
             ib_qs = ib_qs.filter(organization=self.organization)
 
         condition = Exists(ib_qs.filter(report_type=OuterRef("pk")))
         condition |= Q(pk__in=white_listed_rt_ids)
+
+        # interest reporttype does not have import batches associated with it,
+        # so we need to include it explicitly
         if interest_rt := ReportType.objects.get_interest_rt_no_create():
             condition |= Q(pk=interest_rt.pk)
+
         return ReportType.objects.exclude_materialized().filter(condition)
 
     @property
@@ -435,7 +448,7 @@ class AccessLogExportTask(models.Model):
         finally:
             self.finished = timezone.now()
             self.save()
-            # If all tasks in the batch finished, created merged views
+            # If all tasks in the batch finished, create merged views
             # and trigger tag refresh
             if not self.batch.tasks.filter(finished__isnull=True).exists():
                 from .tasks import refresh_export_tags_task

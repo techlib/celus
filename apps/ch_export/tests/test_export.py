@@ -34,6 +34,7 @@ from organizations.tests.conftest import organizations  # noqa - fixture
 from publications.fake_data import PlatformFactory
 from publications.models import Title
 from publications.tests.conftest import interest_rt  # noqa - fixture
+from sushi.fake_data import CounterReportTypeFactory
 from tags.fake_data import TagForTitleFactory
 from tags.models import AccessibleBy
 
@@ -224,6 +225,9 @@ class TestRealAccessLogExportTaskExport:
 
     def test_export_after_deleted_data(self):
         ib = ImportBatchFullFactory.create()
+        ib2 = ImportBatchFullFactory.create(
+            organization=ib.organization, report_type=ib.report_type
+        )
         exp = AccessLogExportFactory.create(organization=ib.organization)
         task = AccessLogExportTask.objects.create(
             batch=exp.create_batch(start_tasks=False), report_type=ib.report_type, task_id="1"
@@ -233,12 +237,12 @@ class TestRealAccessLogExportTaskExport:
         assert task.finished is not None
         assert task.error == ""
         assert task.stats["deleted_ibs_count"] == 0
-        assert task.stats["new_ibs_count"] == 1
-        assert task.stats["total_ib_count"] == 1
-        assert task.stats["new_records_count"] == 20
+        assert task.stats["new_ibs_count"] == 2
+        assert task.stats["total_ib_count"] == 2
+        assert task.stats["new_records_count"] == 40
 
-        # delete the data
-        ib.delete()
+        # delete the second import batch
+        ib2.delete()
         task = AccessLogExportTask.objects.create(
             batch=exp.create_batch(start_tasks=False), report_type=ib.report_type, task_id="2"
         )
@@ -247,8 +251,82 @@ class TestRealAccessLogExportTaskExport:
         assert task.finished is not None
         assert task.stats["deleted_ibs_count"] == 1
         assert task.stats["new_ibs_count"] == 0
-        assert task.stats["total_ib_count"] == 0
+        assert task.stats["total_ib_count"] == 1
         assert task.stats["new_records_count"] == 0
+
+    @pytest.mark.parametrize(
+        "counter_rt",
+        [
+            pytest.param(False, id="counter_rt__table_dropped"),
+            pytest.param(True, id="counter_rt__table_emptied"),
+        ],
+    )
+    def test_obsolete_report_type_table_cleaned_up(self, counter_rt):
+        """
+        When all data for a report type is deleted between export runs, the next export
+        should clean up the corresponding ClickHouse table:
+
+        - Non-COUNTER report types (no CounterReportType link): the table should be dropped.
+
+        - COUNTER report types (linked to a COUNTER 5.x CounterReportType): the table
+          should remain but be empty (these reports should be always present in the export)
+        """
+        if counter_rt:
+            crt = CounterReportTypeFactory.create()
+            ib = ImportBatchFullFactory.create(report_type=crt.report_type)
+        else:
+            ib = ImportBatchFullFactory.create()
+
+        rt = ib.report_type
+        exp = AccessLogExportFactory.create(organization=ib.organization)
+        assert rt in list(exp.report_types())
+
+        # First export: populate the CH table for the report type
+        export_batch1 = exp.create_batch(start_tasks=False)
+        for report_type in exp.report_types():
+            task = AccessLogExportTask.objects.create(
+                batch=export_batch1, report_type=report_type, task_id=f"{report_type.short_name}-1"
+            )
+            task.export_to_ch()
+        assert self.table_exists(exp.ch_database, rt.short_name)
+        assert self.table_count(exp.ch_database, rt.short_name) > 0
+
+        # Delete all import batches — removes non-whitelisted RTs from report_types()
+        ib.delete()
+
+        assert (rt in list(exp.report_types())) == counter_rt, (
+            "After deleting all data, only whitelisted report types should remain in report_types()"
+        )
+
+        # Plant an unrelated table in the export DB to verify it survives the cleanup
+        unrelated_table = "unrelated_custom_tool_data"
+        ch_export_client.execute(
+            f"CREATE TABLE IF NOT EXISTS {exp.ch_database}.{unrelated_table} "
+            "(id UInt32) ENGINE = MergeTree() ORDER BY id"
+        )
+        assert self.table_exists(exp.ch_database, unrelated_table)
+
+        # Second export: non-whitelisted RT gets no task; whitelisted RT gets a task that
+        # empties the table via the normal _pre_export() diff
+        export_batch2 = exp.create_batch(start_tasks=False)
+        for report_type in exp.report_types():
+            task = AccessLogExportTask.objects.create(
+                batch=export_batch2, report_type=report_type, task_id=f"{report_type.short_name}-2"
+            )
+            task.export_to_ch()
+
+        if counter_rt:
+            assert self.table_exists(exp.ch_database, rt.short_name)
+            assert self.table_count(exp.ch_database, rt.short_name) == 0, (
+                "COUNTER report type table should exist but be empty - all data is deleted"
+            )
+        else:
+            assert not self.table_exists(exp.ch_database, rt.short_name), (
+                "non-COUNTER report type table should be dropped after all data is deleted"
+            )
+        assert self.table_exists(exp.ch_database, unrelated_table), (
+            "Unrelated tables in the export database must not be removed during cleanup"
+        )
 
     def test_export_with_interest_and_materialization(
         self, counter_records, organizations, report_type_nd, interest_rt

@@ -66,6 +66,38 @@ def create_ch_export_user(db: str, username: str, password: str) -> str:
     return password
 
 
+def drop_obsolete_report_type_tables(database: str, active_table_names: set[str]) -> list[str]:
+    """
+    Drop ClickHouse tables in `database` that correspond to a known Django ReportType but
+    are no longer active (i.e. not present in `active_table_names`).
+
+    The cross-check against all existing ReportType short names acts as a safety filter:
+    only tables whose names match a known report type are ever considered for removal.
+    Everything else — tag tables, merged views, or any externally created tables — is
+    left completely untouched.
+
+    Returns the list of dropped table names.
+    """
+    from logs.models import ReportType  # noqa - avoid module-level circular import
+
+    all_rt_table_names = {
+        sanitize_identifier(sn) for sn in ReportType.objects.values_list("short_name", flat=True)
+    }
+    existing_tables = {
+        row[0]
+        for row in ch_export_client.execute(
+            "SELECT name FROM system.tables WHERE database = %(db)s AND engine != 'View'",
+            {"db": database},
+        )
+    }
+
+    to_drop = (existing_tables & all_rt_table_names) - active_table_names
+    for table in to_drop:
+        ch_export_client.execute(f"DROP TABLE IF EXISTS {database}.{table}")
+
+    return list(to_drop)
+
+
 def create_ch_merged_table(
     database: str, rt_common: str, rt_primary: str, rt_secondary: str, fields: list[str]
 ):
