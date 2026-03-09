@@ -1309,8 +1309,16 @@ class ItemViewSet(ReadOnlyModelViewSet):
         if fltrs:
             # until we have something equivalent to PlatformTitle for Items, this is the best we
             # can do. It will be good enough until there are many item-related records in AccessLog
+
+            # We only want to query report types that use items - this should make it simpler for
+            # the DB to optimize the query.
+            # But if the filter on RT is part of the query itself, PostgreSQL does not seem to be
+            # able to properly skip the partitions for other report types. If it knows the RT ids
+            # upfront,it can do the skip properly. Therefore we pass the RT ids explicitly in a list
+            item_rts = list(ReportType.objects.filter(uses_items=True).values_list("pk", flat=True))
             item_ids = (
                 AccessLog.objects.exclude(item_id__isnull=True)
+                .filter(report_type_id__in=item_rts)
                 .filter(**fltrs)
                 .values_list("item_id", flat=True)
             )

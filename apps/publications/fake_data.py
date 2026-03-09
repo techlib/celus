@@ -121,7 +121,7 @@ class ItemFactory(factory.django.DjangoModelFactory):
         )
 
         platform = kwargs.get("platform") or PlatformFactory()
-        rt = kwargs.get("report_type") or ReportTypeFactory()
+        rt = kwargs.get("report_type") or ReportTypeFactory(uses_items=True)
         organization = kwargs.get("organization") or OrganizationFactory()
         value = kwargs.get("value") or fake.random_int(min=1, max=1000)
         date = kwargs.get("date") or fake.date_this_century()

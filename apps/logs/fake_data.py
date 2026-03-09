@@ -59,6 +59,8 @@ class ReportTypeFactory(factory.django.DjangoModelFactory):
         skip_postgeneration_save = True
 
     name = "Counter 5 - Title report"
+    uses_items = False
+    uses_titles = True
     short_name = "TR"
 
     @factory.post_generation
