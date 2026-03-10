@@ -200,29 +200,22 @@ class TagDimensionFilter(DimensionFilter):
         # querying tags directly in the query (like `platform__tags__in`) hits a nesting limit
         # inside Django
         obj_ids_qs = self.get_tagged_obj_pks_qs()
-        # By default, we try to convert the queryset to a list of ids.
+        # We always convert the queryset to a list of ids.
         #
-        # This is necessary when using clickhouse, but I found that it speeds up the query even
-        # in Postgres
-        #  - for tag with 1000 titles it is 12 s => 2.2 s (5.5x faster)
-        #  - for tag with 10000 titles it is 26 s => 2.7 s (9.5x faster)
-        #
-        # (CH is 2-3x faster than even the faster Postgres query)
-        #
-        # On the other hand, if the list is really long, then postgres will get slower
-        # and clickhouse will fail with a query string length limit.
-        # Therefore, we use this only for tags with less than 20k titles in PG,
-        # or `CLICKHOUSE_ID_COUNT_LIMIT` in CH.
-        size_limit = CLICKHOUSE_ID_COUNT_LIMIT if clickhouse_compatible else 20_000
-        if obj_ids_qs.count() > size_limit:
-            if clickhouse_compatible:
+        # This is necessary when using clickhouse because too many ids will hit the query string
+        # length limit. In Postgres, it is necessary when tag roll-up is used, because Django
+        # does not support QuerySets in FilteredRelation. But we use it even when tag roll-up is
+        # not used, because it speeds up the query for smaller number of titles and makes the
+        # code simpler.
+        # I tested the performance with more than 400k tagged titles and it was only about 1.5x
+        # slower than the query without the conversion, so it does not seem to be a big performance
+        # bottleneck.
+
+        if clickhouse_compatible:
+            if obj_ids_qs.count() > CLICKHOUSE_ID_COUNT_LIMIT:
                 # when clickhouse compatibility is requested, we have to raise an error
                 raise ClickhouseIncompatibleFilter("Too many ids to use in query")
-            # otherwise we just use the queryset
-            obj_ids = obj_ids_qs
-        else:
-            obj_ids = list(obj_ids_qs)
-        return {f"{self.dimension}_id__in": obj_ids}
+        return {f"{self.dimension}_id__in": list(obj_ids_qs)}
 
     def config(self):
         return {"dimension": self.dimension, "tag_ids": self.tag_ids}
