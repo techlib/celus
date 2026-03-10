@@ -483,7 +483,7 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
         through_fields=("credentials", "counter_report"),
         related_name="sushicredentials_set",
     )
-    use_counter_reports_from_platform = models.BooleanField(default=False)
+    use_counter_reports_from_platform = models.BooleanField(default=True)
     outside_consortium = models.BooleanField(
         default=False,
         help_text="True if these credentials belong to access bought outside of the consortium - "

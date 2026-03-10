@@ -290,7 +290,13 @@ class TestLogicDataImportXLSX:
             stats = import_sushi_credentials_from_xlsx(file_name)
             assert stats["added"] == 2
             assert SushiCredentials.objects.count() == 2
-            credentials = SushiCredentials.objects.all().order_by("pk")
+            credentials = list(SushiCredentials.objects.all().order_by("pk"))
+            assert all(e.auto_update_url for e in credentials), (
+                "all new credentails have auto_update_url=True"
+            )
+            assert all(e.use_counter_reports_from_platform for e in credentials), (
+                "all new credentails have use_counter_reports_from_platform=True"
+            )
 
             for cr, rec, kb in zip(credentials, records[:2], knowledgebases, strict=True):
                 assert cr.title == rec["title"]
@@ -313,6 +319,13 @@ class TestLogicDataImportXLSX:
                 expected_reports = {rec["report_type"] for rec in provider["assigned_report_types"]}
                 assert expected_reports == {rt.code for rt in cr.counter_reports.all()}
 
+                # Make sure that all credentials have both use_counter_reports_from_platform
+                # and auto_update_url set to False so that we can check it does not change
+                # during re-import
+                cr.use_counter_reports_from_platform = False
+                cr.auto_update_url = False
+                cr.save()
+
             # retry
             stats = import_sushi_credentials_new(records, counter_version=counter5_version)
             assert (
@@ -322,6 +335,15 @@ class TestLogicDataImportXLSX:
                 == 0
             ), "Counter version of credentials and report types has to be the same"
             assert stats["skipped"] == 2
+
+            credentials = list(SushiCredentials.objects.all())
+            assert all(not e.auto_update_url for e in credentials), (
+                "auto_update_url is not updated for existing credentials"
+            )
+            assert all(not e.use_counter_reports_from_platform for e in credentials), (
+                "use_counter_reports_from_platform is not updated for existing credentials"
+            )
+
         assert SushiCredentials.objects.count() == 2
 
     @pytest.mark.parametrize(
