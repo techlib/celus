@@ -194,7 +194,7 @@ dev = [
 requires-dist = [
     { name = "celery", specifier = "~=5.6.0" },
     { name = "celus-nibbler", specifier = "~=13.1.1" },
-    { name = "celus-nigiri", specifier = "~=5.0.1" },
+    { name = "celus-nigiri", specifier = "~=5.1.0" },
     { name = "celus-pycounter", specifier = "~=5.0.0" },
     { name = "clickhouse-driver", specifier = "==0.2.10" },
     { name = "colorlog", specifier = ">=6.7.0,<7" },
@@ -300,7 +300,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/41/51/490b4a56411a270dd
 
 [[package]]
 name = "celus-nigiri"
-version = "5.0.1"
+version = "5.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "celus-pycounter" },
@@ -310,9 +310,9 @@ dependencies = [
     { name = "python-decouple" },
     { name = "xmltodict" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f4/03/6afb0b87cfd071f180ad964e3d1ca6684e5d0b15c1fba3494952d5b8fe5a/celus_nigiri-5.0.1.tar.gz", hash = "sha256:c88b2bc3f6e4a613cfef77522dbe3501b068b29bdd503d3439f7ab2e107ac139", size = 19633, upload-time = "2026-01-26T14:10:59.045Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/36/59/1a01303382f8bc2b0685401db8a56c1eaaa61a199d686be547511e59384d/celus_nigiri-5.1.0.tar.gz", hash = "sha256:9f4a35d3add17869ed172f60a50c43adc191c1cf4eb106c44499bafba5561ab5", size = 20163, upload-time = "2026-03-03T16:17:21.946Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9a/79/83448298e7b0e9f671d56c7a5a2649b86e49ea94f8b230c5688dd30ea4e3/celus_nigiri-5.0.1-py3-none-any.whl", hash = "sha256:521617ed502c3b858aa68e1774acb26eee624be5d21e09c456f4482998eb199c", size = 27248, upload-time = "2026-01-26T14:11:00.214Z" },
+    { url = "https://files.pythonhosted.org/packages/9a/31/ea6c748a863d48392b5b7027e1db6009f503674ad2c6c1a28dac33f32002/celus_nigiri-5.1.0-py3-none-any.whl", hash = "sha256:4d82123792ca405658ccd23589ece472e53987d20aedf6224707f1bcf48bb313", size = 27768, upload-time = "2026-03-03T16:17:20.429Z" },
 ]
 
 [[package]]
