@@ -125,6 +125,9 @@ class MappingXlsxDictWriter(DictWriter):
             value = values.get(col)
             fmt = self.col_formats.get(col, self.cell_format)
             if formula := self.row_formulas.get(col):
+                if formula.fn:
+                    # precompute the result of the formula
+                    value = formula.fn(*[values.get(ref) for ref in formula.refs])
                 self.sheet.write_formula(
                     self._current_row,
                     i,

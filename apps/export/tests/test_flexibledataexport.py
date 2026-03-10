@@ -1,4 +1,5 @@
 import csv
+import re
 from datetime import datetime
 from io import BytesIO, StringIO, TextIOWrapper
 from zipfile import ZipFile
@@ -934,18 +935,16 @@ class TestFlexibleDataExportExcel:
         sheet = workbook["report"]
         exp_data = [
             ["Platform", "2019-12", "2020-01 - 2020-03", "Change", "Change %"],
-            ["Platform 1", 779868, 2562678, "=C2-B2", "=(C2-B2)/B2"],
-            ["Platform 2", 928584, 3008826, "=C3-B3", "=(C3-B3)/B3"],
-            ["Platform 3", 1077300, 3454974, "=C4-B4", "=(C4-B4)/B4"],
-            ["Total", "=SUM(B2:B4)", "=SUM(C2:C4)", "=C5-B5", "=(C5-B5)/B5"],
+            ["Platform 1", 779868, 2562678, "=C2-B2", '=IF(B2<>0, (C2-B2)/B2, "-")'],
+            ["Platform 2", 928584, 3008826, "=C3-B3", '=IF(B3<>0, (C3-B3)/B3, "-")'],
+            ["Platform 3", 1077300, 3454974, "=C4-B4", '=IF(B4<>0, (C4-B4)/B4, "-")'],
+            ["Total", "=SUM(B2:B4)", "=SUM(C2:C4)", "=C5-B5", '=IF(B5<>0, (C5-B5)/B5, "-")'],
         ]
         if include_tags:
 
             def shift(text):
-                """Shifts the letters in the formula by one to the right."""
-                for letter in "EDCBA":
-                    text = text.replace(letter, chr(ord(letter) + 1))
-                return text
+                """Shifts the column letters in the formula by one to the right."""
+                return re.sub(r"([A-Z])(\d)", lambda m: chr(ord(m.group(1)) + 1) + m.group(2), text)
 
             exp_data[0].insert(1, "Tags")
             for i in range(1, 5):

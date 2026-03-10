@@ -642,8 +642,8 @@ class FlexibleDataExporter(ABC):
             formulas.append(
                 Formula(
                     key=self.slicer.COL_REL_DIFF,
-                    operation="({1}-{0})/{0}",
-                    fn=lambda a, b: ((b - a) / a) if a else None,
+                    operation='=IF({0}<>0, ({1}-{0})/{0}, "-")',
+                    fn=lambda a, b: ((b - a) / a) if a else "-",
                     refs=[self.slicer.COL_BASE, self.slicer.COL_COMPARED],
                 )
             )
@@ -860,7 +860,7 @@ class FlexibleDataExcelExporter(FlexibleDataExporter):
             )
         if self.slicer.trend_mode:
             col_formats[self.slicer.COL_REL_DIFF] = self.workbook.add_format(
-                {"num_format": "0.00%", **self.base_fmt_dict}
+                {"num_format": "0.00%", "align": "right", **self.base_fmt_dict}
             )
 
         formulas = self.create_formulas(fields)
