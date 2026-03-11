@@ -11,9 +11,17 @@ from pathlib import Path
 from tempfile import TemporaryFile
 from time import time
 from typing import IO, TYPE_CHECKING, Dict, Iterable, List, Optional, Tuple, Union
+from zipfile import BadZipFile
+
+from openpyxl.worksheet.worksheet import Worksheet
+from rest_framework.exceptions import ValidationError
 
 if TYPE_CHECKING:
     from celus_nibbler import Poop
+
+    from .logic.data_import import Perform
+
+
 from urllib.parse import urlencode
 
 import reversion
@@ -40,9 +48,9 @@ from core.models import (
 )
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
-from django.core.files.base import File
+from django.core.files.base import ContentFile, File
 from django.core.validators import URLValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import (
     Case,
     Count,
@@ -1580,3 +1588,434 @@ class CounterReportPlatform(CreatedUpdatedMixin, models.Model):
     class Meta:
         constraints = (UniqueConstraint(fields=["counter_report", "platform"], name="unique_crtp"),)
         verbose_name_plural = "Counter reports to platforms"
+
+
+# models for importing sushi credentials from files follow
+
+
+class SushiCredentialsImportFileState(models.TextChoices):
+    NEW = "new", "New"
+    PREPROCESSING = "preprocessing", "Preprocessing"
+    PREFLIGHT = "preflight", "Preflight done"
+    PREFLIGHT_FAILED = "preflight_failed", "Preflight failed"
+    IMPORTING = "importing", "Importing"
+    IMPORTED = "imported", "Imported"
+    IMPORT_FAILED = "import_failed", "Import failed"
+
+
+class SushiCredentialsImportUpdateBehavior(models.TextChoices):
+    UPDATE_NONE = "update_none", "Do not update existing credentials"
+    UPDATE_NOT_VERIFIED = "update_not_verified", "Update unverified credentials"
+    UPDATE_ALL = "update_all", "Update all credentials"
+
+    def to_perform(self) -> "Perform":
+        from sushi.logic.data_import import Perform  # noqa - avoid circular import
+
+        match self:
+            case SushiCredentialsImportUpdateBehavior.UPDATE_NONE:
+                return Perform.UPDATE_NONE
+            case SushiCredentialsImportUpdateBehavior.UPDATE_NOT_VERIFIED:
+                return Perform.UPDATE_NOT_VERIFIED
+            case SushiCredentialsImportUpdateBehavior.UPDATE_ALL:
+                return Perform.UPDATE_ALL
+
+        raise ValueError(f"Invalid update behavior: {self}")
+
+
+# Sheet names expected in credentials import XLSX (sheet name → counter version).
+CREDENTIAL_SHEET_NAMES_TO_VERSION: Dict[str, int] = {
+    "Credentials-COUNTER5": 5,
+    "Credentials-COUNTER5.1": 51,
+}
+
+
+class NoCredentialSheetFoundError(ValueError):
+    """Raised when an import file has no sheet with an expected credential sheet name."""
+
+    def __init__(self, expected_names: Iterable[str]):
+        self.expected_names = sorted(expected_names)
+        super().__init__(
+            f"No credential sheet found. Expected one of: {', '.join(self.expected_names)}"
+        )
+
+
+class SushiCredentialsImportFile(CreatedUpdatedMixin, SourceFileMixin, models.Model):
+    where_to_store = "sushi/import_files"
+
+    # Labels used in the annotated xlsx output
+    STATS_LABEL: Dict[str, str] = {
+        "added": "Created",
+        "diff_updated": "Updated",
+        "skipped": "Skipped (no change)",
+        "diff_skipped": "Skipped (diff not applied)",
+        "error": "Error",
+        "empty_customer_id": "Skipped (empty customer id)",
+        "duplicates_skipped": "Skipped (duplicate)",
+        "report_type_assigned": "Report type assigned",
+        "report_type_not_found": "Report type not found",
+        "report_type_not_whitelisted": "Report type not whitelisted",
+        "report_type_not_assigned": "No report types assigned",
+    }
+    ANNOTATED_HEADERS = ["import status", "import notes", "credential id", "verified", "broken"]
+    STATUS_COLORS = {
+        "added": "C6EFCE",
+        "diff_updated": "FFEB9C",
+        "skipped": "DDDDDD",
+        "diff_skipped": "FFC7CE",
+        "error": "FFC7CE",
+        "empty_customer_id": "DDDDDD",
+        "duplicates_skipped": "FFC7CE",
+    }
+
+    name = models.CharField(
+        max_length=200, blank=True, help_text="Optional short label for this import."
+    )
+    description = models.TextField(blank=True, help_text="Optional notes about this import.")
+    state = models.CharField(
+        max_length=32,
+        choices=SushiCredentialsImportFileState.choices,
+        default=SushiCredentialsImportFileState.NEW,
+    )
+    organization = models.ForeignKey(
+        Organization,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        help_text="If set, all rows are imported for this organization (single-org mode).",
+    )
+    update_behavior = models.CharField(
+        max_length=32,
+        choices=SushiCredentialsImportUpdateBehavior.choices,
+        default=SushiCredentialsImportUpdateBehavior.UPDATE_NONE,
+    )
+    preflight_data = models.JSONField(default=dict, blank=True)
+    preflight_stats = models.JSONField(default=dict, blank=True)
+    import_data = models.JSONField(default=dict, blank=True)
+    import_stats = models.JSONField(default=dict, blank=True)
+    sushi_credentials = models.ManyToManyField(
+        SushiCredentials, through="SushiCredentialsToImportFile"
+    )
+    annotated_file_preflight = models.FileField(
+        upload_to=f"{where_to_store}/annotated_files/", blank=True, null=True
+    )
+    annotated_file_import = models.FileField(
+        upload_to=f"{where_to_store}/annotated_files/", blank=True, null=True
+    )
+
+    class Meta:
+        verbose_name_plural = "Sushi credentials import files"
+
+    def __str__(self):
+        return f"#{self.pk} - {self.name or self.data_file.name}"
+
+    @property
+    def update_behavior_object(self) -> SushiCredentialsImportUpdateBehavior:
+        return SushiCredentialsImportUpdateBehavior(self.update_behavior)
+
+    # ------------------------------------------------------------------
+    # Private helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _get_sheets_to_process(file_content: bytes) -> List[Worksheet]:
+        from openpyxl import load_workbook  # noqa - slow import
+
+        try:
+            wb = load_workbook(filename=io.BytesIO(file_content), read_only=True)
+        except BadZipFile as e:
+            logger.exception("Error loading workbook - not a valid XLSX file")
+            raise ValidationError({"data_file": "Not a valid XLSX file"}) from e
+        except Exception as e:
+            logger.exception("Error loading workbook")
+            raise ValidationError({"data_file": f"Error loading workbook: {e}"}) from e
+        return [ws for ws in wb.worksheets if ws.title in CREDENTIAL_SHEET_NAMES_TO_VERSION]
+
+    def _read_xlsx_sheets(self) -> List[Tuple[str, List[Dict]]]:
+        """
+        Open data_file and return [(sheet_name, [row_dicts])].
+        Only sheets named in CREDENTIAL_SHEET_NAMES_TO_VERSION are returned.
+        Raises NoCredentialSheetFoundError if no such sheet exists.
+        """
+        position = self.data_file.tell()
+        self.data_file.seek(0)
+        file_content = self.data_file.read()
+        self.data_file.seek(position)
+
+        if not (sheets_to_process := self._get_sheets_to_process(file_content)):
+            raise NoCredentialSheetFoundError(CREDENTIAL_SHEET_NAMES_TO_VERSION)
+
+        result = self._sheets_to_result(sheets_to_process)
+        return result
+
+    def _sheets_to_result(self, sheets_to_process: List[Worksheet]) -> List[Tuple[str, List[Dict]]]:
+        """Convert list of worksheets to [(sheet_name, [row_dicts])]."""
+        result = []
+        for ws in sheets_to_process:
+            headers = [cell.value for cell in ws[1] if cell.value]
+            rows = list(ws.iter_rows(min_row=2, values_only=True))
+            records = [dict((k, v) for k, v in zip(headers, row, strict=True) if k) for row in rows]
+            result.append((ws.title, records))
+        return result
+
+    @staticmethod
+    def validate_has_credential_sheet(file_content: bytes) -> None:
+        """
+        Raise NoCredentialSheetFoundError if the workbook has no sheet in
+        CREDENTIAL_SHEET_NAMES_TO_VERSION. Used to validate uploads before saving.
+        """
+        if not SushiCredentialsImportFile._get_sheets_to_process(file_content):
+            raise NoCredentialSheetFoundError(CREDENTIAL_SHEET_NAMES_TO_VERSION)
+
+    def _build_annotated_workbook(
+        self, row_results: List[Dict], *, include_credential_health: bool = False
+    ) -> bytes:
+        """
+        Copy data_file xlsx, append annotation columns to credential sheets,
+        and return the resulting workbook as bytes.
+        """
+        from openpyxl import load_workbook  # noqa - slow import
+        from openpyxl.styles import PatternFill  # noqa - slow import
+
+        original_position = self.data_file.tell()
+        self.data_file.seek(0)
+        wb = load_workbook(filename=io.BytesIO(self.data_file.read()))
+        self.data_file.seek(original_position)
+
+        result_by_tab_row = {(r["tab"], r["row"]): r for r in row_results}
+
+        health_by_cred_id: Dict[int, Dict] = {}
+        if include_credential_health:
+            linked_cred_ids = list(
+                SushiCredentialsToImportFile.objects.filter(
+                    import_file=self, sushi_credentials__isnull=False
+                ).values_list("sushi_credentials_id", flat=True)
+            )
+            for cred in SushiCredentials.objects.filter(pk__in=linked_cred_ids).annotate_verified():
+                health_by_cred_id[cred.pk] = {
+                    "verified": getattr(cred, "verified", False),
+                    "broken": cred.broken or "",
+                }
+
+        for ws in wb.worksheets:
+            if ws.title not in CREDENTIAL_SHEET_NAMES_TO_VERSION:
+                continue
+
+            max_col = ws.max_column
+            for col_offset, header in enumerate(self.ANNOTATED_HEADERS, start=1):
+                ws.cell(row=1, column=max_col + col_offset, value=header)
+
+            for row_idx in range(2, ws.max_row + 1):
+                result = result_by_tab_row.get((ws.title, row_idx))
+                if result is None:
+                    continue
+
+                status = result.get("status", "")
+                notes = result.get("notes", "")
+                credential_id = result.get("credential_id")
+
+                col = max_col + 1
+                ws.cell(row=row_idx, column=col, value=self.STATS_LABEL.get(status, status))
+                ws.cell(row=row_idx, column=col + 1, value=notes)
+                ws.cell(row=row_idx, column=col + 2, value=credential_id)
+
+                if include_credential_health and credential_id:
+                    health = health_by_cred_id.get(credential_id, {})
+                    verified = health.get("verified")
+                    verified_cell = ws.cell(
+                        row=row_idx, column=col + 3, value="Yes" if verified else "No"
+                    )
+                    verified_cell.fill = PatternFill(
+                        fill_type="solid", fgColor="C6EFCE" if verified else "FFC7CE"
+                    )
+                    ws.cell(row=row_idx, column=col + 4, value=health.get("broken") or "")
+                else:
+                    ws.cell(row=row_idx, column=col + 3, value="")
+                    ws.cell(row=row_idx, column=col + 4, value="")
+
+                if color := self.STATUS_COLORS.get(status):
+                    fill = PatternFill(fill_type="solid", fgColor=color)
+                    ws.cell(row=row_idx, column=col).fill = fill
+
+        buf = io.BytesIO()
+        wb.save(buf)
+        return buf.getvalue()
+
+    # ------------------------------------------------------------------
+    # Public workflow methods
+    # ------------------------------------------------------------------
+
+    def run_preflight(self) -> None:
+        """
+        Dry-run (rolled-back) import pass that records per-row outcomes in
+        preflight_data / preflight_stats and generates annotated_file_preflight.
+        Sets state to PREFLIGHT; on unexpected error sets PREFLIGHT_FAILED.
+        Does NOT commit any credential changes to the database.
+        """
+        from sushi.logic.data_import import import_sushi_credentials_new  # noqa - circular
+
+        try:
+            row_results: list[dict] = []
+
+            def collect_row(result: dict) -> None:
+                row_results.append(result)
+
+            perform = self.update_behavior_object.to_perform()
+
+            try:
+                with transaction.atomic():
+                    sheets = self._read_xlsx_sheets()
+                    combined_stats: dict = {}
+                    for tab_name, records in sheets:
+                        counter_version = CREDENTIAL_SHEET_NAMES_TO_VERSION[tab_name]
+                        stats = import_sushi_credentials_new(
+                            records,
+                            single_org=self.organization,
+                            update_credentials=perform,
+                            counter_version=counter_version,
+                            row_result_callback=collect_row,
+                            tab_name=tab_name,
+                        )
+                        for k, v in stats.items():
+                            combined_stats[k] = combined_stats.get(k, 0) + v
+                    raise transaction.TransactionManagementError("preflight rollback")
+            except transaction.TransactionManagementError:
+                pass  # Expected – we always roll back preflight
+
+            self.preflight_data = {"rows": row_results}
+            self.preflight_stats = combined_stats
+
+            xlsx_bytes = self._build_annotated_workbook(
+                row_results, include_credential_health=False
+            )
+            fname = f"preflight_{self.pk}.xlsx"
+            self.annotated_file_preflight.save(fname, ContentFile(xlsx_bytes), save=False)
+
+            self.state = SushiCredentialsImportFileState.PREFLIGHT
+            self.save(
+                update_fields=[
+                    "preflight_data",
+                    "preflight_stats",
+                    "annotated_file_preflight",
+                    "state",
+                ]
+            )
+
+        except Exception:
+            logger.exception("Preflight failed for import file %s", self.pk)
+            self.state = SushiCredentialsImportFileState.PREFLIGHT_FAILED
+            self.save(update_fields=["state"])
+            raise
+
+    def run_import(self) -> None:
+        """
+        Run the real import: create/update credentials, link them via
+        SushiCredentialsToImportFile, store results, generate annotated file.
+        Sets state to IMPORTED; on unexpected error sets IMPORT_FAILED.
+        """
+        from sushi.logic.data_import import import_sushi_credentials_new  # noqa - circular
+
+        valid_states = (
+            SushiCredentialsImportFileState.PREFLIGHT,
+            SushiCredentialsImportFileState.IMPORTING,
+        )
+        if self.state not in valid_states:
+            raise ValueError(
+                f"Cannot import from state '{self.state}'. "
+                f"Expected '{SushiCredentialsImportFileState.PREFLIGHT}'."
+            )
+
+        try:
+            row_results: list[dict] = []
+
+            def collect_row(result: dict) -> None:
+                row_results.append(result)
+
+            perform = self.update_behavior_object.to_perform()
+
+            with transaction.atomic():
+                sheets = self._read_xlsx_sheets()
+                combined_stats: dict = {}
+                for tab_name, records in sheets:
+                    counter_version = CREDENTIAL_SHEET_NAMES_TO_VERSION[tab_name]
+                    stats = import_sushi_credentials_new(
+                        records,
+                        single_org=self.organization,
+                        update_credentials=perform,
+                        counter_version=counter_version,
+                        row_result_callback=collect_row,
+                        tab_name=tab_name,
+                    )
+                    for k, v in stats.items():
+                        combined_stats[k] = combined_stats.get(k, 0) + v
+
+                to_create = [
+                    SushiCredentialsToImportFile(
+                        import_file=self,
+                        tab=item.get("tab", ""),
+                        row=item["row"],
+                        sushi_credentials_id=item.get("credential_id"),
+                        was_created=bool(item.get("was_created")),
+                    )
+                    for item in row_results
+                ]
+                SushiCredentialsToImportFile.objects.bulk_create(
+                    to_create,
+                    update_conflicts=True,
+                    update_fields=["sushi_credentials_id", "was_created"],
+                    unique_fields=["import_file", "tab", "row"],
+                )
+
+            self.import_data = {"rows": row_results}
+            self.import_stats = combined_stats
+
+            xlsx_bytes = self._build_annotated_workbook(row_results, include_credential_health=True)
+            fname = f"import_{self.pk}.xlsx"
+            self.annotated_file_import.save(fname, ContentFile(xlsx_bytes), save=False)
+
+            self.state = SushiCredentialsImportFileState.IMPORTED
+            self.save(
+                update_fields=["import_data", "import_stats", "annotated_file_import", "state"]
+            )
+
+        except Exception:
+            logger.exception("Import failed for import file %s", self.pk)
+            self.state = SushiCredentialsImportFileState.IMPORT_FAILED
+            self.save(update_fields=["state"])
+            raise
+
+    def generate_annotated_file(self) -> "Optional[bytes]":
+        """
+        Regenerate annotated_file_import with current credential health data.
+        Uses existing import_data for row results; saves and returns the xlsx bytes.
+        Returns None if the import has not been run yet.
+        """
+        if not self.import_data:
+            return None
+
+        row_results = self.import_data.get("rows", [])
+        xlsx_bytes = self._build_annotated_workbook(row_results, include_credential_health=True)
+        fname = f"import_{self.pk}.xlsx"
+        self.annotated_file_import.save(fname, ContentFile(xlsx_bytes), save=True)
+        return xlsx_bytes
+
+
+class SushiCredentialsToImportFile(CreatedUpdatedMixin, models.Model):
+    import_file = models.ForeignKey(SushiCredentialsImportFile, on_delete=models.CASCADE)
+    tab = models.CharField(max_length=255)
+    row = models.PositiveIntegerField()
+    sushi_credentials = models.ForeignKey(SushiCredentials, null=True, on_delete=models.SET_NULL)
+    was_created = models.BooleanField(
+        default=False,
+        help_text="True if the credential was created by this import (vs. pre-existing match).",
+    )
+
+    class Meta:
+        constraints = (
+            UniqueConstraint(
+                fields=["import_file", "tab", "row"], name="unique_import_file_tab_row"
+            ),
+        )
+        verbose_name_plural = "Sushi credentials to import files"
+
+    def __str__(self):
+        return f"{self.tab} / {self.row} / {self.sushi_credentials or 'Unassigned'}"

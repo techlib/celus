@@ -347,6 +347,26 @@ const routes = [
     },
   },
   {
+    path: "/admin/sushi-credentials-import/",
+    name: "sushi-credentials-import-list",
+    component: () => import("../pages/SushiCredentialsImportListPage.vue"),
+    meta: {
+      hideDateRangeSelector: true,
+      hideOrganizationSelector: true,
+      title: "pages.sushi_credentials_import",
+    },
+  },
+  {
+    path: "/admin/sushi-credentials-import/:id/",
+    name: "sushi-credentials-import-detail",
+    component: () => import("../pages/SushiCredentialsImportDetailPage.vue"),
+    meta: {
+      hideDateRangeSelector: true,
+      hideOrganizationSelector: true,
+      title: "pages.sushi_credentials_import_detail",
+    },
+  },
+  {
     path: "/admin/sushi-by-month/",
     name: "sushi-monthly-overview",
     component: () => import("../pages/SushiCredentialsMonthOverviewPage.vue"),

@@ -32,7 +32,7 @@ from reversion.views import create_revision
 from scheduler.models import FetchIntention
 from scheduler.serializers import MonthOverviewSerializer
 
-from sushi.tasks import delete_credentials_task
+from sushi.tasks import delete_credentials_task, plan_to_delete_credentials_task
 
 from . import filters
 from .logic.export import CredentialsDataFrame, OrganizationsDataFrame, Sheet, XlsxFile
@@ -44,12 +44,16 @@ from .models import (
     CounterVersionChoices,
     DeleteCredentials,
     SushiCredentials,
+    SushiCredentialsImportFile,
+    SushiCredentialsImportFileState,
+    SushiCredentialsToImportFile,
 )
 from .serializers import (
     CloneToNewerSerializer,
     CounterReportTypeSerializer,
     SimpleSushiCredentialsSerializer,
     SushiCredentialsDataSerializer,
+    SushiCredentialsImportFileSerializer,
     SushiCredentialsListFilterSerializers,
     SushiCredentialsListSerializer,
     SushiCredentialsNoSameGlobalSerializer,
@@ -140,6 +144,7 @@ class SushiCredentialsViewSet(ModelViewSet):
         filters.CredentialsLastHarvestableMonthFilter,
         filters.CredentialsPotentialIssuesFilter,
         filters.CredentialsEnabledFilter,
+        filters.CredentialsImportFileFilter,
     ]
     search_fields = ["title", "platform__name", "platform__short_name", "organization__name"]
     ordering = ["organization__name", "platform__name", "-counter_version"]
@@ -188,6 +193,7 @@ class SushiCredentialsViewSet(ModelViewSet):
                     organization_id, self.request.user, admin_required=True
                 )
             )
+
         qs = (
             qs.annotate_same_counts()
             .annotate_can_update()
@@ -737,3 +743,114 @@ class SushiCredentialsViewSet(ModelViewSet):
 class CounterReportTypeViewSet(ReadOnlyModelViewSet):
     serializer_class = CounterReportTypeSerializer
     queryset = CounterReportType.objects.all()
+
+
+class SushiCredentialsImportFileViewSet(ModelViewSet):
+    """
+    Manage SUSHI credentials import files (preflight → import workflow).
+    Restricted to superusers and consortium admins.
+    """
+
+    permission_classes = [SuperuserOrAdminPermission]
+    serializer_class = SushiCredentialsImportFileSerializer
+    http_method_names = ["get", "post", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return SushiCredentialsImportFile.objects.all().order_by("-created")
+
+    @method_decorator(create_revision())
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        delete_creds = request.query_params.get("delete_credentials", "none")
+
+        if delete_creds in ("created", "all"):
+            qs = SushiCredentialsToImportFile.objects.filter(
+                import_file=instance, sushi_credentials__isnull=False
+            )
+            if delete_creds == "created":
+                qs = qs.filter(was_created=True)
+            cred_ids = list(qs.values_list("sushi_credentials_id", flat=True))
+            SushiCredentials.objects.filter(pk__in=cred_ids, to_delete=DeleteCredentials.NO).update(
+                to_delete=DeleteCredentials.WITHOUT_DATA
+            )
+            transaction.on_commit(lambda: plan_to_delete_credentials_task.delay())
+
+        instance.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["post"], url_path="preflight")
+    def preflight(self, request, pk=None):
+        """Trigger async preflight task. Transitions state to PREPROCESSING."""
+        from sushi.tasks import sushi_credentials_import_file_preflight_task
+
+        instance = self.get_object()
+        instance.state = SushiCredentialsImportFileState.PREPROCESSING
+        instance.save(update_fields=["state"])
+        sushi_credentials_import_file_preflight_task.delay(instance.pk)
+        return Response(SushiCredentialsImportFileSerializer(instance).data)
+
+    @action(detail=True, methods=["post"], url_path="import", url_name="import")
+    def import_credentials(self, request, pk=None):
+        """Trigger async import task. Only allowed from PREFLIGHT state."""
+        from sushi.tasks import sushi_credentials_import_file_import_task
+
+        instance = self.get_object()
+        if instance.state != SushiCredentialsImportFileState.PREFLIGHT:
+            return Response(
+                {"detail": f"Cannot import from state '{instance.state}'."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        instance.state = SushiCredentialsImportFileState.IMPORTING
+        instance.save(update_fields=["state"])
+        sushi_credentials_import_file_import_task.delay(instance.pk)
+        return Response(SushiCredentialsImportFileSerializer(instance).data)
+
+    @action(
+        detail=True,
+        methods=["get"],
+        url_path="annotated-file-preflight",
+        url_name="annotated-file-preflight",
+    )
+    def annotated_file_preflight(self, request, pk=None):
+        """Download the preflight annotated xlsx file."""
+        instance = self.get_object()
+        if not instance.annotated_file_preflight:
+            return Response(
+                {"detail": "Preflight annotated file not yet generated."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return _send_xlsx_file_response(
+            instance.annotated_file_preflight, f"preflight_{instance.pk}.xlsx"
+        )
+
+    @action(
+        detail=True,
+        methods=["get"],
+        url_path="annotated-file-import",
+        url_name="annotated-file-import",
+    )
+    def annotated_file_import_download(self, request, pk=None):
+        """Regenerate the import annotated xlsx with current credential health and stream it."""
+        instance = self.get_object()
+        if not instance.import_data:
+            return Response(
+                {"detail": "Import has not been run yet."}, status=status.HTTP_404_NOT_FOUND
+            )
+        xlsx_bytes = instance.generate_annotated_file()
+        response = HttpResponse(
+            xlsx_bytes,
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        label = instance.name or str(instance.pk)
+        response["Content-Disposition"] = f'attachment; filename="import_{label}.xlsx"'
+        return response
+
+
+def _send_xlsx_file_response(file_field, filename: str) -> HttpResponse:
+    """Return an HttpResponse with the xlsx FileField as the body."""
+    response = HttpResponse(
+        file_field.read(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response

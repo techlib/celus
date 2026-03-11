@@ -480,6 +480,8 @@ def where_to_store(instance: models.Model, filename):
             )
         else:
             return f"custom/{instance.user_id}/RAW-{platform.slugified_name}_{ts}{ext}"
+    elif hasattr(instance, "where_to_store"):
+        return f"{instance.where_to_store}/{ts}{ext}"
     else:
         return f"other/{ts}{ext}"
 

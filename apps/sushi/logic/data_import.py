@@ -3,7 +3,7 @@ import logging
 from collections import Counter
 from datetime import timedelta
 from enum import Enum, auto
-from typing import Optional
+from typing import Callable, Optional
 
 import reversion
 from core.logic.dates import last_month, month_end, month_start
@@ -114,6 +114,8 @@ def import_sushi_credentials_new(
     reversion_comment: Optional[str] = None,
     counter_version: int = 5,
     harvest_months: Optional[int] = None,
+    row_result_callback: Optional[Callable[[dict], None]] = None,
+    tab_name: str = "",
 ) -> dict:
     """
     Imports SUSHI credentials from a list of dicts describing the data - new version for xlsx
@@ -161,8 +163,28 @@ def import_sushi_credentials_new(
             logger.log(level, f"row #%03d: {message}", i + 2, *args)
         stats[stat_name] += 1
 
+    _current_row_index: list[int] = [0]  # mutable container so inner functions can read it
+
+    def _emit_row_result(
+        status: str, notes: str = "", credential_id: Optional[int] = None, was_created: bool = False
+    ) -> None:
+        if row_result_callback is not None:
+            row_result_callback(
+                {
+                    "tab": tab_name,
+                    "row": _current_row_index[0],
+                    "status": status,
+                    "notes": notes,
+                    "credential_id": credential_id,
+                    "was_created": was_created,
+                }
+            )
+
+    # Maps (org_id, platform_id, counter_version) → first row number (1-based) seen in this file.
+    seen_file_keys: dict[tuple, int] = {}
     new_credentials = []
     for i, record in enumerate(records):  # noqa: B007 - i is used in `log` function
+        _current_row_index[0] = i + 2
         customer_id = to_clean_str(record.get(Col.CUSTOMER_ID.value))
         if not customer_id:
             log(
@@ -171,6 +193,7 @@ def import_sushi_credentials_new(
                 trivial=True,
                 level=logging.INFO,
             )
+            _emit_row_result("empty_customer_id", "Customer ID empty - interpreting as empty row")
             # skip empty lines
             continue
 
@@ -180,10 +203,12 @@ def import_sushi_credentials_new(
         )
         if not organization_name:
             log("Organization name empty")
+            _emit_row_result("error", "Organization name empty")
             continue
         organization = db_organizations.get(organization_name.lower())
         if not organization:
             log('Unknown organization: "%s"', organization_name)
+            _emit_row_result("error", f'Unknown organization: "{organization_name}"')
             continue
 
         # platform
@@ -197,9 +222,11 @@ def import_sushi_credentials_new(
                 plat_source_org.name_en,
                 organization.name_en,
             )
+            _emit_row_result("error", f'Platform name "{plat_source_org.name_en}" is ambiguous')
             continue
         if not plat_source_other and not plat_source_org:
             log('Unknown platform "%s" for organization "%s"', platform_name, organization_name)
+            _emit_row_result("error", f'Unknown platform "{platform_name}"')
             continue
         platform = plat_source_other or plat_source_org
 
@@ -230,6 +257,7 @@ def import_sushi_credentials_new(
             url = provider["provider"]["url"]
         else:
             log("can't assign url due to missing provider for the platform: '%s'", platform.name_en)
+            _emit_row_result("error", f"No SUSHI URL for platform '{platform.name_en}'")
             continue
 
         # Only https urls are stored within Celus so we need to convert it here
@@ -237,6 +265,21 @@ def import_sushi_credentials_new(
 
         # sync credentials
         key = (organization.pk, platform.pk, counter_version)
+
+        # In-file duplicate: same (org, platform, version) already processed earlier in this run.
+        if key in seen_file_keys:
+            first_row = seen_file_keys[key]
+            log(
+                "Duplicate of row %d in the same file - skipping",
+                first_row,
+                stat_name="duplicates_skipped",
+                level=logging.WARNING,
+            )
+            _emit_row_result("duplicates_skipped", f"Duplicate of row {first_row}")
+            continue
+
+        seen_file_keys[key] = _current_row_index[0]
+
         if key in db_credentials:
             if key in db_identical_credentials:
                 log(
@@ -247,6 +290,7 @@ def import_sushi_credentials_new(
                     counter_version,
                     stat_name="duplicates_skipped",
                 )
+                _emit_row_result("duplicates_skipped", "Duplicate credentials in the database")
                 continue
 
             to_sync = dict(customer_id=customer_id, url=url, **optional)
@@ -267,6 +311,11 @@ def import_sushi_credentials_new(
                             stat_name="diff_skipped",
                             level=logging.WARNING,
                         )
+                    _emit_row_result(
+                        "diff_skipped",
+                        "Credentials differ but update not applied",
+                        credential_id=cr.pk,
+                    )
                     continue
                 with reversion.create_revision():
                     cr.save()
@@ -280,12 +329,16 @@ def import_sushi_credentials_new(
                         stat_name="diff_updated",
                         level=logging.WARNING,
                     )
+                _emit_row_result("diff_updated", "Credentials updated", credential_id=cr.pk)
             else:
                 log(
                     "Credentials already exist in the same version",
                     stat_name="skipped",
                     trivial=True,
                     level=logging.INFO,
+                )
+                _emit_row_result(
+                    "skipped", "Credentials already exist (no change)", credential_id=cr.pk
                 )
         else:
             with reversion.create_revision():
@@ -303,6 +356,7 @@ def import_sushi_credentials_new(
                 db_credentials[key] = cr
                 new_credentials.append(cr)
             log("Credentials created", stat_name="added", level=logging.WARNING)
+            _emit_row_result("added", "Credentials created", credential_id=cr.pk, was_created=True)
 
         # report type assignment
         linked_rts = {rt.code for rt in cr.counter_reports.all()}

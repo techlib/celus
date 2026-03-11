@@ -14,7 +14,13 @@ from scheduler.models import Scheduler
 from sushi.logic.cleanup import delete_fetchattempts_and_related_importbatches
 from sushi.logic.email import send_grouped_harvest_reports, send_harvest_reports
 from sushi.logic.harvest_reports import make_harvest_reports
-from sushi.models import DeleteCredentials, SushiCredentials, SushiFetchAttempt
+from sushi.models import (
+    DeleteCredentials,
+    SushiCredentials,
+    SushiCredentialsImportFile,
+    SushiCredentialsImportFileState,
+    SushiFetchAttempt,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -148,3 +154,43 @@ def plan_to_delete_credentials_task():
         to_delete=DeleteCredentials.NO
     ).values_list("id", flat=True):
         delete_credentials_task.delay(credentials_id)
+
+
+def _get_import_file_instance(
+    import_file_id: int, expected_state: SushiCredentialsImportFileState
+) -> SushiCredentialsImportFile:
+    try:
+        import_file = SushiCredentialsImportFile.objects.select_for_update(nowait=True).get(
+            pk=import_file_id
+        )
+    except SushiCredentialsImportFile.DoesNotExist:
+        logger.warning("SushiCredentialsImportFile %d not found", import_file_id)
+        return
+    except DatabaseError:
+        logger.warning("SushiCredentialsImportFile %d is already being processed", import_file_id)
+        return
+
+    if import_file.state != expected_state:
+        raise ValueError(f"Expected {expected_state} state, got {import_file.state}")
+
+    return import_file
+
+
+@celery.shared_task
+@email_if_fails
+def sushi_credentials_import_file_preflight_task(import_file_id: int):
+    with transaction.atomic():
+        import_file = _get_import_file_instance(
+            import_file_id, SushiCredentialsImportFileState.PREPROCESSING
+        )
+        import_file.run_preflight()
+
+
+@celery.shared_task
+@email_if_fails
+def sushi_credentials_import_file_import_task(import_file_id: int):
+    with transaction.atomic():
+        import_file = _get_import_file_instance(
+            import_file_id, SushiCredentialsImportFileState.IMPORTING
+        )
+        import_file.run_import()

@@ -7,5 +7,10 @@ router.register(r"sushi-credentials", views.SushiCredentialsViewSet, basename="s
 router.register(
     r"counter-report-type", views.CounterReportTypeViewSet, basename="counter-report-type"
 )
+router.register(
+    r"sushi-credentials-import-file",
+    views.SushiCredentialsImportFileViewSet,
+    basename="sushi-credentials-import-file",
+)
 
 urlpatterns = router.urls

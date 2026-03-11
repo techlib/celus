@@ -1,0 +1,131 @@
+en:
+  title: SUSHI credentials bulk import
+  upload: Upload import file
+  upload_tooltip: Upload a new XLSX file to bulk-import SUSHI credentials
+  no_imports: No import files yet
+  back: Back to list
+  import_file: Import file #{id}
+  whole_consortium: Whole consortium
+  preflight_started: Preflight started
+  run_preflight: Run preflight
+  run_preflight_tooltip: Dry-run the import to see how each row would be processed
+  run_import: Import credentials
+  run_import_tooltip: Perform the real import based on preflight results
+  download_preflight: Download preflight file
+  download_preflight_tooltip: Download the annotated XLSX showing per-row preflight results
+  download_import: Download annotated import file
+  download_import_tooltip: Regenerate and download the annotated XLSX with the latest credential health data
+  view_detail: View detail
+  delete: Delete import
+  delete_tooltip: Delete this import file
+  delete_dialog_title: Delete import file #{id}
+  delete_dialog_intro: "Choose what should happen to the SUSHI credentials linked to this import:"
+  delete_credentials:
+    none: Keep all credentials
+    created: Remove only newly created credentials
+    all: Remove all linked credentials (including pre-existing)
+  delete_success: Import file deleted
+  action_error: "Action failed: {msg}"
+  processing: Processing, please wait…
+  state:
+    new: New
+    preprocessing: Running preflight…
+    preflight: Preflight done
+    preflight_failed: Preflight failed
+    importing: Importing…
+    imported: Imported
+    import_failed: Import failed
+  update_behavior:
+    update_none: Don't update existing
+    update_not_verified: Update unverified
+    update_all: Update all
+  col:
+    actions: Actions
+    created: Created
+    file_size: File size
+    import_stats: Import
+    name: Name
+    organization: Organization
+    preflight_stats: Preflight
+    state: State
+    update_behavior: Update behavior
+  name_placeholder: "(no name)"
+  name_label: Name (optional)
+  description_label: Description (optional)
+  stats:
+    preflight: Preflight results
+    import: Import results
+    added: "{n} created"
+    diff_updated: "{n} updated"
+    skipped: "{n} skipped"
+    error: "{n} errors"
+  origin_filter:
+    all: All
+    created: Newly created
+    existing: Pre-existing
+
+cs:
+  title: Hromadný import SUSHI přístupových údajů
+  upload: Nahrát importní soubor
+  upload_tooltip: Nahrát nový XLSX soubor pro hromadný import SUSHI přístupových údajů
+  no_imports: Zatím žádné importní soubory
+  back: Zpět na seznam
+  import_file: Importní soubor #{id}
+  whole_consortium: Celé konsorcium
+  preflight_started: Preflight spuštěn
+  run_preflight: Spustit preflight
+  run_preflight_tooltip: Dry-run importu – zobrazí, jak by byl každý řádek zpracován
+  run_import: Importovat přístupové údaje
+  run_import_tooltip: Provést skutečný import na základě výsledků preflight
+  download_preflight: Stáhnout preflight soubor
+  download_preflight_tooltip: Stáhnout okomentovaný XLSX se výsledky preflight pro každý řádek
+  download_import: Stáhnout okomentovaný importní soubor
+  download_import_tooltip: Přegenerovat a stáhnout okomentovaný XLSX s aktuálním stavem přístupových údajů
+  view_detail: Zobrazit detail
+  delete: Smazat import
+  delete_tooltip: Smazat tento importní soubor
+  delete_dialog_title: Smazat importní soubor #{id}
+  delete_dialog_intro: "Zvolte, co se má stát s přístupovými údaji propojenými s tímto importem:"
+  delete_credentials:
+    none: Ponechat všechny přístupové údaje
+    created: Odstranit jen nově vytvořené přístupové údaje
+    all: Odstranit všechny propojené přístupové údaje (včetně dříve existujících)
+  delete_success: Importní soubor byl smazán
+  action_error: "Akce selhala: {msg}"
+  processing: Zpracovávám, čekejte prosím…
+  state:
+    new: Nový
+    preprocessing: Spouštím preflight…
+    preflight: Preflight hotov
+    preflight_failed: Preflight selhal
+    importing: Importuji…
+    imported: Importováno
+    import_failed: Import selhal
+  update_behavior:
+    update_none: Neaktualizovat stávající
+    update_not_verified: Aktualizovat neověřené
+    update_all: Aktualizovat vše
+  col:
+    created: Vytvořeno
+    state: Stav
+    name: Název
+    organization: Organizace
+    update_behavior: Chování při aktualizaci
+    file_size: Velikost souboru
+    preflight_stats: Preflight
+    import_stats: Import
+    actions: Akce
+  name_placeholder: "(bez názvu)"
+  name_label: Název (volitelný)
+  description_label: Popis (volitelný)
+  stats:
+    preflight: Výsledky preflight
+    import: Výsledky importu
+    added: "{n} vytvořeno"
+    diff_updated: "{n} aktualizováno"
+    skipped: "{n} přeskočeno"
+    error: "{n} chyb"
+  origin_filter:
+    all: Vše
+    created: Nově vytvořené
+    existing: Předchozí

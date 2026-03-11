@@ -25,7 +25,6 @@
       "program": "${workspaceFolder}/manage.py",
       "justMyCode": false,
       "env": {
-        "DEBUG": "True",
         "DJANGO_SETTINGS_MODULE": "config.settings.devel"
       }
     },

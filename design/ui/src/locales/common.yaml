@@ -41,6 +41,8 @@ en:
     supported_non_counter_platforms: non-SUSHI platforms
     sushi: SUSHI
     sushi_fetch_attempts: SUSHI harvests
+    sushi_credentials_import: SUSHI bulk import
+    sushi_credentials_import_detail: SUSHI import detail
     sushi_management: SUSHI management
     sushi_monthly_overview: SUSHI status
     sushi_troubleshooting: Troubleshooting
@@ -480,6 +482,8 @@ cs:
     supported_non_counter_platforms: non-SUSHI platformy
     sushi: SUSHI
     sushi_fetch_attempts: Stahování SUSHI
+    sushi_credentials_import: Hromadný import SUSHI
+    sushi_credentials_import_detail: Detail importu SUSHI
     sushi_management: Správa SUSHI
     sushi_monthly_overview: Stav SUSHI
     sushi_troubleshooting: Řešení problémů

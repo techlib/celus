@@ -254,6 +254,11 @@ export default {
                   linkTo: "sushi-troubleshooting",
                   show: this.showAdminStuff,
                 },
+                {
+                  title: this.$t("pages.sushi_credentials_import"),
+                  linkTo: "sushi-credentials-import-list",
+                  show: this.showManagementStuff,
+                },
               ],
             },
             {

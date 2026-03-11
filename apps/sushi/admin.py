@@ -249,3 +249,28 @@ class CounterReportPlatformAdmin(admin.ModelAdmin):
     search_fields = ["platform__name", "platform__short_name", "counter_report__code"]
     list_display = ["platform", "counter_report"]
     list_filter = ["counter_report", "platform"]
+
+
+class HasSushiCredentials(admin.SimpleListFilter):
+    title = "has sushi credentials"
+    parameter_name = "has"
+
+    def lookups(self, request, model_admin):
+        return (("yes", "Yes"), ("no", "No"))
+
+    def queryset(self, request, queryset):
+        if self.value() == "yes":
+            return queryset.filter(sushi_credentials__isnull=False)
+        if self.value() == "no":
+            return queryset.filter(sushi_credentials__isnull=True)
+        return queryset
+
+
+@admin.register(models.SushiCredentialsToImportFile)
+class SushiCredentialsToImportFileAdmin(admin.ModelAdmin):
+    list_display = ["import_file", "tab", "row", "sushi_credentials", "was_created"]
+    list_filter = ["import_file", "tab", HasSushiCredentials]
+    readonly_fields = ["import_file", "tab", "row", "sushi_credentials", "was_created"]
+
+    def import_file(self, obj: models.SushiCredentialsToImportFile):
+        return obj.import_file.name

@@ -2,8 +2,10 @@ from enum import Enum
 
 from core.logic.type_conversion import to_bool
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from rest_framework import filters
+
+from sushi.models import SushiCredentialsToImportFile
 
 
 class PotentialIssues(str, Enum):
@@ -69,4 +71,26 @@ class CredentialsEnabledFilter(filters.BaseFilterBackend):
         if enabled_str:
             enabled = to_bool(enabled_str)
             queryset = queryset.filter(enabled=enabled)
+        return queryset
+
+
+class CredentialsImportFileFilter(filters.BaseFilterBackend):
+    def filter_queryset(self, request, queryset, view):
+        if import_file_id := request.query_params.get("import_file"):
+            extra_filter = {}
+            match request.query_params.get("import_file_origin"):
+                case "created":
+                    extra_filter["was_created"] = True
+                case "existing":
+                    extra_filter["was_created"] = False
+            queryset = queryset.filter(
+                Exists(
+                    SushiCredentialsToImportFile.objects.filter(
+                        import_file_id=import_file_id,
+                        sushi_credentials_id=OuterRef("pk"),
+                        **extra_filter,
+                    )
+                )
+            )
+
         return queryset

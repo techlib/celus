@@ -125,7 +125,7 @@ cs:
       <v-card-title>
         <v-container fluid>
           <v-row>
-            <v-col cols="auto" align-self="center">
+            <v-col v-if="!importFileId" cols="auto" align-self="center">
               <v-btn @click="activateCreateDialog" color="primary">
                 <v-icon size="small" class="mr-2">fa fa-plus</v-icon>
                 {{ $t("add_new") }}
@@ -178,7 +178,7 @@ cs:
                 {{ $t("sushi.clone_to_newer.tooltip") }}
               </v-tooltip>
             </v-col>
-            <v-col cols="auto" align-self="center">
+            <v-col v-if="!importFileId" cols="auto" align-self="center">
               <v-tooltip location="top">
                 <template #activator="{ props }">
                   <v-btn
@@ -391,7 +391,7 @@ cs:
             </v-col>
           </v-row>
 
-          <v-row>
+          <v-row v-if="!noLegend">
             <v-col>
               <div class="caption">
                 {{ $t("sushi.update.can_update_legend_header") }}
@@ -492,7 +492,7 @@ cs:
                   },
                 ]"
                 v-model="withLastHarvestableMonthSet"
-                :label="$t('title_fields.last_harvestable_month')"
+                :label="$t('sushi.state_desc.last_harvestable_month')"
                 style="min-width: 80px"
               ></v-select>
             </v-col>
@@ -1101,9 +1101,9 @@ export default {
       default: "1200px",
     },
     organizationId: {
-      default: -1,
+      default: null,
       type: Number,
-      required: true,
+      required: false,
     },
     fixedPlatformId: {
       default: null,
@@ -1113,6 +1113,23 @@ export default {
     potentialIssues: {
       default: null,
       type: String,
+    },
+    importFileId: {
+      default: null,
+      type: Number,
+      required: false,
+    },
+    importFileOrigin: {
+      default: null,
+      type: String,
+      required: false,
+      validator: (v) => v === null || ["created", "existing"].includes(v),
+    },
+    noLegend: {
+      // do not show legend for the table
+      default: false,
+      type: Boolean,
+      required: false,
     },
   },
 
@@ -1321,7 +1338,12 @@ export default {
       if (this.currentPlatformFilter) {
         params.platform = this.currentPlatformFilter;
       }
-      if (this.organizationId) {
+      if (this.importFileId) {
+        params.import_file = this.importFileId;
+        if (this.importFileOrigin) {
+          params.import_file_origin = this.importFileOrigin;
+        }
+      } else if (this.organizationId) {
         params.organization = this.organizationId;
       }
       if (this.potentialIssuesFilter) {

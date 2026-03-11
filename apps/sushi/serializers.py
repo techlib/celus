@@ -1,3 +1,4 @@
+import io
 import typing
 
 from core.models import UL_CONS_STAFF
@@ -36,7 +37,9 @@ from .models import (
     CounterReportsToCredentials,
     CounterReportType,
     DeleteCredentials,
+    NoCredentialSheetFoundError,
     SushiCredentials,
+    SushiCredentialsImportFile,
     SushiFetchAttempt,
 )
 
@@ -469,3 +472,56 @@ class SushiCleanupSerializer(Serializer):
 
 class SwitchToPlatformsReportTypesSerializer(Serializer):
     credentials_id = IntegerField(min_value=1, required=True)
+
+
+class SushiCredentialsImportFileSerializer(ModelSerializer):
+    organization = PrimaryKeyRelatedField(
+        queryset=Organization.objects.all(), required=False, allow_null=True
+    )
+
+    class Meta:
+        model = SushiCredentialsImportFile
+        fields = (
+            "pk",
+            "name",
+            "description",
+            "state",
+            "organization",
+            "update_behavior",
+            "preflight_stats",
+            "import_stats",
+            "annotated_file_preflight",
+            "annotated_file_import",
+            "data_file",
+            "file_size",
+            "created",
+            "last_updated",
+        )
+        read_only_fields = (
+            "pk",
+            "state",
+            "preflight_stats",
+            "import_stats",
+            "annotated_file_preflight",
+            "annotated_file_import",
+            "file_size",
+            "created",
+            "last_updated",
+        )
+
+    def create(self, validated_data):
+        data_file = validated_data.pop("data_file")
+        position = data_file.tell()
+        content = data_file.read()
+        data_file.seek(position)
+        try:
+            SushiCredentialsImportFile.validate_has_credential_sheet(content)
+        except NoCredentialSheetFoundError as e:
+            raise ValidationError({"data_file": str(e)}) from e
+        checksum, file_size = SushiCredentialsImportFile.checksum_fileobj(io.BytesIO(content))
+        instance = SushiCredentialsImportFile(
+            checksum=checksum, file_size=file_size, **validated_data
+        )
+        instance.save()
+        instance.data_file.save(data_file.name, data_file, save=True)
+        return instance
