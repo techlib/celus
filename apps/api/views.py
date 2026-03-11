@@ -1,5 +1,7 @@
 import uuid
 
+from ch_export.models import AccessLogExport
+from ch_export.serializers import AccessLogExportCredentialsSerializer
 from core.logic.dates import parse_month
 from core.validators import month_validator
 from django.db.models import Sum
@@ -14,18 +16,30 @@ from hcube.api.models.transforms import StoredMap
 from logs.cubes import AccessLogCube, ch_backend
 from logs.logic.queries import find_best_materialized_view
 from logs.models import AccessLog, DimensionText, ReportType
+from organizations.models import Organization
 from publications.models import Platform, Title
 from rest_framework.fields import BooleanField, CharField, ListField
+from rest_framework.mixins import ListModelMixin
 from rest_framework.response import Response
 from rest_framework.serializers import Serializer
 from rest_framework.views import APIView
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import GenericViewSet, ModelViewSet
 from scheduler.models import FetchIntention
 from sushi.models import SushiCredentials, SushiFetchAttempt
 
 from api.auth import extract_org_from_request_api_key
 from api.permissions import HasOrganizationAPIKey
 from api.throttling import APIKeyBasedThrottle
+
+
+def organization_check(organization: None | Organization) -> None | HttpResponseBadRequest:
+    if not organization:
+        # we should not get here as the permission_classes should take care of it
+        # but this is a guard just in case
+        return HttpResponseBadRequest(
+            "API key authentication not successful - "
+            "you may be missing the api key in the Authorization header"
+        )
 
 
 class RedocView(TemplateView):
@@ -47,13 +61,8 @@ class PlatformReportView(APIView):
 
     def get(self, request, report_type, platform_id):
         organization = extract_org_from_request_api_key(self.request)
-        if not organization:
-            # we should not get here as the permission_classes should take care of it
-            # but this is a guard just in case
-            return HttpResponseBadRequest(
-                "API key authentication not successful - "
-                "you may be missing the api key in the Authorization header"
-            )
+        if response := organization_check(organization):
+            return response
         param_serializer = self.ParamSerializer(data=request.GET)
         param_serializer.is_valid(raise_exception=True)
 
@@ -218,15 +227,27 @@ class FlexibleDataAPIExportViewSet(ModelViewSet):
 
     def get_queryset(self):
         organization = extract_org_from_request_api_key(self.request)
-        if not organization:
-            # we should not get here as the permission_classes should take care of it
-            # but this is a guard just in case
-            return HttpResponseBadRequest(
-                "API key authentication not successful - "
-                "you may be missing the api key in the Authorization header"
-            )
+        # This view has HasOrganizationAPIKey permission so we may assume that
+        # organization is not None
         return FlexibleDataAPIExport.objects.filter(owner_org=organization).order_by("-created")
 
     def perform_create(self, serializer):
         export = serializer.save()
         process_flexible_api_export_task.apply_async(args=(export.pk,), countdown=2)
+
+
+class DataHubCredentialsViewSet(ListModelMixin, GenericViewSet):
+    queryset = AccessLogExport.objects.none()
+    serializer_class = AccessLogExportCredentialsSerializer
+
+    permission_classes = [HasOrganizationAPIKey]
+    throttle_classes = [APIKeyBasedThrottle]
+
+    def get_queryset(self):
+        organization = extract_org_from_request_api_key(self.request)
+        # This view has HasOrganizationAPIKey permission so we may assume that
+        # organization is not None
+        if organization.is_master_organization:
+            return AccessLogExport.objects.all()
+        else:
+            return AccessLogExport.objects.filter(organization=organization)

@@ -350,6 +350,18 @@ export default createStore({
       }
       return false;
     },
+    dataHubHttpPort(state) {
+      if ("CLICKHOUSE_DATA_HUB_HTTP_PORT" in state.basicInfo) {
+        return state.basicInfo["CLICKHOUSE_DATA_HUB_HTTP_PORT"];
+      }
+      return "8443";
+    },
+    dataHubTcpPort(state) {
+      if ("CLICKHOUSE_DATA_HUB_TCP_PORT" in state.basicInfo) {
+        return state.basicInfo["CLICKHOUSE_DATA_HUB_TCP_PORT"];
+      }
+      return "9440";
+    },
     enableRawDataImport(state) {
       return state.basicInfo.ENABLE_RAW_DATA_IMPORT || "None";
     },

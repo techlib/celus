@@ -4,7 +4,7 @@ en:
     title: Database Connection Information
     host: Host
     port: Port
-    port_value: 8443 (HTTPS, recommended) or 9440 (TCP) - select the one that works for your client
+    port_value: "{https_port} (HTTPS, recommended) or {tcp_port} (TCP) - select the one that works for your client"
     database: Database
     username: Username
     password: Password
@@ -33,7 +33,7 @@ cs:
     title: Informace o připojení k databázi
     host: Hostitel
     port: Port
-    port_value: 9440 (TCP) nebo 8443 (HTTPS) - vyberte ten, který funguje pro váš klient
+    port_value: "{tcp_port} (TCP) nebo {https_port} (HTTPS) - vyberte ten, který funguje pro vášeho klienta"
     database: Databáze
     username: Uživatelské jméno
     password: Heslo
@@ -86,7 +86,12 @@ cs:
               {{ $t("database_connection.port") }}
             </td>
             <td class="font-family-monospace">
-              {{ $t("database_connection.port_value") }}
+              {{
+                $t("database_connection.port_value", {
+                  https_port: dataHubHttpPort,
+                  tcp_port: dataHubTcpPort,
+                })
+              }}
             </td>
           </tr>
           <tr>
@@ -282,6 +287,8 @@ export default {
   computed: {
     ...mapGetters({
       clickhouseExportHost: "clickhouseExportHost",
+      dataHubHttpPort: "dataHubHttpPort",
+      dataHubTcpPort: "dataHubTcpPort",
     }),
     testLinkValue() {
       return this.testLink(this.exportObj);

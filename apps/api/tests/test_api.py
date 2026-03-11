@@ -1,12 +1,20 @@
 from unittest.mock import patch
 
 import pytest
+from ch_export.fake_data import AccessLogExportFactory
 from django.urls import reverse
 from export.models import FlexibleDataAPIExport
 from logs.models import FlexibleReport
 
 from api.models import OrganizationAPIKey
 from api.throttling import APIKeyBasedThrottle
+
+
+@pytest.fixture
+def throttle_set():
+    APIKeyBasedThrottle.rate = "1/minute"
+    yield
+    del APIKeyBasedThrottle.rate
 
 
 @pytest.mark.django_db
@@ -416,3 +424,110 @@ class TestFlexibleExportAPI:
                 if present_months:
                     cols = rows[0].split(",")
                     assert cols[2:] == present_months
+
+
+@pytest.mark.django_db()
+class TestDataHubCredentialsView:
+    """
+    Tests for the DataHubCredentialsViewSet API endpoint.
+    Endpoint: GET /api-public/v1/data_hub-credentials/
+
+    Filtering logic:
+    - Non-master org: sees per-org exports (NOT the consortial export)
+    - Master org: sees all exports including the consortial export (organization=None)
+    """
+
+    @pytest.fixture
+    def exports(self, organizations):
+        """
+        Create AccessLogExport records for root, master, and consortium (org=None),
+        bypassing ClickHouse initialization by pre-setting ch_database and ch_password.
+        """
+
+        root_export = AccessLogExportFactory(
+            organization=organizations["root"],
+            ch_database="test_db_root",
+            ch_password="test_pw_root",
+        )
+        master_export = AccessLogExportFactory(
+            organization=organizations["master"],
+            ch_database="test_db_master",
+            ch_password="test_pw_master",
+        )
+        consortium_export = AccessLogExportFactory(
+            organization=None, ch_database="test_db_consortium", ch_password="test_pw_consortium"
+        )
+        return {"root": root_export, "master": master_export, "consortium": consortium_export}
+
+    def test_no_api_key(self, client, organizations):
+        resp = client.get(reverse("public:data_hub-credentials-api-list"))
+        assert resp.status_code == 401
+
+    def test_bad_api_key(self, client, organizations):
+        resp = client.get(
+            reverse("public:data_hub-credentials-api-list"),
+            HTTP_AUTHORIZATION="Api-Key RANDOM.value",
+        )
+        assert resp.status_code == 401
+
+    def test_user_auth_without_api_key(self, admin_client, organizations):
+        """Authenticated user session without API key should be rejected."""
+        resp = admin_client.get(reverse("public:data_hub-credentials-api-list"))
+        assert resp.status_code == 403
+
+    @pytest.mark.parametrize(
+        ["organization", "cred_organizations"],
+        [("standalone", set()), ("master", {"root", "master", None}), ("root", {"root"})],
+    )
+    def test_list_filtering(self, client, organizations, exports, organization, cred_organizations):
+        """
+        Verify that listing credentials returns the correct subset based on
+        whether the requesting org is master or non-master.
+        Consortial exports (organization=None) are only visible to master org.
+        """
+
+        org = organizations[organization]
+        api_key, key_val = OrganizationAPIKey.objects.create_key(organization=org, name="test")
+        resp = client.get(
+            reverse("public:data_hub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
+        )
+        assert resp.status_code == 200
+        assert set(e.get("organization") for e in resp.json()) == cred_organizations
+
+    def test_response_contains_credential_fields(self, client, organizations, exports):
+        """Response records should contain ClickHouse connection credential fields."""
+        org = organizations["root"]  # non-master, sees root + master (not consortium)
+        api_key, key_val = OrganizationAPIKey.objects.create_key(organization=org, name="test")
+        resp = client.get(
+            reverse("public:data_hub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data
+        record = data[0]
+        assert "host" in record
+        assert "organization" in record
+        assert "username" in record
+        assert "database" in record
+        assert "password" in record
+        assert "http_port" in record
+        assert "tcp_port" in record
+        assert record["http_port"] == 8443
+        assert record["tcp_port"] == 9440
+
+    def test_throttling(self, client, organizations, throttle_set):
+        """Throttling should be applied per API key."""
+
+        org = organizations["root"]
+        api_key, key_val = OrganizationAPIKey.objects.create_key(organization=org, name="test")
+
+        def make_request():
+            return client.get(
+                reverse("public:data_hub-credentials-api-list"),
+                HTTP_AUTHORIZATION=f"Api-Key {key_val}",
+            )
+
+        resp1 = make_request()
+        assert resp1.status_code == 200
+        resp2 = make_request()
+        assert resp2.status_code == 429

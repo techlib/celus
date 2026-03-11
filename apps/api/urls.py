@@ -69,7 +69,7 @@ if settings.DEBUG:
 
     class CustomSchemaGenerator(SchemaGenerator):
         def has_view_permissions(self, path, method, view):  # generate schemas for all
-            # only views with a a serializer can be used to generate schema
+            # only views with a serializer can be used to generate schema
             # otherwise an exception is thrown
             try:
                 view.get_serializer_class()

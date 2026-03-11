@@ -9,6 +9,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 urlpatterns = [
+    path("api-public/v1/", include("api.public_urls", namespace="public")),
     path("api/", include("api.urls")),
     path("metrics", PrometheusMetricsView.as_view(), name="metrics"),
     path(settings.CELUS_ADMIN_SITE_PATH, admin.site.urls),

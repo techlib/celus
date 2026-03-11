@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Optional
 
+from django.conf import settings
 from logs.logic.export_analytical.exports.hcube import sanitize_identifier
 from rest_framework import serializers
 
@@ -20,6 +21,40 @@ class AccessLogExportBatchSerializer(serializers.ModelSerializer):
                 "report_type__short_name", flat=True
             )
         )
+
+
+class AccessLogExportCredentialsSerializer(serializers.ModelSerializer):
+    organization = serializers.SerializerMethodField()
+    host = serializers.SerializerMethodField()
+    username = serializers.CharField(source="ch_database", read_only=True)
+    database = serializers.CharField(source="ch_database", read_only=True)
+    password = serializers.CharField(source="ch_password", read_only=True)
+    tcp_port = serializers.SerializerMethodField()
+    http_port = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AccessLogExport
+        fields = [
+            "host",
+            "username",
+            "organization",
+            "database",
+            "password",
+            "http_port",
+            "tcp_port",
+        ]
+
+    def get_host(self, obj):
+        return settings.CLICKHOUSE_EXPORT_HOST
+
+    def get_tcp_port(self, obj):
+        return settings.CLICKHOUSE_DATA_HUB_TCP_PORT
+
+    def get_http_port(self, obj):
+        return settings.CLICKHOUSE_DATA_HUB_HTTP_PORT
+
+    def get_organization(self, obj) -> None | str:
+        return obj.organization and obj.organization.name
 
 
 class AccessLogExportSerializer(serializers.ModelSerializer):
