@@ -5,12 +5,19 @@
     :color="tag.bg_color"
     variant="flat"
     class="pt-0 tag-chip"
-    :class="{ 'tag-chip--long': isLongText }"
+    :class="{
+      'tag-class-chip': showClass,
+      'tag-chip--truncate': truncate,
+      'tag-empty': !text && !showClass,
+    }"
     :closable="removable"
     :to="to"
     @click:close="close"
   >
-    <v-icon size="x-small" class="mr-2" v-if="!hideIcon && !showClass"
+    <v-icon
+      size="x-small"
+      class="mr-2 tag-chip-icon"
+      v-if="!hideIcon && !showClass"
       >fa fa-tag</v-icon
     >
     <span
@@ -21,9 +28,13 @@
       }"
       class="chip-class"
       :class="{ small: small }"
-      >{{ tag.tag_class.name }}</span
+      ><span class="chip-class-text" ref="chipTruncatedClass">{{
+        tag.tag_class.name
+      }}</span></span
     >
-    {{ text }}
+    <span class="tag-chip-text">
+      {{ text }}
+    </span>
   </v-chip>
 </template>
 
@@ -32,6 +43,8 @@ import color from "color";
 
 export default {
   name: "TagChipSimple",
+
+  emits: ["truncated"],
 
   props: {
     tag: { required: true, type: Object },
@@ -44,6 +57,10 @@ export default {
       type: Boolean,
     },
     small: {
+      default: false,
+      type: Boolean,
+    },
+    truncate: {
       default: false,
       type: Boolean,
     },
@@ -65,12 +82,15 @@ export default {
     },
   },
 
+  data() {
+    return {
+      classTruncated: false,
+    };
+  },
+
   computed: {
     text() {
       return this.tag.name;
-    },
-    isLongText() {
-      return (this.text || "").length >= 25;
     },
     color() {
       if (this.tag.bg_color === "#FFFFFF") {
@@ -143,42 +163,112 @@ export default {
         tagId: this.tag.pk,
       });
     },
+    // Detect whether the class name text is truncated and emit the result so the parent can show a tooltip only when needed.
+    checkTruncation() {
+      const el = this.$refs.chipTruncatedClass;
+      if (!el) {
+        this.classTruncated = false;
+        this.$emit("truncated", false);
+        return;
+      }
+      const truncated = el.scrollWidth > el.clientWidth;
+      this.classTruncated = truncated;
+      this.$emit("truncated", truncated);
+    },
+  },
+
+  mounted() {
+    this.$nextTick(() => {
+      this.checkTruncation();
+    });
   },
 };
 </script>
 
 <style lang="scss" scoped>
 .tag-chip {
+  display: inline-block;
   height: auto;
+  width: auto;
   min-width: 0;
-  width: fit-content;
-}
-
-.tag-chip--long {
-  min-width: 300px;
+  max-width: max-content;
 }
 
 .tag-chip:deep(.v-chip__content) {
-  white-space: normal;
-  overflow-wrap: break-word;
-  word-break: normal;
+  align-items: center;
   hyphens: auto;
   max-width: 100%;
-  padding: 2px 10px 2px 0;
+  min-width: 0;
+  padding: 0;
+  white-space: normal;
+  word-break: normal;
+}
+
+.tag-chip--truncate {
+  align-items: center;
+  display: flex;
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.v-chip.tag-empty {
+  padding: 2.5px 10px 2.5px 12px !important;
+}
+
+.tag-chip--truncate:deep(.v-chip__content),
+.tag-chip--truncate .tag-chip-text {
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tag-chip--truncate .tag-chip-text {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.tag-class-chip {
+  padding: 0 12px 0 0;
+}
+
+.tag-chip-icon {
+  align-self: center;
 }
 
 .chip-class {
+  align-items: center;
+  align-self: stretch;
   border-radius: 14px 0 0 14px;
+  display: flex;
   font-size: 80%;
+  margin-right: 8px;
+  max-width: 92px;
   opacity: 0.9;
-  margin: 0 8px 0 -10px;
-  line-height: 28px;
-  padding: 0 4px;
-  white-space: normal;
+  padding: 2px 8px 2px 10px;
 
   &.small {
-    line-height: 20px;
-    margin: 0 8px 0 -7px !important;
+    padding: 2px 8px 2px 7px;
   }
+}
+
+.chip-class-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-chip-text {
+  display: inline-block;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.chip-class + .tag-chip-text,
+.tag-chip-icon + .tag-chip-text {
+  padding-left: 0;
 }
 </style>

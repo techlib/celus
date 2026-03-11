@@ -37,11 +37,12 @@ cs:
 <template>
   <v-container fluid class="pt-0 px-0 px-sm-2">
     <v-row>
-      <v-col class="pt-0">
+      <v-col class="pt-0" cols="auto">
         <TagSelector
           v-model="selectedTags"
           scope="platform"
           dont-check-exclusive
+          min-width="200px"
         ></TagSelector>
       </v-col>
       <v-spacer></v-spacer>

@@ -35,11 +35,12 @@ cs:
   >
     <template #top>
       <v-row>
-        <v-col>
+        <v-col cols="auto">
           <TagSelector
             v-model="selectedTags"
             scope="organization"
             dont-check-exclusive
+            min-width="200px"
           ></TagSelector>
         </v-col>
         <v-spacer></v-spacer>

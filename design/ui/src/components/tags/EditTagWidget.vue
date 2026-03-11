@@ -53,15 +53,14 @@ cs:
                   :label="$t('labels.tag_color')"
                 ></ColorEntry>
               </v-col>
-              <v-col cols="3" class="align-self-center">
-                <TagChip v-if="tagClass" :tag="tagPreview"></TagChip>
-              </v-col>
-              <v-col cols="3" class="align-self-center">
-                <TagChip
-                  v-if="tagClass"
-                  :tag="tagPreviewFull"
-                  show-class
-                ></TagChip>
+              <v-col
+                cols="6"
+                class="align-start"
+                style="display: flex; flex-direction: column; gap: 8px"
+                v-if="tagClass"
+              >
+                <TagChip :tag="tagPreview" class="tag-chip-preview"></TagChip>
+                <TagChip :tag="tagPreviewFull" show-class></TagChip>
               </v-col>
             </v-row>
           </v-container>
@@ -91,15 +90,15 @@ cs:
 </template>
 
 <script>
+import TagChip from "@/components/tags/TagChip";
+import TagClassSelector from "@/components/tags/TagClassSelector";
+import ColorEntry from "@/components/util/ColorEntry";
+import { accessLevels } from "@/libs/tags";
 import cancellation from "@/mixins/cancellation";
 import formRulesMixin from "@/mixins/formRulesMixin";
-import { mapActions, mapGetters } from "vuex";
-import ColorEntry from "@/components/util/ColorEntry";
-import TagChip from "@/components/tags/TagChip";
 import tagAccessLevels from "@/mixins/tagAccessLevels";
 import tagColors from "@/mixins/tagColors";
-import { accessLevels } from "@/libs/tags";
-import TagClassSelector from "@/components/tags/TagClassSelector";
+import { mapActions, mapGetters } from "vuex";
 
 export default {
   name: "EditTagWidget",
@@ -244,3 +243,9 @@ export default {
   },
 };
 </script>
+
+<style lang="scss" scoped>
+.tag-chip-preview {
+  max-width: fit-content;
+}
+</style>

@@ -190,6 +190,7 @@ cs:
               :tag="tag"
               small
               show-class
+              truncate
             ></TagChip>
           </template>
         </template>

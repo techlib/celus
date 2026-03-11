@@ -29,7 +29,7 @@
               disabled
             ></TagChip>
             <TagChip v-else :tag="item.raw"></TagChip>
-            <span class="text-caption">{{ item.raw.tag_class.name }}</span>
+            <span class="text-caption ml-2">{{ item.raw.tag_class.name }}</span>
           </v-list-item-title>
         </template>
         <template #subtitle>
@@ -43,11 +43,13 @@
       <!-- tooltips on tags work strange in autocomplete and the whole tag
       sometimes disappears, so we disable the tooltip here -->
       <!-- after reload, the item.raw is a number, so we need to check if it is an object -->
+      <!-- Pass `truncate` to TagChip to keep long tag text from overflowing in the autocomplete chips. -->
       <TagChip
         v-if="typeof item.raw === 'object'"
         v-bind="props"
         :tag="item.raw"
         small
+        truncate
         :hide-icon="!singleTag"
         hide-tooltip
         :removable="!singleTag && !disabled"
