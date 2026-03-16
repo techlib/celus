@@ -98,7 +98,7 @@ dataSources:
       Data_Type:
         - Journal
         - Conference
-        - Newspaper_Or_Newsletter
+        - Newspaper_or_Newsletter
       Access_Type:
         - Controlled
         - Open
@@ -110,7 +110,7 @@ dataSources:
       Data_Type:
         - Journal
         - Other
-        - Newspaper_Or_Newsletter
+        - Newspaper_or_Newsletter
       Access_Type:
         - Controlled
         - OA_Gold

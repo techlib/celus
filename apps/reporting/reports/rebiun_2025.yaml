@@ -86,7 +86,7 @@ dataSources:
       - Conference
       - Dataset
       - Interactive_Resource
-      - Newspaper_Or_Newsletter
+      - Newspaper_or_Newsletter
       - Other
       - Patent
       - Platform
