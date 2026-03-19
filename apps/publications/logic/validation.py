@@ -6,6 +6,10 @@ from isbnlib import NotValidISBNError, canonical, is_isbn10, is_isbn13, mask, to
 logger = logging.getLogger(__name__)
 # hyphen, en dash, em dash, minus, fullwidth hyphen
 issn_matcher = re.compile(r"(\d{4})[-–—−\uFF0D]?(\d{3}[\dXx])")
+# doi regex taken from https://github.com/inveniosoftware/idutils/blob/master/idutils/utils.py#L22
+doi_regexp = re.compile(
+    r"(doi:\s*|(?:https?://)?(?:dx\.)?doi\.org/)?(10\.\d+(\.\d+)*/.+)$", flags=re.I
+)
 issn_number_matcher = re.compile(r"^\d{0,7}[\dXx]$")
 issn_strict_matcher = re.compile(r"(\d{4})-(\d{3}[\dXx])")
 
@@ -73,6 +77,16 @@ def normalize_isbn(isbn: str) -> str:
     if is_isbn10(isbn):
         return to_isbn13(isbn)
     return isbn
+
+
+def normalize_doi(doi: str) -> str:
+    """
+    Normalize DOI to canonical form.
+    See TestNormalizeDOI for examples.
+    """
+    if m := doi_regexp.match(doi.strip()):
+        return m.group(2)
+    return doi.strip()
 
 
 def normalize_title(title: str) -> str:

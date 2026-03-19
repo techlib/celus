@@ -1,6 +1,6 @@
 import pytest
 
-from publications.logic.validation import normalize_isbn, normalize_issn
+from publications.logic.validation import normalize_doi, normalize_isbn, normalize_issn
 
 
 class TestNormalizeISBN:
@@ -45,3 +45,28 @@ class TestNormalizeISSN:
     )
     def test_normalize_issn(self, inp, expected):
         assert normalize_issn(inp) == expected
+
+
+class TestNormalizeDOI:
+    @pytest.mark.parametrize(
+        ["inp", "expected"],
+        [
+            pytest.param("10.1000/182", "10.1000/182", id="bare doi"),
+            pytest.param("https://doi.org/10.1000/182", "10.1000/182", id="https doi.org url"),
+            pytest.param("http://doi.org/10.1000/182", "10.1000/182", id="http doi.org url"),
+            pytest.param(
+                "https://dx.doi.org/10.1000/182", "10.1000/182", id="https dx.doi.org url"
+            ),
+            pytest.param("http://dx.doi.org/10.1000/182", "10.1000/182", id="http dx.doi.org url"),
+            pytest.param("doi:10.1000/182", "10.1000/182", id="doi: prefix"),
+            pytest.param("doi: 10.1000/182", "10.1000/182", id="doi: prefix with space"),
+            pytest.param("DOI:10.1000/182", "10.1000/182", id="DOI: prefix uppercase"),
+            pytest.param(" 10.1000/182 ", "10.1000/182", id="whitespace trimmed"),
+            pytest.param(
+                "10.1000.10/test-id.v2", "10.1000.10/test-id.v2", id="multi-segment prefix"
+            ),
+            pytest.param("not-a-doi", "not-a-doi", id="invalid doi returned as-is"),
+        ],
+    )
+    def test_normalize_doi(self, inp, expected):
+        assert normalize_doi(inp) == expected

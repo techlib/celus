@@ -10,7 +10,7 @@ from typing import Any, BinaryIO, Callable, Dict, Generator, Iterable, List, Opt
 
 from django.db.models import Q
 from publications.logic.title_management import TitleRec
-from publications.logic.validation import normalize_isbn, normalize_issn
+from publications.logic.validation import normalize_doi, normalize_isbn, normalize_issn
 from publications.models import Title
 
 
@@ -159,9 +159,9 @@ class TitleListReader(abc.ABC):
 class CsvReaderMixin:
     attrs = {
         "isbn": {"normalize": normalize_isbn},
-        "issn": {"normalize": lambda x: normalize_issn(x)},
-        "eissn": {"normalize": lambda x: normalize_issn(x)},
-        "doi": {"normalize": None},
+        "issn": {"normalize": normalize_issn},
+        "eissn": {"normalize": normalize_issn},
+        "doi": {"normalize": normalize_doi},
         "proprietary_ids": {"normalize": lambda x: {x}},
     }
 

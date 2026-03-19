@@ -19,6 +19,7 @@ from .title_management import Cache, TitleManager
 from .validation import (
     normalize_author_id,
     normalize_author_name,
+    normalize_doi,
     normalize_isbn,
     normalize_issn,
     normalize_title,
@@ -48,6 +49,7 @@ class ItemRec:
         self.isbn = self.isbn and normalize_isbn(self.isbn)
         self.issn = self.issn and normalize_issn(self.issn)
         self.eissn = self.eissn and normalize_issn(self.eissn)
+        self.doi = self.doi and normalize_doi(self.doi)
         if isinstance(self.publication_date, date):
             self.publication_date = self.publication_date.isoformat()
         else:

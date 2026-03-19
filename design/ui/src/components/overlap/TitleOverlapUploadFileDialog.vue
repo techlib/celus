@@ -5,7 +5,7 @@ en:
   upload_csv_file: Upload CSV file with titles
   dialog_intro: |
     Upload a CSV file containing one title per line. The file should contain at least one
-    of the following columns - <span class="id-highlight">ISBN</span>, <span class="id-highlight">ISSN</span>, <span class="id-highlight">eISSN</span> and <span class="id-highlight">Proprietary ID</span>. If unsure how to prepare the file, please have a look at
+    of the following columns - <span class="id-highlight">ISBN</span>, <span class="id-highlight">ISSN</span>, <span class="id-highlight">eISSN</span>, <span class="id-highlight">DOI</span> and <span class="id-highlight">Proprietary ID</span>. If unsure how to prepare the file, please have a look at
     <a href="https://support.celus.net/support/solutions/articles/103000062844" target="_blank">
     knowledgebase entry</a>.
 
@@ -13,7 +13,7 @@ cs:
   upload_csv_file: Nahrajte soubor CSV s tituly
   dialog_intro: |
     Nahrajte CSV soubor s jedním titulem na řádek. Soubor by měl obsahovat alespoň jeden
-    z následujících sloupců - <span class="id-highlight">ISBN</span>, <span class="id-highlight">ISSN</span>, <span class="id-highlight">eISSN</span> a <span class="id-highlight">Proprietary ID</span>. Pokud nevíte, jak soubor připravit, podívejte se na
+    z následujících sloupců - <span class="id-highlight">ISBN</span>, <span class="id-highlight">ISSN</span>, <span class="id-highlight">eISSN</span>, <span class="id-highlight">DOI</span> a <span class="id-highlight">Proprietary ID</span>. Pokud nevíte, jak soubor připravit, podívejte se na
     <a href="https://support.celus.net/support/solutions/articles/103000062844" target="_blank">
     tento návod</a>.
 </i18n>

@@ -19,6 +19,7 @@ from logs.logic.clickhouse import resync_import_batch_with_clickhouse
 from logs.models import AccessLog, ImportBatch, LastAction
 
 from publications.logic.validation import (
+    normalize_doi,
     normalize_isbn,
     normalize_issn,
     normalize_title,
@@ -185,12 +186,13 @@ class TitleManager:
         if eissn:
             eissn = normalize_issn(eissn)
         isbn = normalize_isbn(record.isbn) if record.isbn else record.isbn
+        doi = normalize_doi(record.doi) if record.doi else record.doi
         return TitleRec(
             name=normalize_title(record.name) if record.name else record.name,
             isbn=isbn,
             issn=issn,
             eissn=eissn,
-            doi=record.doi,
+            doi=doi,
             pub_type=record.pub_type,
             proprietary_ids=record.proprietary_ids,
             uri=record.uri,
@@ -357,7 +359,7 @@ class TitleManager:
         for key, value in record.title_ids.items():
             value = value.strip() if value else value
             if key == "DOI":
-                doi = value
+                doi = normalize_doi(value) if value else value
             elif key == "Online_ISSN":
                 eissn = normalize_issn(value) if value else value
             elif key == "Print_ISSN":
