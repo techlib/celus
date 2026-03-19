@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [11.2.1] - 2026-03-19
+
+### Changed
+
+#### Frontend
+
+- mark PR as fallback report to PR51 in DBS special report
+
+#### Backend
+
+- deduce pub_type `Multimedia` for items from the IR_M1 report in COUNTER 5.0
+- introduce new publication types for items and titles derived from COUNTER 5.1
+- use smarter query when listing items on a platform (only query report types which support items)
+- use reports from platform by default for SUSHI credentials - changes how imported credentials behave
+- update nigiri to 5.1.0
+- update nibbler to 13.1.1
+
+### Fixed
+
+#### Frontend
+
+- align data coverage heatmap in CoverageMap
+
+#### Backend
+
+- fix division by zero in Excel exports in trend mode
+- fix incorrect spelling of Newspaper_or_Newsletter in DBS and Rebiun reports
+- always use list of IDs when querying tagged titles in reporting - fixes crashes in reports with tag roll-up and many tagged titles
+- make sure that sushi list filter potential_issues=can_update and potential_issues=can_update_verified excludes broken credentials
+- fix xlsxwriter.exceptions.EmptyChartSeries being raised in Exporter when a certain condition was met in trend mode
+- disable cachalot when processing tagging batches to prevent memory issues when processing large batches
+- drop tables from Data Hub when all data for that report type is deleted from CELUS
+- fix some tests which were failing due to ItemFactory possibly generating same dates in batch mode
+
 ## [11.2.0] - 2026-02-23
 
 ### Added

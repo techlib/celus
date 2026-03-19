@@ -1,3 +1,25 @@
+- version: 11.2.1
+  title:
+    en: Bugfix release 11.2.1
+    cs: Opravná verze 11.2.1
+  text:
+    en: |
+      - Several issues in reporting were fixed, including export of empty charts, crash when many tagged titles were present in a report, and other small issues.
+      - Filtering of credentials was fixed to exclude broken credentials from updatable list
+      - Listing of items on a platform was optimized for speed
+      - Spelling of Newspaper_or_Newsletter in DBS and Rebiun reports was fixed
+      - Several other small improvements and bug fixes were introduced
+    cs: |
+      - Několik chyb v reportingu bylo opraveno, včetně exportu prázdných grafů, pádu při velkém počtu štítkovaných titulů v reportu a dalších drobných chyb.
+      - Filtrování přihlašovacích údajů bylo opraveno, aby nezahrnovalo nefunkční přihlašovací údaje do seznamu aktualizovatelných
+      - Seznam items na platformě byl optimalizován pro rychlost
+      - Pravopis Newspaper_or_Newsletter v reportech DBS a Rebiun byl opraven
+      - Bylo provedeno několik dalších drobných vylepšení a oprav chyb
+  is_new_feature: FALSE
+  is_update: TRUE
+  is_bug_fix: TRUE
+  notify_users: FALSE
+
 - version: 11.2.0
   title:
     en: Introducing CELUS Data Hub, ISSN-L support, and many other improvements in CELUS 11.2.0
