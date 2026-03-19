@@ -1884,6 +1884,10 @@ export default {
         this.loadRegistryData();
         if (this.useCounterReportsFromPlatform) {
           this.fillSelectedReportTypesBasedOnPlatform();
+        } else if (!this.credentials) {
+          this.selectedReportTypes = this.reportTypesFromPlatform.map(
+            (e) => e.pk,
+          );
         }
         if (this.$refs.form) {
           this.$refs.form.resetValidation();
