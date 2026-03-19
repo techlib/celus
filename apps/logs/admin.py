@@ -135,7 +135,7 @@ class MetricAdmin(TranslationAdmin):
 
 @admin.register(models.ReportInterestMetric)
 class ReportInterestMetricAdmin(TranslationAdmin):
-    list_display = ["report_type", "metric", "interest_group"]
+    list_display = ["report_type", "metric", "interest_group", "interest_profile"]
     list_filter = [
         ("report_type", admin.RelatedOnlyFieldListFilter),
         ("metric", admin.RelatedOnlyFieldListFilter),

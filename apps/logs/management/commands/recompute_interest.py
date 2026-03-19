@@ -83,9 +83,14 @@ def recompute_interest_force(queryset=None, no_clickhouse=False) -> Counter:
         )
         with atomic():
             ib_ids = list(ibs.values_list("pk", flat=True).select_for_update())  # locks the rows
+            mat_interest_rt_ids = list(
+                ReportType.objects.filter(
+                    materialization_spec__base_report_type=interest_rt
+                ).values_list("pk", flat=True)
+            )
             # delete the interest data from accesslog and clickhouse
             al_filters = {
-                "report_type_id": interest_rt.pk,
+                "report_type_id__in": [interest_rt.pk, *mat_interest_rt_ids],
                 "organization_id": organization.pk,
                 "platform_id": platform.pk,
                 "import_batch_id__in": ib_ids,
@@ -234,7 +239,12 @@ class Command(BaseCommand):
         parser.add_argument(
             "-o", dest="organization", help="short name or ID of the organization to process"
         )
-        parser.add_argument("-f", dest="force", action="store_true", help="force recomputation")
+        parser.add_argument(
+            "-f",
+            dest="force",
+            action="store_true",
+            help="force recomputation by pre-deleting interest data - is about 5x faster",
+        )
         parser.add_argument(
             "--no-clickhouse",
             action="store_true",
