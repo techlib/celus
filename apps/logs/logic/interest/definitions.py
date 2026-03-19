@@ -222,7 +222,10 @@ INTEREST_DEFAULT_REPORT_TYPES = {
     (5, "IR_M1"): {
         "interest": {
             "multimedia": {
-                "metrics": {"Total_Item_Requests": "total", "Unique_Item_Requests": "unique"}
+                # IR_M1 in COUNTER 5.0 does not report Unique_Item_Requests,
+                # so we use Total_Item_Requests regardless of the profile
+                # (unlike for IR_M1 in COUNTER 5.1 which has both Total and Unique Item Requests)
+                "metrics": {"Total_Item_Requests": None}
             }
         },
         "superseded_by": (51, "IR_M1"),
