@@ -47,6 +47,7 @@ class TestMaximusSync:
                 "short_name": "Abc",
                 "raw_data_import_enabled": True,
                 "master_organization": False,
+                "country": "",
             },
         )
         out = json.loads(json.dumps(get_organizations()))
@@ -59,6 +60,7 @@ class TestMaximusSync:
             short_name="Spring Library",
             raw_data_import_enabled=False,
             internal_id="MASTER1",
+            country="CZ",
         )
         check = (
             check[0],
@@ -68,6 +70,7 @@ class TestMaximusSync:
                 "short_name": "Spring Library",
                 "raw_data_import_enabled": False,
                 "master_organization": True,
+                "country": "CZ",
             },
         )
         out = json.loads(json.dumps(get_organizations()))

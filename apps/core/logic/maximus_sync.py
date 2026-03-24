@@ -43,7 +43,14 @@ class CelusOrganizationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Organization
-        fields = ("ext_id", "name", "short_name", "raw_data_import_enabled", "master_organization")
+        fields = (
+            "ext_id",
+            "name",
+            "short_name",
+            "raw_data_import_enabled",
+            "master_organization",
+            "country",
+        )
 
 
 class CelusUserOrganizationSerializer(serializers.ModelSerializer):
