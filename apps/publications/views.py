@@ -35,6 +35,7 @@ from logs.models import (
     InterestConfig,
     InterestGroup,
     Metric,
+    OrganizationPlatform,
     ReportType,
     ReportTypeToDimension,
 )
@@ -58,7 +59,7 @@ from rest_framework.response import Response
 from rest_framework.status import HTTP_202_ACCEPTED
 from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet, ModelViewSet, ReadOnlyModelViewSet, ViewSet
-from sushi.models import CounterReportPlatform
+from sushi.models import CounterReportPlatform, SushiCredentials
 from tags.models import Tag
 
 from config.permissions import IsAuthenticatedWithOptional2FA
@@ -295,10 +296,12 @@ class PlatformViewSet(CreateModelMixin, UpdateModelMixin, ReadOnlyModelViewSet):
         # only those that have an organization connected
         elif "used_only" in self.request.query_params:
             qs = Platform.objects.filter(
-                Q(organization__isnull=False)
-                | Q(sushicredentials__isnull=False)
-                | Q(source__organization__isnull=False)
-            ).distinct()
+                Exists(OrganizationPlatform.objects.filter(platform=OuterRef("pk")))
+                | Exists(SushiCredentials.objects.filter(platform=OuterRef("pk")))
+                | Exists(
+                    DataSource.objects.filter(platform=OuterRef("pk"), organization__isnull=False)
+                )
+            )
         else:
             qs = Platform.objects.all()
         return qs.select_related("source", "source__organization")
