@@ -30,7 +30,7 @@ from rest_framework.fields import (
 from rest_framework.relations import PrimaryKeyRelatedField
 from rest_framework.serializers import ModelSerializer, Serializer
 
-from . import filters
+from .filters.credentials import PotentialIssues
 from .models import (
     COUNTER_REPORTS,
     AttemptStatus,
@@ -331,9 +331,7 @@ class SushiCredentialsListFilterSerializers(Serializer):
     platform = IntegerField(required=False)
     counter_version = IntegerField(required=False)
     last_harvestable_month = BooleanField(required=False)
-    potential_issues = ChoiceField(
-        choices=[e.value for e in filters.PotentialIssues], required=False
-    )
+    potential_issues = ChoiceField(choices=[e.value for e in PotentialIssues], required=False)
     enabled = BooleanField(required=False)
     month = CharField(validators=[month_validator], required=False)
     statuses = CharField(validators=[sushi_status_list_validator], required=False)
@@ -465,6 +463,38 @@ class SushiFetchAttemptFlatSerializer(ModelSerializer):
             "status",
             "extracted_data",
             "last_updated",
+        )
+
+
+class SushiFetchAttemptSerializer(ModelSerializer):
+    intention_id = IntegerField(source="fetchintention.id")
+    platform_id = IntegerField(source="credentials.platform_id")
+    organization_id = IntegerField(source="credentials.organization_id")
+    counter_report_code = CharField(read_only=True, source="counter_report.code")
+    modified = BooleanField()
+    related_count = IntegerField()
+
+    class Meta:
+        model = SushiFetchAttempt
+        fields = (
+            "pk",
+            "platform_id",
+            "organization_id",
+            "start_date",
+            "intention_id",
+            "counter_report",
+            "counter_report_code",
+            "error_code",
+            "import_batch",
+            "modified",
+            "used_url",
+            "log",
+            "status",
+            "data_file",
+            "file_size",
+            "credentials",
+            "timestamp",
+            "related_count",
         )
 
 

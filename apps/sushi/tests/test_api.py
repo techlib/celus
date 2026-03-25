@@ -1,15 +1,18 @@
+from datetime import date
 from io import BytesIO
 from unittest import mock
 
 import pandas as pd
 import pytest
 from django.urls import reverse
+from freezegun import freeze_time
+from logs.fake_data import ImportBatchFactory
 from openpyxl import load_workbook
 from reversion.models import Version
 from scheduler.fake_data import FetchIntentionFactory
 from scheduler.models import FetchIntention
 
-from sushi.fake_data import FetchAttemptFactory
+from sushi.fake_data import CounterReportTypeFactory, CredentialsFactory, FetchAttemptFactory
 from sushi.models import DeleteCredentials, SushiCredentials
 from sushi.tasks import delete_credentials_task
 from test_scenarios.basic import *  # noqa
@@ -528,3 +531,256 @@ class TestSushiCredentialsExport:
             resp_df.drop(cols_to_drop, axis=1, inplace=True)
             resp_df.dropna(axis=0, how="all", inplace=True)
             assert sushi_cred_with_platforms_dataframe_fixture[case][sheetname].equals(resp_df)
+
+
+@pytest.mark.django_db
+class TestSushiFetchAttemptAPI:
+    url = reverse("sushi-attempts-list")
+
+    def test_list(self, admin_client):
+        cr = CredentialsFactory()
+        FetchIntentionFactory.create_batch(5, credentials=cr, attempt__credentials=cr)
+        resp = admin_client.get(self.url)
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 5
+
+    def test_list_filter_by_credentials(self, admin_client):
+        cr1 = CredentialsFactory()
+        cr2 = CredentialsFactory()
+        FetchIntentionFactory.create_batch(4, credentials=cr1, attempt__credentials=cr1)
+        FetchIntentionFactory.create_batch(6, credentials=cr2, attempt__credentials=cr2)
+
+        resp = admin_client.get(self.url, {"credentials": cr1.pk})
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 4
+
+        resp = admin_client.get(self.url, {"credentials": cr2.pk})
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 6
+
+    def test_list_filter_by_report(self, admin_client):
+        cr = CredentialsFactory()
+        crt1 = CounterReportTypeFactory(code="TR")
+        crt2 = CounterReportTypeFactory(code="DR")
+        FetchIntentionFactory.create_batch(
+            4,
+            credentials=cr,
+            counter_report=crt1,
+            attempt__credentials=cr,
+            attempt__counter_report=crt1,
+        )
+        FetchIntentionFactory.create_batch(
+            3,
+            credentials=cr,
+            counter_report=crt2,
+            attempt__credentials=cr,
+            attempt__counter_report=crt2,
+        )
+
+        resp = admin_client.get(self.url, {"report": crt1.pk})
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 4
+
+        resp = admin_client.get(self.url, {"report": crt2.pk})
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 3
+
+        resp = admin_client.get(self.url)
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 7, "no report filter returns all"
+
+    def test_list_filter_by_month(self, admin_client):
+        cr = CredentialsFactory()
+        FetchIntentionFactory.create_batch(
+            3,
+            credentials=cr,
+            attempt__credentials=cr,
+            attempt__start_date=date(2020, 1, 1),
+            attempt__end_date=date(2020, 1, 31),
+        )
+        FetchIntentionFactory(
+            credentials=cr,
+            attempt__credentials=cr,
+            attempt__start_date=date(2020, 1, 1),
+            attempt__end_date=date(2020, 3, 31),
+        )
+        FetchIntentionFactory.create_batch(
+            2,
+            credentials=cr,
+            attempt__credentials=cr,
+            attempt__start_date=date(2020, 3, 1),
+            attempt__end_date=date(2020, 3, 31),
+        )
+
+        resp = admin_client.get(self.url, {"month": "2020-01"})
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 4, "jan-only + jan-mar spans January"
+
+        resp = admin_client.get(self.url, {"month": "2020-02"})
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 1, "only jan-mar spans February"
+
+        resp = admin_client.get(self.url, {"month": "2020-03"})
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 3, "jan-mar + mar-only spans March"
+
+    def test_list_filter_by_counter_version(self, admin_client):
+        cr5 = CredentialsFactory(counter_version=5)
+        cr4 = CredentialsFactory(counter_version=4)
+        FetchIntentionFactory.create_batch(4, credentials=cr5, attempt__credentials=cr5)
+        FetchIntentionFactory.create_batch(3, credentials=cr4, attempt__credentials=cr4)
+
+        resp = admin_client.get(self.url, {"counter_version": "5"})
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 4
+
+        resp = admin_client.get(self.url, {"counter_version": "4"})
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 3
+
+    def test_list_ordering(self, admin_client):
+        cr = CredentialsFactory()
+        FetchIntentionFactory.create_batch(5, credentials=cr, attempt__credentials=cr)
+
+        resp = admin_client.get(self.url, {"order_by": "timestamp", "desc": "false"})
+        assert resp.status_code == 200
+        timestamps = [r["timestamp"] for r in resp.json()["results"]]
+        assert timestamps == sorted(timestamps)
+
+        resp = admin_client.get(self.url, {"order_by": "timestamp", "desc": "true"})
+        assert resp.status_code == 200
+        timestamps = [r["timestamp"] for r in resp.json()["results"]]
+        assert timestamps == sorted(timestamps, reverse=True)
+
+    def test_list_latest_filter(self, admin_client):
+        """
+        ?latest=true returns the latest attempt per (start_date, counter_version, platform,
+        organization, counter_report) combination that has an import_batch, or the latest
+        without one if no import_batch exists for that combination.
+        """
+        cr = CredentialsFactory()
+        crt = CounterReportTypeFactory(code="TR")
+
+        # Combination A (start_date 2020-01-01): 2 attempts without import_batch, 1 with
+        with freeze_time("2020-01-10"):
+            fi_a1 = FetchIntentionFactory(
+                credentials=cr,
+                counter_report=crt,
+                attempt__credentials=cr,
+                attempt__counter_report=crt,
+                attempt__start_date=date(2020, 1, 1),
+                attempt__end_date=date(2020, 1, 31),
+            )
+        with freeze_time("2020-01-20"):
+            FetchIntentionFactory(
+                credentials=cr,
+                counter_report=crt,
+                attempt__credentials=cr,
+                attempt__counter_report=crt,
+                attempt__start_date=date(2020, 1, 1),
+                attempt__end_date=date(2020, 1, 31),
+            )
+        with freeze_time("2020-01-30"):
+            fi_a3 = FetchIntentionFactory(
+                credentials=cr,
+                counter_report=crt,
+                attempt__credentials=cr,
+                attempt__counter_report=crt,
+                attempt__start_date=date(2020, 1, 1),
+                attempt__end_date=date(2020, 1, 31),
+            )
+        fi_a3.attempt.import_batch = ImportBatchFactory()
+        fi_a3.attempt.save()
+
+        # Combination B (start_date 2020-03-01): 2 attempts without import_batch
+        with freeze_time("2020-03-10"):
+            FetchIntentionFactory(
+                credentials=cr,
+                counter_report=crt,
+                attempt__credentials=cr,
+                attempt__counter_report=crt,
+                attempt__start_date=date(2020, 3, 1),
+                attempt__end_date=date(2020, 3, 31),
+            )
+        with freeze_time("2020-03-20"):
+            fi_b2 = FetchIntentionFactory(
+                credentials=cr,
+                counter_report=crt,
+                attempt__credentials=cr,
+                attempt__counter_report=crt,
+                attempt__start_date=date(2020, 3, 1),
+                attempt__end_date=date(2020, 3, 31),
+            )
+
+        resp = admin_client.get(self.url)
+        assert resp.status_code == 200
+        assert resp.json()["count"] == 5, "no filter returns all 5 attempts"
+
+        resp = admin_client.get(self.url, {"latest": "true"})
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["count"] == 2, "latest returns one per combination"
+        returned_pks = {r["pk"] for r in data["results"]}
+        # Combination A: fi_a3 has the only import_batch → selected regardless of timestamp
+        assert fi_a3.attempt.pk in returned_pks, (
+            "attempt with import_batch selected for combination A"
+        )
+        # Combination B: no import_batch → latest (fi_b2) selected
+        assert fi_b2.attempt.pk in returned_pks, "latest attempt selected for combination B"
+        # The non-latest without import_batch for A and B are excluded
+        assert fi_a1.attempt.pk not in returned_pks, "non-import_batch attempt for A excluded"
+
+    def test_modified_field(self, admin_client):
+        """
+        The `modified` field is True when credentials were changed after the attempt was created,
+        i.e. the stored credentials_version_hash differs from the current credentials.version_hash.
+        """
+        cr = CredentialsFactory()
+        FetchIntentionFactory(credentials=cr, attempt__credentials=cr)
+
+        resp = admin_client.get(self.url)
+        assert resp.status_code == 200
+        results = resp.json()["results"]
+        assert len(results) == 1
+        assert results[0]["modified"] is False, "credentials unchanged since attempt creation"
+
+        cr.requestor_id = "updated_requestor_id_that_forces_hash_change"
+        cr.save()
+
+        resp = admin_client.get(self.url)
+        results = resp.json()["results"]
+        assert results[0]["modified"] is True, "credentials changed after attempt was created"
+
+    @pytest.mark.parametrize(
+        ["user", "status_code", "expected_count"],
+        [
+            # unauthenticated users are rejected
+            ["unauthenticated", 401, None],
+            # superuser and master-org members see all organizations
+            ["su", 200, 4],
+            ["master_admin", 200, 4],
+            # admin1 manages root+branch; only branch_pr credential belongs to branch
+            ["admin1", 200, 1],
+            # admin2 manages standalone; 3 credentials belong to standalone
+            ["admin2", 200, 3],
+            # attempts can be listed only by admins
+            ["user1", 200, 0],
+            ["user2", 200, 0],
+            ["master_user", 200, 0],
+        ],
+    )
+    def test_list_authorization(
+        self, clients, basic1, credentials, user, status_code, expected_count
+    ):
+        """
+        Each user sees only attempts whose credentials belong to organization,
+        where he acts as admin.
+        Unauthenticated requests are rejected with 403.
+        """
+        for cr in credentials.values():
+            FetchAttemptFactory(credentials=cr)
+
+        resp = clients[user].get(self.url)
+        assert resp.status_code == status_code
+        if expected_count is not None:
+            assert resp.json()["count"] == expected_count

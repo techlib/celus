@@ -115,6 +115,7 @@ en:
     total_interest: Total interest
     type: Type
     uploaded: Uploaded
+    modified: Modified
   titles: Titles
   overview: Overview
   chart:
@@ -557,6 +558,7 @@ cs:
     total_interest: Celkový zájem
     type: Typ
     uploaded: Nahráno
+    modified: Změněno
   titles: Tituly
   overview: Přehled
   chart:

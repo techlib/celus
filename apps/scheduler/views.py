@@ -17,7 +17,7 @@ from rest_framework.fields import DateField
 from rest_framework.relations import PrimaryKeyRelatedField
 from rest_framework.response import Response
 from rest_framework.serializers import Serializer
-from rest_framework.viewsets import GenericViewSet, ModelViewSet, ReadOnlyModelViewSet
+from rest_framework.viewsets import GenericViewSet, ReadOnlyModelViewSet
 from sushi.models import (
     CounterReportsToCredentials,
     CounterReportType,
@@ -26,7 +26,6 @@ from sushi.models import (
 )
 
 from .filters import harvests as harvests_filters
-from .filters import intentions as intentions_filters
 from .models import Automatic, FetchIntention, Harvest
 from .serializers import (
     CreateHarvestSerializer,
@@ -306,37 +305,8 @@ class HarvestIntentionViewSet(ReadOnlyModelViewSet):
         return Response(status=status.HTTP_200_OK)
 
 
-class IntentionViewSet(ModelViewSet):
+class IntentionViewSet(GenericViewSet):
     serializer_class = FetchIntentionSerializer
-    http_method_names = ["get", "options", "head", "post"]
-    filter_backends = [
-        intentions_filters.OrganizationFilter,
-        intentions_filters.PlatformFilter,
-        intentions_filters.ReportFilter,
-        intentions_filters.DateFromFilter,
-        intentions_filters.MonthFilter,
-        intentions_filters.CounterVersionFilter,
-        intentions_filters.ModeFilter,
-        intentions_filters.OrderingFilter,
-        intentions_filters.AttemptFilter,
-        intentions_filters.CredentialsFilter,
-    ]
-    pagination_class = StandardResultsSetPagination
-
-    def get_queryset(self):
-        if SuperuserOrAdminPermission().has_permission(self.request, self):
-            qs = FetchIntention.objects.all()
-        else:
-            qs = FetchIntention.objects.filter(
-                credentials__organization__in=self.request.user.admin_organizations()
-            )
-        return qs.select_related(
-            "attempt",
-            "counter_report",
-            "credentials__organization",
-            "credentials__platform",
-            "current_scheduler",
-        ).annotate_credentials_state()
 
     class PurgeSerializer(Serializer):
         credentials = PrimaryKeyRelatedField(many=False, queryset=SushiCredentials.objects.all())

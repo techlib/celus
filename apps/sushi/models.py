@@ -1261,7 +1261,7 @@ class SushiFetchAttempt(SourceFileMixin, models.Model):
     counter_report = models.ForeignKey(CounterReportType, on_delete=models.CASCADE)
     timestamp = models.DateTimeField(auto_now_add=True)
     last_updated = models.DateTimeField(auto_now=True)
-    start_date = models.DateField()
+    start_date = models.DateField(db_index=True)
     end_date = models.DateField()
     log = models.TextField(blank=True)
     error_code = models.CharField(max_length=12, blank=True)

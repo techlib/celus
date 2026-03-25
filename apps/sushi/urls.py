@@ -12,5 +12,6 @@ router.register(
     views.SushiCredentialsImportFileViewSet,
     basename="sushi-credentials-import-file",
 )
+router.register(r"attempts", views.SushiFetchAttemptViewSet, basename="sushi-attempts")
 
 urlpatterns = router.urls

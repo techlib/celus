@@ -183,7 +183,6 @@ cs:
                   >
                     <template v-slot:default>
                       <SushiReportIndicator
-                        v-if="item.raw.code"
                         :report="item.raw"
                         show-name
                       ></SushiReportIndicator>
@@ -211,7 +210,6 @@ cs:
                     color="primary"
                   >
                     <SushiReportIndicator
-                      v-if="item.raw.code"
                       :report="item.raw"
                       is-autocomplete
                       show-version

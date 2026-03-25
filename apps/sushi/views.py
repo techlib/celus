@@ -9,8 +9,9 @@ from core.permissions import SuperuserOrAdminPermission
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.db import transaction
-from django.db.models import BooleanField, Count, F, Min, Prefetch, Q, Sum
+from django.db.models import BooleanField, Count, F, Min, OuterRef, Prefetch, Q, Subquery, Sum
 from django.db.models.functions import Cast, Coalesce
+from django.db.models.lookups import Exact
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -22,19 +23,20 @@ from organizations.logic.queries import organization_filter_from_org_id
 from organizations.models import Organization
 from publications.models import Platform
 from publications.serializers import PlatformSerializer
-from rest_framework import status
+from rest_framework import mixins, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.response import Response
-from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
+from rest_framework.viewsets import GenericViewSet, ModelViewSet, ReadOnlyModelViewSet
 from reversion.views import create_revision
 from scheduler.models import FetchIntention
 from scheduler.serializers import MonthOverviewSerializer
 
 from sushi.tasks import delete_credentials_task, plan_to_delete_credentials_task
 
-from . import filters
+from .filters import attempts as attempts_filters
+from .filters import credentials as credentials_filters
 from .logic.export import CredentialsDataFrame, OrganizationsDataFrame, Sheet, XlsxFile
 from .models import (
     AttemptStatus,
@@ -47,6 +49,7 @@ from .models import (
     SushiCredentialsImportFile,
     SushiCredentialsImportFileState,
     SushiCredentialsToImportFile,
+    SushiFetchAttempt,
 )
 from .serializers import (
     CloneToNewerSerializer,
@@ -59,6 +62,7 @@ from .serializers import (
     SushiCredentialsNoSameGlobalSerializer,
     SushiCredentialsNoSameInOrgSerializer,
     SushiCredentialsSerializer,
+    SushiFetchAttemptSerializer,
     SwitchToPlatformsReportTypesSerializer,
     UnsetBrokenSerializer,
     UpdateEnabledSerializer,
@@ -139,12 +143,12 @@ class SushiCredentialsViewSet(ModelViewSet):
     filter_backends = [
         SearchFilter,
         OrderingFilter,
-        filters.CredentialsPlatformFilter,
-        filters.CredentialsCounterVersionFilter,
-        filters.CredentialsLastHarvestableMonthFilter,
-        filters.CredentialsPotentialIssuesFilter,
-        filters.CredentialsEnabledFilter,
-        filters.CredentialsImportFileFilter,
+        credentials_filters.CredentialsPlatformFilter,
+        credentials_filters.CredentialsCounterVersionFilter,
+        credentials_filters.CredentialsLastHarvestableMonthFilter,
+        credentials_filters.CredentialsPotentialIssuesFilter,
+        credentials_filters.CredentialsEnabledFilter,
+        credentials_filters.CredentialsImportFileFilter,
     ]
     search_fields = ["title", "platform__name", "platform__short_name", "organization__name"]
     ordering = ["organization__name", "platform__name", "-counter_version"]
@@ -738,6 +742,46 @@ class SushiCredentialsViewSet(ModelViewSet):
                 "unmatched": len(set(credentials_ids)) - matched_count,
             }
         )
+
+
+class SushiFetchAttemptViewSet(mixins.ListModelMixin, GenericViewSet):
+    serializer_class = SushiFetchAttemptSerializer
+    queryset = SushiFetchAttempt.objects.all()
+    filter_backends = [
+        attempts_filters.CounterVersionFilter,
+        attempts_filters.CredentialsFilter,
+        attempts_filters.ReportFilter,
+        attempts_filters.MonthFilter,
+        attempts_filters.IntentionFilter,
+        attempts_filters.OrderingFilter,
+        attempts_filters.LatestFilter,
+    ]
+    pagination_class = StandardResultsSetPagination
+
+    def get_queryset(self):
+        user_organizations = self.request.user.admin_organizations()
+        qs = super().get_queryset()
+
+        related_count_qs = (
+            qs.filter(
+                start_date=OuterRef("start_date"),
+                credentials_id=OuterRef("credentials_id"),
+                counter_report_id=OuterRef("counter_report_id"),
+            )
+            .order_by()
+            .values("start_date", "credentials_id", "counter_report_id")
+            .annotate(count=Count("pk", distinct=True))
+            .values("count")
+        )
+        qs = (
+            qs.filter(credentials__organization__in=user_organizations)
+            .annotate(
+                modified=~Exact(F("credentials_version_hash"), F("credentials__version_hash")),
+                related_count=Subquery(related_count_qs),
+            )
+            .select_related("credentials", "fetchintention", "counter_report")
+        ).order_by("pk")  # Add some ordering - required for pagination
+        return qs
 
 
 class CounterReportTypeViewSet(ReadOnlyModelViewSet):

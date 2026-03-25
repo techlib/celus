@@ -928,6 +928,7 @@ cs:
     <v-dialog v-model="showDetailsDialog">
       <SushiAttemptListWidget
         v-if="selectedCredentials"
+        latest="true"
         :credentials="selectedCredentials"
         @close="closeDetailsDialog"
       >
