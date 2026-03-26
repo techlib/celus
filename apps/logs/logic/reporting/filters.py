@@ -252,18 +252,13 @@ class TagClassDimensionFilter(DimensionFilter):
             return {"tags__tag_class__in": self.tc_ids}
         # here we translate the tag class ids to related object ids and use it for query,
         # querying tags directly in the query (like `platform__tags__tag_class__in`) hits a
-        # nesting limit inside Django
+        # nesting limit or FilteredRelation subquery limit inside Django
         obj_ids_qs = self.get_tagged_obj_pks_qs()
         # see the discussion in TagDimensionFilter.query_params for more details
-        size_limit = CLICKHOUSE_ID_COUNT_LIMIT if clickhouse_compatible else 20_000
-        if obj_ids_qs.count() > size_limit:
-            if clickhouse_compatible:
-                # when clickhouse compatibility is requested, we have to raise an error
-                raise ClickhouseIncompatibleFilter("Too many ids to use in query")
-            # otherwise we just use the queryset
-            obj_ids = obj_ids_qs
-        else:
-            obj_ids = list(obj_ids_qs)
+        if clickhouse_compatible and obj_ids_qs.count() > CLICKHOUSE_ID_COUNT_LIMIT:
+            # when clickhouse compatibility is requested, we have to raise an error
+            raise ClickhouseIncompatibleFilter("Too many ids to use in query")
+        obj_ids = list(obj_ids_qs)
         return {f"{self.dimension}_id__in": obj_ids}
 
     def config(self):
