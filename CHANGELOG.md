@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [11.2.2] - 2026-03-27
+
+### Added
+
+#### Frontend
+
+- shorten tag class name in tag chip when too long
+
+### Changes
+
+#### Backend
+
+- add normalization to DOI values
+- country was added to Maximus synchronization
+
+### Fixed
+
+#### Frontend
+
+- fix display of tags with long text
+- add missing information about DOI being used in title-list based tagging
+
+#### Backend
+
+- optimize speed of listing used platforms
+- fix crash in reporting when using filter by tag class
+- update recompute_interest to ensure stale materialized interest is removed during recomputation
+- use Total_Item_Requests for interest from C5.0 IR_M1 regardless of interest profile because there is no other metric
+
+
 ## [11.2.1] - 2026-03-19
 
 ### Changed

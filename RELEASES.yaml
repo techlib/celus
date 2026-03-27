@@ -1,3 +1,21 @@
+- version: 11.2.2
+  title:
+    en: Bugfix release 11.2.2
+    cs: Opravná verze 11.2.2
+  text:
+    en: |
+      - Normalization of DOI values was added
+      - Long tag class names in tag chip are shortened in the UI
+      - Several issues were fixed and small improvements introduced
+    cs: |
+      - Normalizace hodnot DOI byla přidána
+      - Dlouhé názvy tříd štítků v štítkovém čipu jsou zkráceny v UI
+      - Několik chyb bylo opraveno a provedeno několik drobných vylepšení
+  is_new_feature: FALSE
+  is_update: TRUE
+  is_bug_fix: TRUE
+  notify_users: FALSE
+
 - version: 11.2.1
   title:
     en: Bugfix release 11.2.1
