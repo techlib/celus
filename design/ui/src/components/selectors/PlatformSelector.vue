@@ -15,7 +15,7 @@
     :height="height"
     ref="platformSelector"
     :clear-icon="isClearIcon ? 'fas fa-times' : null"
-    density="default"
+    :density="density"
     :menu-props="{ eager: true }"
     :return-object="returnObject"
     :multiple="multiple"
@@ -68,6 +68,7 @@ export default {
     label: { default: null, type: String },
     returnObject: { default: false, type: Boolean },
     height: { default: null, type: [Number, String] },
+    density: { default: "default", type: String },
     isClearIcon: { default: true, type: Boolean },
     multiple: { default: false, type: Boolean },
     style: { default: null, type: [String, Object] },

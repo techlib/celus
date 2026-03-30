@@ -23,7 +23,6 @@ en:
   title_tooltip: You can give the credentials a descriptive title for easier identification. A title is required when you have more than one set of credentials for the same SUSHI server.
   credentials_conflict_hint: Credentials for this organization, platform and COUNTER version already exist.
   extra_attributes: Extra attributes - fill only if instructed by provider
-  extra_attributes_tooltip: The following section is used for attributes which are only used by some providers. If the credentials given to you by the provider contain fields that do not correspond to any of the fields above, you can fill them in here.
   platform_filter_tooltip: This field is used only by some providers. If the credentials given to you by the provider contain filter "platform", you can fill it in here.
   really_delete: Do you really want to delete these credentials? (Downloaded data will be preserved)
   broken: These credentials were marked as broken. Harvesting will be disabled until the credentials are changed.
@@ -56,6 +55,7 @@ en:
   ip_authorization_required: According to the COUNTER registry, this platform requires IP authorization. In case you have problems with harvesting, please contact the platform provider with a request to add the following to the list of authorized IPs
   registry_platform_required: According to the COUNTER registry, this platform requires this attribute to be set
   registry_link: Link to the COUNTER registry record for the selected platform
+  open_platform_info_in_registry: Open the Platform info in COUNTER registry
   check_input: Please check the input, some fields do not have valid values
   cannot_edit_duplicated: These credentials conflict with another set of credentials (they have the same organization, platform and COUNTER version). Unless you delete one of the sets, you cannot edit any of them.
   cannot_create_duplicated: CELUS does not support multiple sets of credentials for the same organization, platform and COUNTER version.
@@ -76,6 +76,9 @@ en:
   counter_report_from_platform_hint: Report Types are automatically managed by CELUS based on the platform metadata
   counter_report_from_empty_platform_hint: The platform does not define any reports for the selected COUNTER version. Set them manually.
   edit_platform_tooltip: Edit platform
+  field_required: required
+  field_usually_required: usually required for this platform
+  field_usually_not_required: usually not required for this platform
 
 cs:
   add_custom_param: Přidat vlastní parametr
@@ -93,7 +96,6 @@ cs:
   title_tooltip: Přihlašovacím údajům můžete přiřadit název pro lepší identifikaci. Název je také vyžadován v případě, že máte více než jednu sadu přihlašovacích údajů pro stejný SUSHI server.
   credentials_conflict_hint: Přihlašovací údaje pro tuto organizaci, platformu a verzi COUNTER již existují.
   extra_attributes: Extra atributy - vyplňte pouze pokud to poskytovatel vyžaduje
-  extra_attributes_tooltip: Tato sekce je určena pro parametry, které jsou používány pouze některými poskytovateli. Pokud přihlašovací údaje, které jste obdrželi od poskytovatele obsahují údaje, pro které není ve formuláři výše položka, můžete je vyplnit zde.
   platform_filter_tooltip: Toto pole je používáno jen některými poskytovateli. Pokud přihlašovací údaje, které jste obdrželi, obsahují filtr "platform", můžete jej vyplnit zde.
   really_delete: Chcete opravdu smazat tyto přihlašovací údaje? (Stažená data budou zachována)
   broken: Tyto přihlašovací údaje byly označené jako nefunkční. Stahování bude vypnuto dokud nebudou údaje upraveny.
@@ -126,6 +128,7 @@ cs:
   ip_authorization_required: Podle informací z COUNTER registru je pro tuto platformu vyžadována autorizace IP adresy. Pokud narazíte na problémy se sklízením dat, kontaktujte prosím poskytovatele a požádejte o povolení přístupu z následujících adres
   registry_platform_required: Podle informací z COUNTER registru je tato hodnota vyžadována
   registry_link: Odkaz do COUNTER registru pro vybranou platformu
+  open_platform_info_in_registry: Otevřít informace o platformě v COUNTER registry
   check_input: Zkontrolujte prosím zadané hodnoty, některá pole nemají platnou hodnotu.
   cannot_edit_duplicated: Tyto přihlašovací údaje kolidují s jinými (stejná organizace, platforma a verze COUNTER). Dokud nebude konflikt vyřešen smazáním konfliktních údajů, nepůjde tyto údaje upravit.
   cannot_create_duplicated: CELUS nepodporuje více přihlašovacích údajů pro stejnou organizaci, platformu a verzi COUNTER.
@@ -146,6 +149,9 @@ cs:
   counter_report_from_platform_hint: Typy reportů budou automaticky spravovány CELUSem na základě metadat platformy
   counter_report_from_empty_platform_hint: Platforma nedefinuje žádné reporty pro zadanou verzi COUNTERu. Nastavte je prosím ručně.
   edit_platform_tooltip: Editovat platformu
+  field_required: vyžadováno
+  field_usually_required: většinou vyžadováno pro tuto platformu
+  field_usually_not_required: většinou nevyžadováno pro tuto platformu
 </i18n>
 
 <template>
@@ -298,13 +304,15 @@ cs:
                 </v-select>
               </v-col>
               <v-col cols="12" :md="4">
-                <span class="d-flex">
+                <span class="d-flex w-100">
                   <v-text-field
                     v-if="credentials || fixedPlatform"
+                    class="flex-grow-1"
                     :label="$t('platform')"
                     disabled
                     density="compact"
                     height="2.75rem"
+                    hide-details
                     :model-value="activePlatformName"
                   >
                     <template #default v-if="editablePlatform">
@@ -333,7 +341,10 @@ cs:
                     :label="$t('platform')"
                     :loading="loadingPlatforms"
                     return-object
-                    class="platform_select pt-1"
+                    hide-details
+                    density="compact"
+                    height="2.75rem"
+                    class="flex-grow-1"
                     ref="platformField"
                   >
                     <template
@@ -356,74 +367,31 @@ cs:
                       </v-list-item>
                     </template>
                   </PlatformSelector>
-
-                  <v-tooltip location="bottom" v-if="platformRegistryLink">
-                    <template #activator="{ props }">
-                      <span
-                        v-bind="props"
-                        class="align-self-end mb-5 ms-1 mt-2"
-                      >
+                </span>
+                <div v-if="platformRegistryLink" class="text-caption mt-2">
+                  <v-tooltip
+                    location="bottom"
+                    max-width="400"
+                    :open-on-click="false"
+                  >
+                    <template v-slot:activator="{ props }">
+                      <span v-bind="props">
                         <a
                           target="_blank"
+                          rel="noopener noreferrer"
                           :href="`${registryUrlBase}platform/${activePlatform.counter_registry_id}/`"
-                          style="line-height: 2rem"
+                          class="d-inline-flex align-center text-decoration-none"
                         >
-                          <v-icon size="small" color="counterRegistry"
-                            >fas fa-external-link-alt
-                          </v-icon>
+                          {{ $t("open_platform_info_in_registry") }}
+                          <v-icon size="x-small" class="ms-1 mt-n1"
+                            >fas fa-external-link-alt</v-icon
+                          >
                         </a>
                       </span>
                     </template>
                     <span>{{ $t("registry_link") }}</span>
                   </v-tooltip>
-                </span>
-              </v-col>
-            </v-row>
-            <v-row>
-              <v-col cols="12" :sm="counterVersion5X ? 4 : 6">
-                <v-text-field
-                  v-model="requestorId"
-                  :label="$t('labels.requestor_id')"
-                  :disabled="!activePlatform"
-                  persistent-hint
-                  :hint="requestorIdInfo ? $t('see_registry_hint') : ''"
-                >
-                  <template #append-inner v-if="requestorIdInfo">
-                    <RegistryIcon :text="requestorIdInfo"></RegistryIcon>
-                  </template>
-                </v-text-field>
-              </v-col>
-              <v-col cols="12" :sm="counterVersion5X ? 4 : 6">
-                <v-text-field
-                  v-model="customerId"
-                  :label="$t('labels.customer_id')"
-                  :rules="[rules.required]"
-                  :disabled="!activePlatform"
-                  persistent-hint
-                  :hint="customerIdInfo ? $t('see_registry_hint') : ''"
-                >
-                  <template #append-inner v-if="customerIdInfo">
-                    <RegistryIcon :text="customerIdInfo"></RegistryIcon>
-                  </template>
-                </v-text-field>
-              </v-col>
-
-              <v-col v-if="counterVersion5X" cols="12" :sm="4">
-                <v-text-field
-                  v-model="apiKey"
-                  :label="$t('labels.api_key')"
-                  :disabled="!activePlatform"
-                  :rules="[ruleAPIkey]"
-                  persistent-hint
-                  :hint="apiKeyInfo ? $t('see_registry_hint') : ''"
-                >
-                  <template #append-inner>
-                    <RegistryIcon
-                      v-if="apiKeyInfo"
-                      :text="apiKeyInfo"
-                    ></RegistryIcon>
-                  </template>
-                </v-text-field>
+                </div>
               </v-col>
             </v-row>
             <v-row>
@@ -603,95 +571,183 @@ cs:
                 </v-autocomplete>
               </v-col>
             </v-row>
-            <v-row class="pb-3 mx-0 pt-2">
-              <v-col class="pb-4 subdued-section">
-                <v-tooltip location="bottom" max-width="600px">
-                  <template #activator="{ props }">
-                    <h4
-                      v-bind="!counterVersion5X ? props : null"
-                      class="font-weight-light pl-2"
-                      v-text="$t('extra_attributes')"
-                    ></h4>
+            <v-divider :thickness="1" class="my-4"></v-divider>
+            <v-row align="center">
+              <v-col cols="12" sm="7" md="7">
+                <v-text-field
+                  v-model="requestorId"
+                  :label="
+                    withMandatoryMark(
+                      $t('labels.requestor_id'),
+                      brainRequestorIdValidator,
+                    )
+                  "
+                  :disabled="!activePlatform"
+                  hide-details="auto"
+                >
+                  <template #append-inner v-if="requestorIdInfo">
+                    <RegistryIcon :text="requestorIdInfo"></RegistryIcon>
                   </template>
-                  {{ $t("extra_attributes_tooltip") }}
-                </v-tooltip>
-                <v-container fluid class="pa-0 pl-md-8 mt-3">
-                  <v-row v-if="counterVersion5X">
-                    <v-col md="6" class="pt-0">
-                      <v-text-field
-                        v-model="platformFilter"
-                        :label="$t('labels.platform_filter')"
-                        :disabled="!activePlatform"
-                        :rules="[rulePlatform]"
-                        persistent-hint
-                        class="mb-3 pb-3"
-                        :hint="
+                </v-text-field>
+              </v-col>
+              <v-col cols="12" sm="5" md="5">
+                <SushiBrainFieldHints
+                  :validator="brainRequestorIdValidator"
+                  :value="requestorId"
+                  :all-values="{
+                    requestor_id: requestorId,
+                    customer_id: customerId,
+                    api_key: apiKey,
+                  }"
+                />
+              </v-col>
+            </v-row>
+            <v-row align="center">
+              <v-col cols="12" sm="7" md="7">
+                <v-text-field
+                  v-model="customerId"
+                  :label="
+                    $t('labels.customer_id') + ' (' + $t('field_required') + ')'
+                  "
+                  :rules="[rules.required]"
+                  :disabled="!activePlatform"
+                  hide-details="auto"
+                >
+                  <template #append-inner v-if="customerIdInfo">
+                    <RegistryIcon :text="customerIdInfo"></RegistryIcon>
+                  </template>
+                </v-text-field>
+              </v-col>
+              <v-col cols="12" sm="5" md="5">
+                <SushiBrainFieldHints
+                  :validator="brainCustomerIdValidator"
+                  :value="customerId"
+                  :all-values="{
+                    requestor_id: requestorId,
+                    customer_id: customerId,
+                    api_key: apiKey,
+                  }"
+                />
+              </v-col>
+            </v-row>
+            <v-row v-if="counterVersion5X" align="center">
+              <v-col cols="12" sm="7" md="7">
+                <v-text-field
+                  v-model="apiKey"
+                  :label="
+                    withMandatoryMark(
+                      $t('labels.api_key'),
+                      brainApiKeyValidator,
+                    )
+                  "
+                  :disabled="!activePlatform"
+                  :rules="[ruleAPIkey]"
+                  hide-details="auto"
+                >
+                  <template #append-inner>
+                    <RegistryIcon
+                      v-if="apiKeyInfo"
+                      :text="apiKeyInfo"
+                    ></RegistryIcon>
+                  </template>
+                </v-text-field>
+              </v-col>
+              <v-col cols="12" sm="5" md="5">
+                <SushiBrainFieldHints
+                  :validator="brainApiKeyValidator"
+                  :value="apiKey"
+                  :all-values="{
+                    requestor_id: requestorId,
+                    customer_id: customerId,
+                    api_key: apiKey,
+                  }"
+                />
+              </v-col>
+            </v-row>
+            <v-row v-if="counterVersion5X" align="center">
+              <v-col cols="12" sm="7" md="7">
+                <v-text-field
+                  v-model="platformFilter"
+                  :label="$t('labels.platform_filter')"
+                  :disabled="!activePlatform"
+                  :rules="[rulePlatform]"
+                  hide-details="auto"
+                  @update:modelValue="platformFilterManuallyEdited = true"
+                >
+                  <template v-slot:append-inner>
+                    <v-tooltip location="right" max-width="400px">
+                      <template #activator="{ props: tooltipActivatorProps }">
+                        <v-chip
+                          v-if="platformAttrRequired"
+                          v-bind="tooltipActivatorProps"
+                          size="small"
+                          variant="outlined"
+                          color="counterRegistry"
+                          rounded="pill"
+                          class="platform-filter-registry-chip"
+                        >
+                          <template #prepend>
+                            <v-icon class="mr-1">fa fa-info-circle</v-icon>
+                          </template>
+                          <span>Registry</span>
+                        </v-chip>
+                        <v-icon
+                          v-else
+                          v-bind="tooltipActivatorProps"
+                          size="small"
+                          color="counterRegistry"
+                          >fa fa-info-circle</v-icon
+                        >
+                      </template>
+                      <div
+                        v-html="
                           platformAttrRequired
-                            ? $t('registry_platform_required')
-                            : ''
+                            ? platformAttrInfo ||
+                              $t('registry_platform_required')
+                            : $t('platform_filter_tooltip')
                         "
-                        @update:modelValue="platformFilterManuallyEdited = true"
-                      >
-                        <template v-slot:append-inner>
-                          <v-tooltip location="right" max-width="400px">
-                            <template #activator="{ props }">
-                              <v-icon
-                                v-bind="props"
-                                size="small"
-                                :color="
-                                  platformAttrRequired
-                                    ? 'counterRegistry'
-                                    : 'secondary'
-                                "
-                                >{{
-                                  platformAttrRequired
-                                    ? "fa fa-registered"
-                                    : "fa fa-info-circle"
-                                }}</v-icon
-                              >
-                            </template>
-                            <div>
-                              <div v-if="platformAttrRequired" class="bold">
-                                {{ $t("registry_info") }}
-                              </div>
-                              <div
-                                v-html="
-                                  platformAttrRequired
-                                    ? platformAttrInfo ||
-                                      $t('registry_platform_required')
-                                    : $t('platform_filter_tooltip')
-                                "
-                              ></div>
-                            </div>
-                          </v-tooltip>
-                        </template>
-                      </v-text-field>
-                    </v-col>
-                  </v-row>
-                  <div v-if="!counterVersion5X">
-                    <v-row>
-                      <v-col cols="auto" class="mt-6 py-0">
-                        <span class="font-weight-light">{{
-                          $t("labels.http_authentication")
-                        }}</span>
-                      </v-col>
-                      <v-col md="3" class="py-0">
-                        <v-text-field
-                          v-model="httpUsername"
-                          :label="$t('labels.http_username')"
-                          :disabled="!activePlatform"
-                        >
-                        </v-text-field>
-                      </v-col>
-                      <v-col md="4" class="py-0">
-                        <v-text-field
-                          v-model="httpPassword"
-                          :label="$t('labels.http_password')"
-                          :disabled="!activePlatform"
-                        >
-                        </v-text-field>
-                      </v-col>
-                    </v-row>
+                      ></div>
+                    </v-tooltip>
+                  </template>
+                </v-text-field>
+                <div v-if="platformAttrRequired" class="text-caption mt-3">
+                  {{ $t("registry_platform_required") }}
+                </div>
+              </v-col>
+            </v-row>
+            <div v-if="!counterVersion5X">
+              <v-row align="center">
+                <v-col cols="auto" class="mt-2">
+                  <span class="font-weight-light">{{
+                    $t("labels.http_authentication")
+                  }}</span>
+                </v-col>
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="httpUsername"
+                    :label="$t('labels.http_username')"
+                    :disabled="!activePlatform"
+                    hide-details="auto"
+                  >
+                  </v-text-field>
+                </v-col>
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model="httpPassword"
+                    :label="$t('labels.http_password')"
+                    :disabled="!activePlatform"
+                    hide-details="auto"
+                  >
+                  </v-text-field>
+                </v-col>
+              </v-row>
+              <v-row class="pb-3 mx-0 pt-4" v-if="extraParams.length > 0">
+                <v-col class="pb-4 subdued-section">
+                  <h4
+                    class="font-weight-light pl-2"
+                    v-text="$t('extra_attributes')"
+                  ></h4>
+                  <v-container fluid class="pa-0 pl-md-8 mt-3">
                     <v-row v-for="(param, index) in extraParams" :key="index">
                       <v-col cols="10" sm="4" md="3" class="py-0">
                         <v-text-field
@@ -706,7 +762,7 @@ cs:
                         <v-text-field
                           v-model="param.value"
                           :label="$t('labels.variable_value')"
-                          :rules="[rule.required]"
+                          :rules="[rules.required]"
                           :disabled="!activePlatform"
                         >
                         </v-text-field>
@@ -722,30 +778,30 @@ cs:
                         </v-btn>
                       </v-col>
                     </v-row>
-                    <v-row>
-                      <v-col cols="12" class="py-0">
-                        <v-tooltip location="bottom">
-                          <template #activator="{ props }">
-                            <v-btn
-                              v-bind="props"
-                              @click="addExtraParam()"
-                              variant="outlined"
-                              text
-                              color="secondary"
-                              :disabled="!activePlatform"
-                            >
-                              <v-icon left size="x-small">fa fa-plus</v-icon>
-                              {{ $t("add_custom_param") }}
-                            </v-btn>
-                          </template>
-                          {{ $t("add_custom_param_tooltip") }}
-                        </v-tooltip>
-                      </v-col>
-                    </v-row>
-                  </div>
-                </v-container>
-              </v-col>
-            </v-row>
+                  </v-container>
+                </v-col>
+              </v-row>
+              <v-row class="mt-2">
+                <v-col cols="12">
+                  <v-tooltip location="bottom">
+                    <template #activator="{ props }">
+                      <v-btn
+                        v-bind="props"
+                        @click="addExtraParam()"
+                        variant="outlined"
+                        text
+                        color="secondary"
+                        :disabled="!activePlatform"
+                      >
+                        <v-icon left size="x-small">fa fa-plus</v-icon>
+                        {{ $t("add_custom_param") }}
+                      </v-btn>
+                    </template>
+                    {{ $t("add_custom_param_tooltip") }}
+                  </v-tooltip>
+                </v-col>
+              </v-row>
+            </div>
             <v-row v-if="ipAuthorizationRequired">
               <v-col cols="12" class="py-0">
                 <v-alert type="warning" variant="outlined">
@@ -901,6 +957,7 @@ import HarvesterIPAddressList from "@/components/sushi/HarvesterIPAddressList";
 import HarvestSelectedWidget from "@/components/sushi/HarvestSelectedWidget";
 import LastHarvestableMonthWidget from "@/components/sushi/LastHarvestableMonthWidget";
 import RegistryIcon from "@/components/sushi/RegistryIcon";
+import SushiBrainFieldHints from "@/components/sushi/SushiBrainFieldHints";
 import SushiReportIndicator from "@/components/sushi/SushiReportIndicator";
 import { counterVersionToStr, testSushiUrlReport } from "@/libs/sushi";
 import formRulesMixin from "@/mixins/formRulesMixin";
@@ -920,6 +977,7 @@ export default {
     HarvesterIPAddressList,
     RegistryIcon,
     HarvestSelectedWidget,
+    SushiBrainFieldHints,
     SushiReportIndicator,
     AddPlatformButton,
     DeleteSushiCredentialsDataWidget,
@@ -1153,6 +1211,20 @@ export default {
         );
       }
       return null;
+    },
+    brainFieldValidators() {
+      return (
+        this.knowledgebaseProvider?.provider?.extra?.field_validators ?? null
+      );
+    },
+    brainApiKeyValidator() {
+      return this.brainFieldValidators?.api_key ?? null;
+    },
+    brainCustomerIdValidator() {
+      return this.brainFieldValidators?.customer_id ?? null;
+    },
+    brainRequestorIdValidator() {
+      return this.brainFieldValidators?.requestor_id ?? null;
     },
     knowledgebaseReportTypes() {
       if (this.knowledgebaseProvider) {
@@ -1677,6 +1749,13 @@ export default {
         `Please remove the "${this.prefixApiKey}" part of your input.`
       );
     },
+    withMandatoryMark(label, validator) {
+      if (validator?.mandatory === true)
+        return `${label} (${this.$t("field_usually_required")})`;
+      if (validator?.mandatory === false)
+        return `${label} (${this.$t("field_usually_not_required")})`;
+      return label;
+    },
     rulePlatform(modelValue) {
       let pattern = /platform[:=]/i;
       let isMatch = pattern.test(modelValue);
@@ -1986,9 +2065,11 @@ export default {
   font-size: 16px;
 }
 
-.platform_select {
-  height: 2.75rem;
-  margin-top: -11px;
+.platform-filter-registry-chip {
+  .v-icon,
+  span {
+    transform: translateY(-1px);
+  }
 }
 
 :deep(.v-input__append) {
