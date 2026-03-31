@@ -40,6 +40,13 @@ class CelusUserSerializer(serializers.ModelSerializer):
 class CelusOrganizationSerializer(serializers.ModelSerializer):
     ext_id = serializers.IntegerField(source="id")
     master_organization = serializers.ReadOnlyField(source="is_master_organization")
+    datahub_enabled_since = serializers.SerializerMethodField()
+
+    def get_datahub_enabled_since(self, obj: Organization):
+        enabled_since = obj.datahub_enabled_since
+        if enabled_since is not None:
+            return serializers.DateTimeField().to_representation(enabled_since)
+        return None
 
     class Meta:
         model = Organization
@@ -48,6 +55,7 @@ class CelusOrganizationSerializer(serializers.ModelSerializer):
             "name",
             "short_name",
             "raw_data_import_enabled",
+            "datahub_enabled_since",
             "master_organization",
             "country",
         )
@@ -140,7 +148,9 @@ class FlexibleReportSerializer(serializers.ModelSerializer):
 
 
 def get_organizations():
-    return CelusOrganizationSerializer(Organization.objects.all(), many=True).data
+    return CelusOrganizationSerializer(
+        Organization.objects.all().prefetch_related("access_log_exports"), many=True
+    ).data
 
 
 def get_users():

@@ -1,7 +1,9 @@
 import json
 from datetime import date
+from unittest.mock import patch
 
 import pytest
+from ch_export.models import AccessLogExport
 from django.utils import timezone
 from logs.models import FlexibleReport
 from organizations.fake_data import OrganizationFactory
@@ -17,7 +19,7 @@ from sushi.models import (
     SushiFetchAttempt,
 )
 
-from core.fake_data import DataSourceFactory, UserFactory
+from core.fake_data import DataSourceFactory, IntegrationFactory, UserFactory
 from core.logic.maximus_sync import (
     get_flexible_reports,
     get_organizations,
@@ -46,6 +48,7 @@ class TestMaximusSync:
                 "name": "Alphabet",
                 "short_name": "Abc",
                 "raw_data_import_enabled": True,
+                "datahub_enabled_since": None,
                 "master_organization": False,
                 "country": "",
             },
@@ -55,6 +58,17 @@ class TestMaximusSync:
         for d in out:
             assert d in check
 
+        o3 = Organization.objects.create(
+            name="Disabled Export Org",
+            short_name="Disabled Export Org",
+            raw_data_import_enabled=False,
+        )
+        with (
+            patch("ch_export.cubes.create_ch_export_database"),
+            patch("ch_export.cubes.create_ch_export_user"),
+        ):
+            AccessLogExport.objects.create(organization=o3, enabled=False)
+
         o2 = Organization.objects.create(
             name="Spring Library",
             short_name="Spring Library",
@@ -62,13 +76,33 @@ class TestMaximusSync:
             internal_id="MASTER1",
             country="CZ",
         )
+        with (
+            patch("ch_export.cubes.create_ch_export_database"),
+            patch("ch_export.cubes.create_ch_export_user"),
+        ):
+            AccessLogExport.objects.create(
+                organization=o2,
+                enabled=True,
+                integration=IntegrationFactory.create(short_name="cm"),
+            )
+            export = AccessLogExport.objects.create(organization=o2, enabled=True)
         check = (
             check[0],
+            {
+                "ext_id": o3.id,
+                "name": "Disabled Export Org",
+                "short_name": "Disabled Export Org",
+                "raw_data_import_enabled": False,
+                "datahub_enabled_since": None,
+                "master_organization": False,
+                "country": "",
+            },
             {
                 "ext_id": o2.id,
                 "name": "Spring Library",
                 "short_name": "Spring Library",
                 "raw_data_import_enabled": False,
+                "datahub_enabled_since": DateTimeField().to_representation(export.created),
                 "master_organization": True,
                 "country": "CZ",
             },

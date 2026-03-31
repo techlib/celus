@@ -116,6 +116,17 @@ class Organization(MPTTModel):
     def is_master_organization(self) -> bool:
         return self.internal_id in settings.MASTER_ORGANIZATIONS
 
+    @property
+    def datahub_enabled_since(self):
+        return min(
+            (
+                export.created
+                for export in self.access_log_exports.all()
+                if export.enabled and export.integration_id is None
+            ),
+            default=None,
+        )
+
     def get_interest_config(self) -> "InterestConfig":
         if hasattr(self, "interest_config"):
             return self.interest_config
