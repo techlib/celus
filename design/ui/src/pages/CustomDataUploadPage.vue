@@ -43,6 +43,7 @@ en:
     requires_utf8: It seems that the provided file uses unsupported encoding. Please check that the file is encoded using UTF-8.
     unsupported_file_format: File format .{format} is not supported, please convert it to .csv or .xlsx.
     no_parser_found: "Sorry, but we cannot detect the format of the uploaded file. If you send us the report to ask{'@'}celus.net, we will check it and try to teach CELUS to process it correctly."
+    no_parser_found_notes: "Sorry, CELUS is having trouble figuring out the format of your uploaded file. Please make sure that it follows our documented format for <a href='{notes_url}'>{platform_name}</a>. If you cannot make it work, please send the file to ask{'@'}celus.net — we will do our best to help you."
     unknown_report_type: "We were able to process the file, but we could not determine the report type for storage. Please let us know at ask{'@'}celus.net to fix the problem."
     no_organization_selected: No organization found in data. You need to select organization manually.
     counter_header_not_found: Counter header was not found in data.
@@ -113,6 +114,7 @@ cs:
     requires_utf8: Zdá se, že nahraný soubor obsahuje nepodorované kódování. Prosím ověřte, že je soubor zakódován pomocí UTF-8.
     unsupported_file_format: Typ souboru .{format} není podporovaný, prosím konvertujte jej do .csv nebo .xlsx.
     no_parser_found: "Omlouváme se, ale nepodařilo se rozpoznat formát nahraného souboru. Pokud nám soubor pošlete na ask{'@'}celus.net, zkontrolujeme ho a pokusíme se CELUS naučit, jak ho zpracovat."
+    no_parser_found_notes: "Omlouváme se, ale nepodařilo se rozpoznat formát nahraného souboru. Ujistěte se, že odpovídá vzoru, který máme pro platformu <a href='{notes_url}'>{platform_name}</a>. Pokud se vám nepodaří import zprovoznit, pošlete nám prosím soubor na ask{'@'}celus.net — uděláme, co bude v našich silách, abychom vám pomohli."
     unknown_report_type: "Soubor se podařilo načíst, ale nemůžeme určit typ reportu pro uložení. Napište nám na ask{'@'}celus.net a my problém vyřešíme."
     no_organization_selected: Organizace nelze vyčíst z dat. Vyberte prosím organizaci manuálně.
     counter_header_not_found: Nebyla nalezena hlavička counter dat.
@@ -556,9 +558,10 @@ cs:
                     <strong v-if="error === 'unicode-decode'">
                       {{ $t("errors.requires_utf8") }}
                     </strong>
-                    <strong v-else-if="error === 'nibbler'">
-                      {{ nibblerReason(errorDetails.nibbler) }}
-                    </strong>
+                    <strong
+                      v-else-if="error === 'nibbler'"
+                      :v-html="nibblerReason(errorDetails.nibbler)"
+                    ></strong>
                     <strong
                       v-else-if="
                         error === 'multiple-report-type' ||
@@ -1526,7 +1529,14 @@ export default {
     },
     nibblerReason(errors) {
       if (errors.every((e) => e.name.startsWith("NoParser"))) {
-        return this.$t("errors.no_parser_found");
+        if (this.notesUrl) {
+          return this.$t("errors.no_parser_found_notes", {
+            platform_name: this.platform.name,
+            notes_url: this.notesUrl,
+          });
+        } else {
+          return this.$t("errors.no_parser_found");
+        }
       }
       return this.unknownErrorMessage;
     },

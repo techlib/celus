@@ -16,7 +16,7 @@
                 >fa fa-exclamation-circle</v-icon
               >
             </v-list-item>
-            <v-list-item class="error_text">{{ error }}</v-list-item>
+            <v-list-item class="error_text"><p v-html="error" /></v-list-item>
           </v-list-item>
         </v-list>
       </v-card-text>
