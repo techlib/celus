@@ -324,6 +324,12 @@ export default createStore({
       }
       return null;
     },
+    counterValidatorUrl(state) {
+      if ("COUNTER_VALIDATOR_URL" in state.basicInfo) {
+        return state.basicInfo["COUNTER_VALIDATOR_URL"];
+      }
+      return null;
+    },
     subjectForImportCredEmail(state) {
       if ("SUBJECT_FOR_IMPORT_CREDENTIALS_EMAIL" in state.basicInfo) {
         return state.basicInfo["SUBJECT_FOR_IMPORT_CREDENTIALS_EMAIL"];

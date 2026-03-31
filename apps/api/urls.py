@@ -49,6 +49,7 @@ urlpatterns = [
     path("deployment/", include("deployment.urls")),
     path("tags/", include("tags.urls")),
     path("events/", include("events.urls")),
+    path("validator/", include("validator.urls")),
 ]
 
 if settings.ALLOW_USER_REGISTRATION:

@@ -346,6 +346,9 @@ class User(AbstractUser):
                 return REL_UNREL_USER
 
     def admin_organizations(self) -> models.QuerySet["Organization"]:
+        """
+        QuerySet with all organizations the user is an admin of.
+        """
         from organizations.models import Organization, UserOrganization
 
         if self.is_superuser or self.is_admin_of_master_organization:

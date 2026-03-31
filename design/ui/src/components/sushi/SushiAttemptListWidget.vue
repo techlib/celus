@@ -100,39 +100,56 @@ cs:
               <template #expanded-row="{ item, columns }">
                 <tr class="item_expanded_space">
                   <td :colspan="columns.length">
-                    <div class="d-flex justify-space-between py-4">
-                      <div>
-                        <div class="d-flex" v-if="item.attempt.log">
-                          <div class="font-weight-bold pr-2">
-                            {{ $t("title_fields.log") }}
+                    <v-container fluid>
+                      <v-row class="align-center py-4">
+                        <v-col cols="12" lg="8" xl="9">
+                          <div class="d-flex" v-if="item.attempt.log">
+                            <div class="font-weight-bold pr-2">
+                              {{ $t("title_fields.log") }}:
+                            </div>
+                            <div class="pre">
+                              {{ item.attempt.log }}
+                            </div>
                           </div>
-                          <div class="pre">
-                            {{ item.attempt.log }}
-                          </div>
-                        </div>
-                        <!-- extracted data -->
-                        <AttemptExtractedData
-                          :attempt="item.attempt"
-                          :counter-report-version="item.counter_report_version"
-                        />
-                      </div>
-                      <div class="ml-auto" v-if="!!item.attempt.used_url">
-                        <a :href="item.attempt.used_url" target="_blank">
-                          {{ $t("used_url") }}
-                        </a>
-                      </div>
-                      <div class="ml-auto">
-                        <a
-                          v-if="item.attempt && item.attempt.data_file"
-                          :href="item.attempt.data_file"
-                          target="_blank"
+                          <!-- extracted data -->
+                          <AttemptExtractedData
+                            :attempt="item.attempt"
+                            :counter-report-version="
+                              item.counter_report_version
+                            "
+                          />
+                        </v-col>
+                        <v-col
+                          cols="6"
+                          lg="2"
+                          xl="1"
+                          class="ml-auto"
+                          v-if="!!item.attempt.used_url"
                         >
-                          {{ $t("data_file") }}</a
-                        ><span class="caption">
-                          ({{ filesize(item.attempt.file_size) }})</span
-                        >
-                      </div>
-                    </div>
+                          <a :href="item.attempt.used_url" target="_blank">
+                            {{ $t("used_url") }}
+                            <v-icon size="x-small" class="ms-1 mb-2"
+                              >fa fa-external-link-alt</v-icon
+                            >
+                          </a>
+                        </v-col>
+                        <v-col cols="6" lg="2" class="ml-auto">
+                          <a
+                            v-if="item.attempt && item.attempt.data_file"
+                            :href="item.attempt.data_file"
+                            target="_blank"
+                          >
+                            {{ $t("data_file") }}</a
+                          ><span class="caption">
+                            ({{ filesize(item.attempt.file_size) }})</span
+                          >
+                          <ValidatorUploadButton
+                            :fetch-attempt-id="item.attempt.pk"
+                            color="info"
+                          />
+                        </v-col>
+                      </v-row>
+                    </v-container>
                   </td>
                 </tr>
               </template>
@@ -227,18 +244,18 @@ cs:
 </template>
 
 <script>
-import { mapActions } from "vuex";
+import AttemptExtractedData from "@/components/sushi/AttemptExtractedData";
+import SushiCredentialsOverviewHeaderWidget from "@/components/sushi/SushiCredentialsOverviewHeaderWidget";
+import SushiFetchIntentionStateIcon from "@/components/sushi/SushiFetchIntentionStateIcon";
+import ValidatorUploadButton from "@/components/validator/ValidatorUploadButton.vue";
+import { anyDateToYm, isoDateTimeFormatSpans } from "@/libs/dates";
 import axios from "axios";
+import { filesize } from "filesize";
+import { mapActions } from "vuex";
 import AccessLogList from "../AccessLogList";
 import ImportBatchChart from "../ImportBatchChart";
-import FetchAttemptModeFilter from "./FetchAttemptModeFilter";
-import SushiFetchIntentionStateIcon from "@/components/sushi/SushiFetchIntentionStateIcon";
-import SushiCredentialsOverviewHeaderWidget from "@/components/sushi/SushiCredentialsOverviewHeaderWidget";
-import { isoDateTimeFormatSpans } from "@/libs/dates";
-import AttemptExtractedData from "@/components/sushi/AttemptExtractedData";
-import { filesize } from "filesize";
 import TableCustomSort from "../tables/TableCustomSort.vue";
-import { anyDateToYm } from "@/libs/dates";
+import FetchAttemptModeFilter from "./FetchAttemptModeFilter";
 
 export default {
   name: "SushiAttemptListWidget",
@@ -250,6 +267,7 @@ export default {
     FetchAttemptModeFilter,
     SushiCredentialsOverviewHeaderWidget,
     TableCustomSort,
+    ValidatorUploadButton,
   },
   props: {
     credentials: { required: false },

@@ -7,7 +7,10 @@ cs:
 </i18n>
 
 <template>
-  <div v-if="attempt && !isEmpty(attempt.extracted_data)">
+  <div
+    v-if="attempt && !isEmpty(attempt.extracted_data)"
+    class="d-flex flex-column flex-lg-row"
+  >
     <span class="font-weight-bold pr-4"
       >{{ $t("headers") }}<span class="font-weight-regular">:</span></span
     >
@@ -19,10 +22,9 @@ cs:
 </template>
 
 <script>
-import isArray from "lodash/isArray";
-import isEmpty from "lodash/isEmpty";
 import { counterHeaderRepr } from "@/libs/counter_header.js";
 import { counterVersionToStr } from "@/libs/sushi.js";
+import isEmpty from "lodash/isEmpty";
 
 export default {
   name: "AttemptExtractedData",

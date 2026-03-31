@@ -99,6 +99,7 @@ INSTALLED_APPS = [
     "django_otp",
     "django_otp.plugins.otp_email",
     "reporting.apps.ReportingConfig",
+    "validator.apps.ValidatorConfig",
     # allauth is at the end so that we can easily override its templates
     "allauth",
     "allauth.socialaccount",
@@ -1140,6 +1141,11 @@ EXPOSED_MANAGEMENT_COMMANDS = config(
     default="organizations,load_sushi_credentials_from_xlsx;organizations,load_sushi_credentials",
 )
 
+# COUNTER Validator integration
+COUNTER_VALIDATOR_URL = config(
+    "COUNTER_VALIDATOR_URL", default="https://validator.countermetrics.org/"
+)
+
 # the following settings will be made available to the frontend via the API
 EXPORTED_SETTINGS = [
     "ALLOW_CELUS_FORMAT_IMPORT",
@@ -1156,6 +1162,7 @@ EXPORTED_SETTINGS = [
     "CLICKHOUSE_EXPORT_HOST",
     "CONSORTIAL_INSTALLATION",
     "CONTACT_EMAIL",
+    "COUNTER_VALIDATOR_URL",
     "ENABLE_RAW_DATA_IMPORT",
     "EXPORT_DELETING_PERIOD",
     "EXTERNAL_REGISTRATION_URL",

@@ -231,6 +231,10 @@ cs:
             </template>
             <span>{{ $t("data_file_tt") }}</span>
           </v-tooltip>
+          <ValidatorUploadButton
+            :mdu-id="item.pk"
+            color="info"
+          ></ValidatorUploadButton>
         </template>
         <template #item.state="{ item }">
           <ManualUploadState :state="item.state"></ManualUploadState>
@@ -368,6 +372,7 @@ import { isoDateTimeFormat, isoDateTimeFormatSpans } from "../libs/dates";
 import { userToString } from "../libs/user";
 import AccessLogList from "./AccessLogList";
 import PlatformSelector from "./selectors/PlatformSelector.vue";
+import ValidatorUploadButton from "./validator/ValidatorUploadButton.vue";
 
 export default {
   name: "ManualUploadListTable",
@@ -381,6 +386,7 @@ export default {
     TableCustomSort,
     MduHeatMap,
     PlatformSelector,
+    ValidatorUploadButton,
   },
 
   data() {
