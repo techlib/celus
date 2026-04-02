@@ -462,21 +462,28 @@ class TestFlexibleDataSlicerComputations:
             assert row["pk2"] != mat_rt.pk
 
     @pytest.mark.parametrize(
-        ["primary_dim", "order_by", "record_count"],
-        [("target", "target__issn", 3), ("target", "target__isbn", 3)],
+        ["primary_dim", "order_by", "record_count_no_zeros", "record_count_with_zeros"],
+        [
+            ("target", "target__issn", 3, 3),
+            ("target", "target__isbn", 3, 3),
+            ("item", "item", 0, 1),
+        ],
     )
     def test_order_by_related_field(
         self,
         flexible_slicer_test_data,
         primary_dim,
         order_by,
-        record_count,
+        record_count_no_zeros,
+        record_count_with_zeros,
         order_by_sign,
         show_zero,
     ):
         """
         Test ordering by fields related to the primary dimension.
         We just want to test that it does not crash and returns the correct number of records
+        (The test data do not contain any items, which is ok for the test - it returns either
+        no records or one with 'None' value.)
         """
         slicer = FlexibleDataSlicer([primary_dim])
         report_type = flexible_slicer_test_data["report_types"][1]
@@ -485,7 +492,7 @@ class TestFlexibleDataSlicerComputations:
         slicer.include_all_zero_rows = show_zero
         slicer.order_by = [order_by_sign + order_by]
         data = list(slicer.get_data())
-        assert len(data) == record_count
+        assert len(data) == (record_count_no_zeros if show_zero else record_count_with_zeros)
 
     @pytest.mark.parametrize(["dim", "error"], [("dim1", False), ("dim2", True)])
     def test_group_by_explicit_dim_with_two_rts(self, flexible_slicer_test_data, dim, error):

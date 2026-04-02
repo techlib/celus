@@ -874,8 +874,8 @@ class FlexibleDataSlicer:
                 # dimension name to join to the related model to the AccessLog model
                 dim_prefix = "" if self._primary_dimension_query else f"{ob}__"
 
-                if ob == "target":
-                    # title does not have `short_name`, just `name`
+                if ob in ("target", "item"):
+                    # titles and items do not have `short_name`, just `name`
                     obs.append(prefix + dim_prefix + "name")
                 else:
                     # if there is a name, we want name, if not, we want short_name
