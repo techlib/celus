@@ -1413,15 +1413,7 @@ export default {
         // only show report type if there is more than one selected
         base = base.filter((d) => d.id !== "report_type");
       }
-      // remove items if not all report types use items
-      if (!this.showItems) {
-        base = base.filter((d) => d.id !== "item");
-      }
-      // remove titles if not all report types use titles
-      if (!this.showTitles) {
-        base = base.filter((d) => d.id !== "target");
-      }
-      return base;
+      return base.filter((d) => this.isValidDim(d.id));
     },
 
     showOrganizationDimValueSelector() {
@@ -1806,6 +1798,14 @@ export default {
       }
     },
     isValidDim(value) {
+      // only allow titles when report types use titles
+      if (value === "target") {
+        return this.showTitles;
+      }
+      // only allow items when report types use items
+      if (value === "item") {
+        return this.showItems;
+      }
       return (
         !value.startsWith("dim") ||
         this.explicitDims.find((dim) => dim.id === value)
