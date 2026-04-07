@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 import pytest
+from core.fake_data import IntegrationFactory
 from django.db import IntegrityError
 from organizations.fake_data import OrganizationFactory
 
@@ -68,6 +69,27 @@ class TestAccessLogExport:
         exp.create_batch(start_tasks=False)
         assert ch_export_client.execute(f"EXISTS DATABASE {exp.ch_database}")[0][0]
         assert exp.ch_database in [user[0] for user in ch_export_client.execute("SHOW USERS")]
+
+    @pytest.mark.parametrize(
+        ["has_org", "integration_short_name", "expected_suffix"],
+        [(True, None, ""), (True, "cm", "_cm"), (False, None, ""), (False, "cm", "_cm")],
+    )
+    def test_db_name_includes_integration_suffix(
+        self, has_org, integration_short_name, expected_suffix
+    ):
+        org = OrganizationFactory() if has_org else None
+        integration = (
+            IntegrationFactory(short_name=integration_short_name)
+            if integration_short_name
+            else None
+        )
+        exp = AccessLogExport(organization=org, integration=integration)
+        with patch("ch_export.cubes.ch_export_database_prefix", return_value="celus"):
+            name = exp.db_name()
+        if has_org:
+            assert name == f"celus_{org.pk}{expected_suffix}"
+        else:
+            assert name == f"celus_all{expected_suffix}"
 
     def test_cannot_create_multiple_exports_without_organization(self):
         AccessLogExport.objects.create()

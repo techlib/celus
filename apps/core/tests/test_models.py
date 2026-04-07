@@ -1,9 +1,10 @@
 import pytest
 from allauth.account.models import EmailAddress
+from django.core.exceptions import ValidationError
 from django_otp.plugins.otp_email.models import EmailDevice
 
 from core.account import sync_user_email_addresses
-from core.models import User
+from core.models import Integration, User
 from test_scenarios.basic import *  # noqa
 
 
@@ -139,3 +140,10 @@ class TestUserModel:
             assert EmailDevice.objects.count() == 1
         else:
             assert EmailDevice.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_integration_short_name_validation_rejects_dash():
+    integration = Integration(name="Consortia Manager", short_name="cm-1")
+    with pytest.raises(ValidationError):
+        integration.save()

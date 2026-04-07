@@ -25,14 +25,14 @@ CELUS is a Django-based web application for harvesting and visualization of usag
 - **Django REST Framework** for API development
 - **Celery** for background task processing
 - **ClickHouse** for analytics and reporting
-- **Poetry** for dependency management
+- **uv** for dependency management
 - **pytest** for testing
 
 ## Development Environment
 
 ### Setup
 
-- Use Poetry for dependency management: `uv init`
+- Use uv for dependency management: `uv init`
 - Run tests with: `uv run pytest`
 - Use Python 3.9+ (as specified in pyproject.toml)
 

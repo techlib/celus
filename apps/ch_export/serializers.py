@@ -53,8 +53,10 @@ class AccessLogExportCredentialsSerializer(serializers.ModelSerializer):
     def get_http_port(self, obj):
         return settings.CLICKHOUSE_DATA_HUB_HTTP_PORT
 
-    def get_organization(self, obj) -> None | str:
-        return obj.organization and obj.organization.name
+    def get_organization(self, obj) -> None | dict:
+        if obj.organization is None:
+            return None
+        return {"id": obj.organization.pk, "name": obj.organization.name}
 
 
 class AccessLogExportSerializer(serializers.ModelSerializer):

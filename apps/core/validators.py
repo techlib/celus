@@ -85,3 +85,8 @@ def validate_mime_type_csv(fileobj):
                 "Please upload a CSV file."
             ).format(detected_type=mime_type)
         )
+
+
+def validate_identifier(text: str) -> ValidationError | None:
+    if not text.isidentifier():
+        raise ValidationError(_("Identifier must contain only letters, digits, and underscores."))

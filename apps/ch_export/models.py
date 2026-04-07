@@ -67,24 +67,34 @@ class MergableRTS(StrEnum):
 
 
 class AccessLogExport(CreatedUpdatedMixin, models.Model):
-    organization = models.OneToOneField(
+    # one org can have more credentials for different integrations
+    organization = models.ForeignKey(
         "organizations.Organization",
         on_delete=models.CASCADE,
         null=True,
         blank=True,
+        related_name="access_log_exports",
         help_text="When empty, it represents export for the whole consortium",
+    )
+    integration = models.ForeignKey(
+        "core.Integration",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="access_log_exports",
     )
     enabled = models.BooleanField(default=True)
     ch_database = models.CharField(max_length=128, blank=True)
     ch_password = models.CharField(max_length=128, blank=True)
 
     class Meta:
-        # only one export is allowed without an organization
+        # only one export is allowed for each organization and integration
         constraints = [
             models.UniqueConstraint(
                 # we coalesce null to 0, so that we can use it in the unique constraint
                 Coalesce("organization", models.Value(0)),
-                name="only_one_consortium_export",
+                Coalesce("integration", models.Value(0)),
+                name="unique_export_per_org_integration",
             )
         ]
 
@@ -114,9 +124,12 @@ class AccessLogExport(CreatedUpdatedMixin, models.Model):
 
         celus_name = ch_export_database_prefix()
         if self.organization:
-            return f"{celus_name}_{self.organization.pk}"
+            name = f"{celus_name}_{self.organization.pk}"
         else:
-            return celus_name + "_all"
+            name = celus_name + "_all"
+        if self.integration:
+            name += f"_{self.integration.short_name}"
+        return name
 
     def ch_backend(self):
         from ch_export.cubes import create_ch_export_backend  # noqa - slow import
@@ -124,7 +137,10 @@ class AccessLogExport(CreatedUpdatedMixin, models.Model):
         return create_ch_export_backend(self.ch_database)
 
     def _ensure_ch_database_and_user_exists(self):
-        from ch_export.cubes import create_ch_export_database, create_ch_export_user  # noqa - slow import
+        from ch_export.cubes import (  # noqa - slow import
+            create_ch_export_database,
+            create_ch_export_user,
+        )
 
         create_ch_export_database(self.ch_database)
         create_ch_export_user(self.ch_database, self.ch_database, self.ch_password)

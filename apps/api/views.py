@@ -247,7 +247,12 @@ class DataHubCredentialsViewSet(ListModelMixin, GenericViewSet):
         organization = extract_org_from_request_api_key(self.request)
         # This view has HasOrganizationAPIKey permission so we may assume that
         # organization is not None
+        api_key = self.request._api_key
+        integration = api_key.integration
+
+        base_qs = AccessLogExport.objects.filter(integration=integration)
+
         if organization.is_master_organization:
-            return AccessLogExport.objects.all()
+            return base_qs
         else:
-            return AccessLogExport.objects.filter(organization=organization)
+            return base_qs.filter(organization=organization)

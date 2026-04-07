@@ -21,6 +21,7 @@ from django_celery_results.models import TaskResult
 from core.exceptions import FileConsistencyError
 from core.logic.url import extract_organization_id_from_request_query
 from core.logic.util import checksum_and_size_fileobj
+from core.validators import validate_identifier
 
 if typing.TYPE_CHECKING:
     from organizations.models import Organization
@@ -528,6 +529,18 @@ class SourceFileMixin(models.Model):
             f"Expected: {self.checksum}\n"
             f"Got: {file_checksum}\n",
         )
+
+
+class Integration(models.Model):
+    name = models.CharField(max_length=255)
+    short_name = models.CharField(max_length=16, unique=True, validators=[validate_identifier])
+
+    def __str__(self):
+        return self.short_name
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
 
 
 class TaskProgress(TaskResult):

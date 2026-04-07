@@ -10,7 +10,7 @@ from import_export.admin import ExportActionMixin
 from import_export.resources import ModelResource
 from organizations.models import UserOrganization
 
-from .models import DataSource, Identity, User
+from .models import DataSource, Identity, Integration, User
 
 
 class CreatedUpdatedAdminMixin:
@@ -196,6 +196,12 @@ class IdentityAdmin(admin.ModelAdmin):
     list_filter = ["source"]
     list_select_related = ["user", "source"]
     search_fields = ["identity", "user__email", "user__username"]
+
+
+@admin.register(Integration)
+class IntegrationAdmin(admin.ModelAdmin):
+    list_display = ["name", "short_name"]
+    search_fields = ["name", "short_name"]
 
 
 @admin.register(DataSource)

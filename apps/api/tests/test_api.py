@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 import pytest
 from ch_export.fake_data import AccessLogExportFactory
+from core.fake_data import IntegrationFactory
 from django.urls import reverse
 from export.models import FlexibleDataAPIExport
 from logs.models import FlexibleReport
@@ -476,10 +477,10 @@ class TestDataHubCredentialsView:
         assert resp.status_code == 403
 
     @pytest.mark.parametrize(
-        ["organization", "cred_organizations"],
+        ["organization", "cred_org_names"],
         [("standalone", set()), ("master", {"root", "master", None}), ("root", {"root"})],
     )
-    def test_list_filtering(self, client, organizations, exports, organization, cred_organizations):
+    def test_list_filtering(self, client, organizations, exports, organization, cred_org_names):
         """
         Verify that listing credentials returns the correct subset based on
         whether the requesting org is master or non-master.
@@ -492,7 +493,10 @@ class TestDataHubCredentialsView:
             reverse("public:data_hub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
         )
         assert resp.status_code == 200
-        assert set(e.get("organization") for e in resp.json()) == cred_organizations
+        returned_names = {
+            e["organization"]["name"] if e["organization"] else None for e in resp.json()
+        }
+        assert returned_names == cred_org_names
 
     def test_response_contains_credential_fields(self, client, organizations, exports):
         """Response records should contain ClickHouse connection credential fields."""
@@ -514,6 +518,95 @@ class TestDataHubCredentialsView:
         assert "tcp_port" in record
         assert record["http_port"] == 8443
         assert record["tcp_port"] == 9440
+        assert record["organization"] == {"id": org.pk, "name": org.name}
+
+    def test_integration_filtering_isolates_credentials(self, client, organizations):
+        """
+        An API key with an integration only sees exports for that integration;
+        a regular key (integration=None) only sees the org's own opted-in exports.
+        """
+        org = organizations["root"]
+        integration = IntegrationFactory(name="Consortia Manager", short_name="cm")
+
+        AccessLogExportFactory(
+            organization=org, ch_database="db_org", ch_password="pw_org", integration=None
+        )
+        AccessLogExportFactory(
+            organization=org, ch_database="db_cm", ch_password="pw_cm", integration=integration
+        )
+
+        _, regular_key = OrganizationAPIKey.objects.create_key(organization=org, name="regular-key")
+        _, integration_key = OrganizationAPIKey.objects.create_key(
+            organization=org, name="cm-key", integration=integration
+        )
+
+        url = reverse("public:data_hub-credentials-api-list")
+
+        resp_regular = client.get(url, HTTP_AUTHORIZATION=f"Api-Key {regular_key}")
+        assert resp_regular.status_code == 200
+        assert len(resp_regular.json()) == 1
+        assert resp_regular.json()[0]["database"] == "db_org"
+
+        resp_integration = client.get(url, HTTP_AUTHORIZATION=f"Api-Key {integration_key}")
+        assert resp_integration.status_code == 200
+        assert len(resp_integration.json()) == 1
+        assert resp_integration.json()[0]["database"] == "db_cm"
+
+    def test_master_org_integration_key_sees_all_integration_exports(self, client, organizations):
+        """
+        A master org API key with an integration should see all exports for that integration
+        across all organizations.
+        """
+        integration = IntegrationFactory(name="Consortia Manager", short_name="cm")
+
+        AccessLogExportFactory(
+            organization=organizations["root"],
+            ch_database="db_cm_root",
+            ch_password="pw1",
+            integration=integration,
+        )
+        AccessLogExportFactory(
+            organization=organizations["standalone"],
+            ch_database="db_cm_standalone",
+            ch_password="pw2",
+            integration=integration,
+        )
+        AccessLogExportFactory(
+            organization=organizations["root"],
+            ch_database="db_org_root",
+            ch_password="pw3",
+            integration=None,
+        )
+
+        _, key_val = OrganizationAPIKey.objects.create_key(
+            organization=organizations["master"], name="cm-master-key", integration=integration
+        )
+        resp = client.get(
+            reverse("public:data_hub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 2
+        assert {r["database"] for r in data} == {"db_cm_root", "db_cm_standalone"}
+
+    def test_organization_id_in_response(self, client, organizations, exports):
+        """Master org should see credentials of all organizations + consortia level credentials."""
+        _, key_val = OrganizationAPIKey.objects.create_key(
+            organization=organizations["master"], name="test"
+        )
+        resp = client.get(
+            reverse("public:data_hub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 3
+        org_ids = {r["organization"]["id"] if r["organization"] else None for r in data}
+        expected_ids = {
+            organizations["root"].pk,
+            organizations["master"].pk,
+            None,  # for the consortial export
+        }
+        assert org_ids == expected_ids
 
     def test_throttling(self, client, organizations, throttle_set):
         """Throttling should be applied per API key."""

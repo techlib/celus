@@ -3,9 +3,17 @@ from allauth.account.models import EmailAddress
 from django_otp.plugins.otp_email.models import EmailDevice
 from faker import Faker
 
-from core.models import DATA_SOURCE_TYPE_KNOWLEDGEBASE, DataSource, Identity, User
+from core.models import DATA_SOURCE_TYPE_KNOWLEDGEBASE, DataSource, Identity, Integration, User
 
 fake = Faker()
+
+
+class IntegrationFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = Integration
+
+    name = factory.Sequence(lambda n: f"Integration {n}")
+    short_name = factory.Sequence(lambda n: f"int{n}")
 
 
 class DataSourceFactory(factory.django.DjangoModelFactory):
