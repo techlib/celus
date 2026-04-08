@@ -102,7 +102,7 @@ version = "11.2.2"
 source = { virtual = "." }
 dependencies = [
     { name = "celery" },
-    { name = "celus-nibbler" },
+    { name = "celus-nibbler", extra = ["xls"] },
     { name = "celus-nigiri" },
     { name = "celus-pycounter" },
     { name = "clickhouse-driver" },
@@ -193,7 +193,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "celery", specifier = "~=5.6.0" },
-    { name = "celus-nibbler", specifier = "~=13.1.1" },
+    { name = "celus-nibbler", extras = ["xls"], specifier = "~=13.1.1" },
     { name = "celus-nigiri", specifier = "~=5.1.0" },
     { name = "celus-pycounter", specifier = "~=5.0.0" },
     { name = "clickhouse-driver", specifier = "==0.2.10" },
@@ -297,6 +297,11 @@ dependencies = [
     { name = "unidecode" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/41/51/490b4a56411a270dd4965e27f1fb963f248bc08c7c6aa125d3822915f767/celus_nibbler-13.1.1.tar.gz", hash = "sha256:f6887e98075a509c8088404c5a47144b99f8c90051bcd21b7ad870c52b0eb3ad", size = 41049, upload-time = "2026-03-06T12:00:08.917Z" }
+
+[package.optional-dependencies]
+xls = [
+    { name = "xlrd" },
+]
 
 [[package]]
 name = "celus-nigiri"
@@ -2778,6 +2783,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/20/85/73877efb10ba4ef02364d5671724b1326d482dc928eace5fe114215443b7/webtest-3.0.7.tar.gz", hash = "sha256:7aeab50f970d46c068e7a36dd162cb242591edf72a1d04efd21374772b931741", size = 80260, upload-time = "2025-10-06T20:38:59.293Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/73/74/cb337bb1758254589b6fdc0aeeb91fa987ac1e6877a79b75edbd214fc0a9/webtest-3.0.7-py3-none-any.whl", hash = "sha256:2f51a0844f3a8beaef89bc23d225fe05ad816f7e429ffcc655a13013a799ac6c", size = 32393, upload-time = "2025-10-06T20:38:57.728Z" },
+]
+
+[[package]]
+name = "xlrd"
+version = "2.0.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/07/5a/377161c2d3538d1990d7af382c79f3b2372e880b65de21b01b1a2b78691e/xlrd-2.0.2.tar.gz", hash = "sha256:08b5e25de58f21ce71dc7db3b3b8106c1fa776f3024c54e45b45b374e89234c9", size = 100167, upload-time = "2025-06-14T08:46:39.039Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1a/62/c8d562e7766786ba6587d09c5a8ba9f718ed3fa8af7f4553e8f91c36f302/xlrd-2.0.2-py2.py3-none-any.whl", hash = "sha256:ea762c3d29f4cca48d82df517b6d89fbce4db3107f9d78713e48cd321d5c9aa9", size = 96555, upload-time = "2025-06-14T08:46:37.766Z" },
 ]
 
 [[package]]

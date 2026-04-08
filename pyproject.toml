@@ -10,7 +10,7 @@ requires-python = ">=3.12.3,<4"
 license = "MIT"
 dependencies = [
     "celery~=5.6.0",
-    "celus-nibbler~=13.1.1",
+    "celus-nibbler[xls]~=13.1.1",
     "celus-nigiri~=5.1.0",
     "celus-pycounter~=5.0.0",
     "clickhouse-driver==0.2.10",
