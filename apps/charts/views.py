@@ -51,9 +51,11 @@ class ReportTypeToReportDataViewView(APIView):
                 # queries, but some of them repeat, so cachalot should help a bit
                 # also, the number of views is usually small (less than 10)
                 for rdv in rdvs:
-                    rdv.metric_allowed_value_ids = set(
-                        metric_name_to_id.get(name) for name in rdv.metric_allowed_values
-                    )
+                    rdv.metric_allowed_value_ids = {
+                        metric_id
+                        for name in rdv.metric_allowed_values
+                        if (metric_id := metric_name_to_id.get(name)) is not None
+                    }
                     for dim_filter in rdv.dimension_filters.all():
                         dim_filter.allowed_value_ids = set(
                             DimensionText.objects.filter(

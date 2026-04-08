@@ -201,7 +201,9 @@ export default {
           let possibleValueCount = result.data.count;
           let possibleValues = [];
           if (!truncated) {
-            possibleValues = result.data.values;
+            possibleValues = Array.isArray(result.data.values)
+              ? result.data.values
+              : [];
           }
           // if we have .values and it contains stuff that is not in possibleValues, we have to
           // refetch it - it can happen when loading truncated data
@@ -209,12 +211,16 @@ export default {
             possibleValues.map((item) => item[this.dimension]),
           );
           let extraValues = this.modelValue.filter(
-            (item) => !possiblePks.has(item),
+            (item) =>
+              item !== null && item !== undefined && !possiblePks.has(item),
           );
           if (extraValues.length) {
             let pks = extraValues.join(",");
             result = await axios.get(url + `&pks=${pks}`);
-            result.data.values.forEach((item) => possibleValues.push(item));
+            let extraPossibleValues = Array.isArray(result.data.values)
+              ? result.data.values
+              : [];
+            extraPossibleValues.forEach((item) => possibleValues.push(item));
           }
           // we fill the data in once it is all ready in order not to trigger intermittent updates
           this.possibleValues = possibleValues;
