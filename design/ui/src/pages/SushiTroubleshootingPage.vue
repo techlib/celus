@@ -19,7 +19,7 @@ en:
     short_name: Platform short name
     whitelisted_ir: IR whitelisted
   whitelisted_ir_platforms: Platforms with whitelisted IR reports
-  whitelisted_ir_platforms_detail_1: Unfortunately some platforms are producing IR reports which are not correct or are inconsistent with the corresponding TR reports. In order to keep data clean in CELUS, we only allow harvesting of IR reports for platforms that we have thoroughly checked. See <a href="https://support.celus.net/support/solutions/articles/103000367118">this article</a> for more information.
+  whitelisted_ir_platforms_detail_1: Unfortunately some platforms are producing IR reports which are not correct or are inconsistent with the corresponding TR reports. In order to keep data clean in CELUS, we only allow harvesting of IR reports for platforms that we have thoroughly checked. See <a target="_blank" rel='noopener noreferrer' href="https://www.celus.net/support/counter-5-1-item-reports-in-celus">this article</a> for more information.
   whitelisted_ir_platforms_detail_2: Here is a list of platforms currently whitelisted for IR harvesting.
 
 cs:
@@ -40,7 +40,7 @@ cs:
     short_name: Krátké jméno platformy
     whitelisted_ir: prověřené IR
   whitelisted_ir_platforms: Platformy s prověřeným IR reportem
-  whitelisted_ir_platforms_detail_1: Bohužel některé platformy poskytují IR reporty, které nejsou správné nebo jsou nekonzistentní s odpovídajícími TR reporty. Kvůli zajištění integrity dat ve CELUSu, je dovolené pouze stahovat IR reporty pro platformy, které jsme zevrubně zkontrolovali. Pro více informací viz <a href=" https://support.celus.net/support/solutions/articles/103000367118">tento článek</a>.
+  whitelisted_ir_platforms_detail_1: Bohužel některé platformy poskytují IR reporty, které nejsou správné nebo jsou nekonzistentní s odpovídajícími TR reporty. Kvůli zajištění integrity dat ve CELUSu, je dovolené pouze stahovat IR reporty pro platformy, které jsme zevrubně zkontrolovali. Pro více informací viz <a target="_blank" rel='noopener noreferrer' href="https://www.celus.net/support/counter-5-1-item-reports-in-celus">tento článek</a>.
   whitelisted_ir_platforms_detail_2: Zde je seznam platforem, pro které jsme zkontrolovali stahování IR reportů.
 </i18n>
 
@@ -90,8 +90,8 @@ cs:
 
 <script>
 import HarvesterIPAddressList from "@/components/sushi/HarvesterIPAddressList";
-import cancellation from "@/mixins/cancellation";
 import CheckMark from "@/components/util/CheckMark";
+import cancellation from "@/mixins/cancellation";
 
 export default {
   name: "SushiTroubleshootingPage",

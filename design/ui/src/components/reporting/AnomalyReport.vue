@@ -1,7 +1,7 @@
 <i18n lang="yaml">
 en:
   anomaly_report: Anomaly Report
-  calculation_details: "Anomalies are reported when the usage in one month differs significantly from the usage pattern in the preceding 12 months. The measure of this deviation is expressed as <b>Significance</b>. For more information, see <a href='https://support.celus.net/support/solutions/articles/103000369561' target='_blank' rel='noopener noreferrer'>our knowledgebase article</a>."
+  calculation_details: "Anomalies are reported when the usage in one month differs significantly from the usage pattern in the preceding 12 months. The measure of this deviation is expressed as <b>Significance</b>. For more information, see <a href='https://www.celus.net/support/anomaly-detection-in-usage-data' target='_blank' rel='noopener noreferrer'>our knowledgebase article</a>."
   data_not_harvested: The data for previous month may still be incomplete.
   details: Details
   anomalies_found: |
@@ -26,7 +26,7 @@ en:
   12_month_median: Median (12 months)
 cs:
   anomaly_report: Přehled anomálií
-  calculation_details: "Anomálie jsou detekovány, pokud se využití v jednom měsíci významně liší od trendu v předchozích 12 měsících. Míra této odchylky je vyjádřena jako <b>Významnost</b>. Více informací naleznete v <a href='https://support.celus.net/support/solutions/articles/103000369561' target='_blank' rel='noopener noreferrer'>našem článku v knowledge base</a>."
+  calculation_details: "Anomálie jsou detekovány, pokud se využití v jednom měsíci významně liší od trendu v předchozích 12 měsících. Míra této odchylky je vyjádřena jako <b>Významnost</b>. Více informací naleznete v <a href='https://www.celus.net/support/anomaly-detection-in-usage-data' target='_blank' rel='noopener noreferrer'>našem článku v knowledge base</a>."
   data_not_harvested: Data za předchozí měsíc mohou být stále neúplná.
   details: Podrobnosti
   anomalies_found: |

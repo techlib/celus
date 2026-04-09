@@ -97,8 +97,9 @@ cs:
           <i18n-t keypath="info_text_3" tag="p" class="mb-2">
             <template #link>
               <a
-                href="https://docs.celus.net/analytical-database.html"
+                href="https://www.celus.net/help-center-cards/data-hub"
                 target="_blank"
+                rel="noopener noreferrer"
                 class="text-info active_link"
               >
                 {{ $t("info_link_text") }}

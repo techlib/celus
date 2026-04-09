@@ -9,7 +9,7 @@ en:
     that match the titles in the uploaded file.
   intro2: |
     You can find more information about the expected file format in
-    <a href="https://support.celus.net/support/solutions/articles/103000062844" target="_blank">
+    <a href="https://www.celus.net/support/how-to-prepare-a-title-list-file-for-upload" target="_blank" rel='noopener noreferrer'>
       this article</a>.
 
 cs:
@@ -20,7 +20,7 @@ cs:
     nahraném souboru.
   intro2: |
     Více informací o očekávaném formátu souboru naleznete v
-    <a href="https://support.celus.net/support/solutions/articles/103000062844" target="_blank">
+    <a href="https://www.celus.net/support/how-to-prepare-a-title-list-file-for-upload" target="_blank" rel='noopener noreferrer'>
       tomto článku</a>.
 </i18n>
 

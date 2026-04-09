@@ -63,8 +63,9 @@ cs:
               </template>
               <template #link>
                 <a
-                  href="https://support.celus.net/support/solutions/articles/103000251477"
+                  href="https://www.celus.net/support/tagging-titles-in-bulk"
                   target="_blank"
+                  rel="noopener noreferrer"
                 >
                   {{ $t("here") }}
                 </a>
@@ -75,8 +76,9 @@ cs:
             <i18n-t keypath="desc2">
               <template #link>
                 <a
-                  href="https://support.celus.net/support/solutions/articles/103000062844"
+                  href="https://www.celus.net/support/how-to-prepare-a-title-list-file-for-upload"
                   target="_blank"
+                  rel="noopener noreferrer"
                   >{{ $t("this_article") }}</a
                 >
               </template>
