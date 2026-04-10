@@ -453,10 +453,7 @@ cs:
                   ]"
                   validate-on-blur
                   :error-messages="errors.url"
-                  :disabled="
-                    !activePlatform ||
-                    (autoUpdateUrl && !!currentKnowledgebaseUrl)
-                  "
+                  :disabled="!activePlatform || useUrlFromKnowledgebase"
                   ref="urlField"
                   :hint="
                     currentKnowledgebaseUrl && autoUpdateUrl
@@ -1045,15 +1042,13 @@ export default {
       if (this.counterVersion5X && this.platformFilter.trim()) {
         extraParams.platform = this.platformFilter.trim();
       }
-      const autoUpdateUrl =
-        this.autoUpdateUrl && !!this.currentKnowledgebaseUrl;
       let data = {
         title: this.title,
         customer_id: this.customerId,
         requestor_id: this.requestorId,
         api_key: this.apiKey,
         counter_version: this.counterVersion,
-        auto_update_url: autoUpdateUrl,
+        auto_update_url: this.useUrlFromKnowledgebase,
         use_counter_reports_from_platform:
           this.useCounterReportsFromPlatform &&
           this.reportTypesFromPlatform.length > 0,
@@ -1064,7 +1059,7 @@ export default {
         enabled: this.enabled,
         outside_consortium: this.outsideConsortium,
       };
-      if (autoUpdateUrl) {
+      if (this.useUrlFromKnowledgebase) {
         data.url = this.currentKnowledgebaseUrl;
       } else {
         data.url = this.url;
@@ -1338,6 +1333,9 @@ export default {
       } else {
         return "";
       }
+    },
+    useUrlFromKnowledgebase() {
+      return this.autoUpdateUrl && !!this.currentKnowledgebaseUrl;
     },
   },
 
@@ -1731,7 +1729,11 @@ export default {
       return true;
     },
     ruleUrlHttps() {
-      if (this.url && this.url.toLowerCase().startsWith("http://")) {
+      if (
+        this.url &&
+        this.url.toLowerCase().startsWith("http://") &&
+        !this.useUrlFromKnowledgebase
+      ) {
         return this.$t("url_must_use_https");
       }
       return true;
