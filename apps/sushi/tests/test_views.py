@@ -1199,6 +1199,43 @@ class TestSushiCredentialsViewSet:
                 assert data[1][month][0]["planned"] is False
                 assert data[1][month][0]["can_harvest"] is True
 
+        # Test that start_year is derived from import batch date when data predates any intention
+        ImportBatchFullFactory(
+            organization=credentials["standalone_ir51"].organization,
+            platform=credentials["standalone_ir51"].platform,
+            report_type=counter_report_types["ir51"].report_type,
+            date=date(2018, 1, 1),
+        )
+
+        resp = clients["master_admin"].get(
+            reverse("sushi-credentials-data", args=(credentials["standalone_ir51"].pk,))
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+
+        # start_year derived from the import batch date (2018 - 1 = 2017), not from intentions
+        assert len(data) == 4
+        assert data[0]["year"] == 2017
+        assert data[1]["year"] == 2018
+
+        # 2017: no data, no intentions -> all untried
+        for i in range(1, 13):
+            month = f"{i:02d}"
+            assert len(data[0][month]) == 1
+            assert data[0][month][0]["status"] == "untried"
+            assert data[0][month][0]["can_harvest"] is True
+
+        # 2018: month 01 has import batch -> success; rest untried
+        for i in range(1, 13):
+            month = f"{i:02d}"
+            assert len(data[1][month]) == 1
+            if month == "01":
+                assert data[1][month][0]["status"] == "success"
+                assert data[1][month][0]["can_harvest"] is False
+            else:
+                assert data[1][month][0]["status"] == "untried"
+                assert data[1][month][0]["can_harvest"] is True
+
     def test_update_last_harvestable_month(
         self, basic1, credentials, users, clients, counter_report_types
     ):

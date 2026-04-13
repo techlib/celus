@@ -435,9 +435,13 @@ export default {
       if (this.counterReports.length === 0) {
         return [0];
       }
-      return [...Array(5).keys()].map(
-        (i) => (i + 1) * this.counterReports.length,
-      );
+      // create only options which are multiples of the number of shown reports,
+      // limit the number to the available years, but maximum 5
+      return [...Array(5).keys()]
+        .map((i) => (i + 1) * this.counterReports.length)
+        .filter(
+          (e) => e <= this.fetchedData.length * this.counterReports.length,
+        );
     },
     credentialsDataUrl() {
       if (this.credentials && this.credentials.pk) {

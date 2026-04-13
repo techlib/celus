@@ -529,11 +529,6 @@ class SushiCredentialsViewSet(ModelViewSet):
         credentials = get_object_or_404(self.get_queryset(), pk=pk)
 
         current_time = timezone.now()
-        start_year = (
-            credentials.fetchintention_set.aggregate(min_start=Min("start_date"))["min_start"]
-            or current_time
-        ).year - 1
-        end_year = current_time.year
 
         report_types_and_broken = [
             (e.counter_report, e.is_broken())
@@ -551,6 +546,22 @@ class SushiCredentialsViewSet(ModelViewSet):
         data_matrix_map = {
             (e.report_type_id, e.date.year, e.date.month): e for e in data_matrix if e.date
         }
+
+        start_year = min(
+            [
+                (
+                    credentials.fetchintention_set.aggregate(min_start=Min("start_date"))[
+                        "min_start"
+                    ]
+                    or current_time
+                ).year,
+                *(e.date.year for e in data_matrix if e.date),
+            ]
+        )
+
+        # year before first data / intentions
+        start_year = start_year - 1
+        end_year = current_time.year
 
         result = {}
         # initialize output matrix
