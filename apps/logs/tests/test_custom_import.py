@@ -5,6 +5,7 @@ from core.models import UL_CONS_STAFF, UL_ORG_ADMIN, SourceFileMixin
 from core.tests.conftest import *  # noqa
 from django.core.files.base import ContentFile
 from django.urls import reverse
+from freezegun import freeze_time
 
 from logs.exceptions import OrganizationNotAllowedToImportRawData
 from logs.fake_data import ManualDataUploadFactory, ManualDataUploadFullFactory
@@ -454,3 +455,106 @@ class TestCustomImport:
         resp = clients["su"].get(reverse("organization-manual-data-upload-list", args=(-1,)))
         assert resp.status_code == 200
         assert len(resp.json()["results"]) == 10
+
+    def test_preflight_excludes_future_months(
+        self, organizations, report_types, tmp_path, settings, clients, basic1, platforms
+    ):
+        """
+        When a file is uploaded with data that includes months in the future (relative to the
+        upload time), those future months must not appear in the preflight stats.
+
+        We freeze time to 2019-02-15 so that Feb-2019 and Mar-2019 in the CSV are "future"
+        and only Jan-2019 data (M1=10, M2=1  → hits_total=11) should be counted.
+        """
+        report_type = report_types["custom1"]
+        organization = organizations["standalone"]
+        platform = platforms["standalone"]
+        # CSV has data for Jan-2019, Feb-2019, Mar-2019
+        csv_content = "Metric,Jan-2019,Feb 2019,2019-03\nM1,10,7,11\nM2,1,2,3\n"
+        settings.MEDIA_ROOT = tmp_path
+
+        with freeze_time("2019-02-15"):
+            file = ContentFile(csv_content)
+            file.name = "something.csv"
+            response = clients["master_admin"].post(
+                reverse("manual-data-upload-list"),
+                data={
+                    "platform": platform.id,
+                    "organization": organization.pk,
+                    "report_type_id": report_type.pk,
+                    "data_file": file,
+                    "method": MduMethod.CELUS,
+                },
+            )
+            assert response.status_code == 201
+            mdu = ManualDataUpload.objects.get(pk=response.json()["pk"])
+
+            response = clients["master_admin"].post(
+                reverse("manual-data-upload-confirm", args=(mdu.pk,))
+            )
+            assert response.status_code == 200
+
+            prepare_preflight(mdu.pk)
+
+        mdu.refresh_from_db()
+        preflight = mdu.preflight
+        # Only Jan-2019 is in the past relative to 2019-01-15; Feb and Mar are future months
+        assert preflight["hits_total"] == 10 + 1, "only Jan-2019 data should be counted"
+        assert "2019-01-01" in preflight["months"], "Jan-2019 should be present"
+        assert "2019-02-01" not in preflight["months"], "Feb-2019 is future, must be excluded"
+        assert "2019-03-01" not in preflight["months"], "Mar-2019 is future, must be excluded"
+
+    def test_import_excludes_future_months(
+        self, organizations, report_types, tmp_path, settings, clients, users, basic1, platforms
+    ):
+        """
+        When importing data, records whose month is >= the month of upload must be skipped.
+
+        We freeze time to 2019-02-15 so Feb-2019 and Mar-2019 are "future".
+        The CSV has 6 records (2 metrics × 3 months); only the 2 Jan-2019 records should
+        be imported as AccessLogs.
+        """
+        report_type = report_types["custom1"]
+        organization = organizations["standalone"]
+        platform = platforms["standalone"]
+        # CSV has data for Jan-2019, Feb-2019, Mar-2019
+        csv_content = "Metric,Jan-2019,Feb 2019,2019-03\nM1,10,7,11\nM2,1,2,3\n"
+        settings.MEDIA_ROOT = tmp_path
+        access_log_orig_count = AccessLog.objects.count()
+
+        with freeze_time("2019-02-15"):
+            file = ContentFile(csv_content)
+            file.name = "something.csv"
+            response = clients["master_admin"].post(
+                reverse("manual-data-upload-list"),
+                data={
+                    "platform": platform.id,
+                    "organization": organization.pk,
+                    "report_type_id": report_type.pk,
+                    "data_file": file,
+                    "method": MduMethod.CELUS,
+                },
+            )
+            assert response.status_code == 201
+            mdu = ManualDataUpload.objects.get(pk=response.json()["pk"])
+
+            response = clients["master_admin"].post(
+                reverse("manual-data-upload-confirm", args=(mdu.pk,))
+            )
+            assert response.status_code == 200
+
+            prepare_preflight(mdu.pk)
+
+            response = clients["master_admin"].post(
+                reverse("manual-data-upload-import-data", args=(mdu.pk,))
+            )
+            assert response.status_code == 200
+
+            import_manual_upload_data(mdu.pk, mdu.user.pk)
+
+        mdu.refresh_from_db()
+        assert mdu.is_processed
+        # Only Jan-2019 records should be imported (M1=10, M2=1 → 2 AccessLogs)
+        new_logs = AccessLog.objects.count() - access_log_orig_count
+        assert new_logs == 2, "only the 2 Jan-2019 records should be imported"
+        assert mdu.import_batches.count() == 1, "only 1 month of data imported"

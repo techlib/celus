@@ -1006,6 +1006,10 @@ class ManualDataUpload(SourceFileMixin, models.Model):
         )[0]
 
     @property
+    def created_month(self) -> date:
+        return self.created.date().replace(day=1)
+
+    @property
     def crt(self) -> typing.Optional["CounterReportType"]:
         try:
             return self.report_type.counterreporttype
@@ -1019,7 +1023,12 @@ class ManualDataUpload(SourceFileMixin, models.Model):
         from nibbler.logic.processing import get_months_from_nibbler_output  # noqa - slow import
 
         stats = PoopStats()
-        for record in self.data_to_records():
+        for i, record in enumerate(self.data_to_records()):
+            if record.start >= self.created_month:
+                logger.warning(
+                    "%d. parsed record has data from the future (%s). Skipped.", i, record.start
+                )
+                continue
             stats.process_record(record)
 
         stats_dict = stats.dict()
@@ -1030,6 +1039,7 @@ class ManualDataUpload(SourceFileMixin, models.Model):
             stats_dict["months"] = {
                 m.strftime("%Y-%m"): {"sum": 0, "count": 0}
                 for m in get_months_from_nibbler_output(nibbler_output)
+                if m < self.created_month
             }
 
         return (stats_dict, Counter(stats_dict["total"]), list(stats_dict["dimensions"].keys()))
@@ -1086,7 +1096,13 @@ class ManualDataUpload(SourceFileMixin, models.Model):
         from nibbler.logic.processing import get_records_from_nibbler_output  # noqa - slow import
 
         nibbler_output, _ = self.get_nibbler_output()
-        yield from get_records_from_nibbler_output(nibbler_output)
+        for i, record in enumerate(get_records_from_nibbler_output(nibbler_output)):
+            if record.start >= self.created_month:
+                logger.warning(
+                    "%d. parsed record has data from the future (%s). Skipped.", i, record.start
+                )
+                continue
+            yield record
 
     def file_is_json(self) -> bool:
         """
