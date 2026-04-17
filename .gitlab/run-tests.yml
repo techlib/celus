@@ -9,6 +9,8 @@
       - uv.lock
       - CHANGELOG.md
       - RELEASES.yaml
+      - .gitlab-ci.yml
+      - .gitlab/*.yml
       when: on_success
     - when: never
 
@@ -44,7 +46,7 @@ tests:run_tests:
     UV_CACHE_DIR: .uv-cache
   script:
     - cp .env.example .env
-    - uv run --active pytest -v -n 4 --create-db --junitxml=report.xml --cov=activity --cov=annotations --cov=api --cov=charts --cov=core --cov=cost --cov=erms --cov=logs --cov=organizations --cov=publications --cov=sushi --cov=recache --cov=knowledgebase --cov=tags --cov-report=xml --cov-report=term apps/
+    - uv run --active pytest -v -n 4 --create-db --junitxml=report.xml $(./test_modules.sh counter_registry) --cov-report=xml --cov-report=term apps/
   artifacts:
     reports:
       junit: report.xml
