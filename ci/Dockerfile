@@ -26,6 +26,12 @@ RUN \
 ENV LC_ALL=en_US.UTF-8
 ENV LANG=en_US.UTF-8
 
+# install Node 20 + corepack (used by eslint-ui pre-commit hook)
+RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \
+	apt-get -y install --no-install-recommends nodejs && \
+	rm -rf /var/lib/apt/lists/* && \
+	corepack enable
+RUN node --version && corepack --version
 
 # install poetry - used by legacy pre-uv jobs
 RUN curl -sSL https://install.python-poetry.org | python - --version "${POETRY_VERSION}"
