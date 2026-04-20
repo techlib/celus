@@ -487,13 +487,11 @@ import axios from "axios";
 import PasswordChangeDialog from "@/components/account/PasswordChangeDialog";
 import AccountCreateModifyWidget from "@/components/account/AccountCreateModifyWidget.vue";
 import md5 from "md5";
-import VGravatar from "vue3-gravatar";
 
 export default {
   name: "UserPage",
   components: {
     PasswordChangeDialog,
-    VGravatar,
     CheckMark,
     AccountCreateModifyWidget,
   },
@@ -735,7 +733,7 @@ export default {
         return this.toggleSendGroupedHarvestReports(enabled, organization);
       }
       try {
-        let response = await axios.post(
+        await axios.post(
           `/api/organization/${organization.pk}/harvest-reports/`,
           { enabled: enabled },
         );

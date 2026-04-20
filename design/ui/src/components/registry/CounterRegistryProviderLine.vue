@@ -68,13 +68,8 @@
 </template>
 
 <script>
-import SushiReportIndicator from "@/components/sushi/SushiReportIndicator";
-
 export default {
   name: "CounterRegistryProviderLine",
-  components: {
-    SushiReportIndicator,
-  },
   props: {
     counterVersion: {
       required: true,

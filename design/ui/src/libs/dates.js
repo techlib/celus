@@ -114,7 +114,7 @@ function smartMonthRange({ start, end }) {
       return ymStart;
     }
     return `${ymStart} - ${ymEnd}`;
-  } else if (!!start) {
+  } else if (start) {
     start = startOfMonth(smartDateParse(start));
     return `> ${ymDateFormat(start)}`;
   } else {

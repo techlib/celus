@@ -80,7 +80,7 @@ cs:
             </v-col>
           </v-row>
         </template>
-        <template #item.knowledgebase="{ item }">
+        <template #item.knowledgebase>
           <CheckMark :model-value="true" />
         </template>
       </v-data-table>

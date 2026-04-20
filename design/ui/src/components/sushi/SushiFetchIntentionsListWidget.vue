@@ -102,7 +102,7 @@ cs:
           <template
             v-for="h in headers"
             :key="h.value"
-            #column.${h.value}="{ header }"
+            #[`column.${h.value}`]="{ header }"
           >
             <v-tooltip location="bottom" v-if="header.tooltip">
               <template v-slot:activator="{ props }">
@@ -370,12 +370,9 @@ cs:
 <script>
 import { mapActions, mapGetters, mapState } from "vuex";
 import axios from "axios";
-import formatDistanceToNowStrict from "date-fns/formatDistanceToNowStrict";
 import isFuture from "date-fns/isFuture";
 import differenceInMilliseconds from "date-fns/differenceInMilliseconds";
 import formatRelative from "date-fns/formatRelative";
-import intervalToDuration from "date-fns/intervalToDuration";
-import formatDuration from "date-fns/formatDuration";
 import FetchIntentionStatusIcon from "@/components/sushi/FetchIntentionStatusIcon";
 import {
   annotateIntention,

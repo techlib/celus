@@ -21,8 +21,6 @@ cs:
 <script>
 import cancellation from "@/mixins/cancellation";
 
-import LoaderWidget from "@/components/util/LoaderWidget";
-
 /* vue-echarts */
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
@@ -52,7 +50,6 @@ export default {
   mixins: [cancellation],
   components: {
     VChart,
-    LoaderWidget,
   },
 
   props: {

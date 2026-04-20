@@ -110,6 +110,7 @@ export default {
           ? this.$t("errors.error_start_after_end")
           : null;
       }
+      return null;
     },
   },
 

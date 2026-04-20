@@ -138,12 +138,6 @@
               >{{ icons.same }}
             </v-icon>
             <v-icon
-              v-else-if="item.related_platform && item.keep_name"
-              color="info"
-              size="x-small"
-              >{{ icons.same }}
-            </v-icon>
-            <v-icon
               v-else-if="item.related_platform && !item.keep_name"
               color="error"
               size="x-small"
@@ -266,6 +260,7 @@
                   :missing-platforms="item.unlinked ? missing : []"
                   :checked="selectedCounterPlatforms.includes(item.id)"
                   :missing="missingPlatform(item)"
+                  @update:notes="(v) => (item.notes = v)"
                   @linked="fetchPlatforms"
                 >
                 </CounterRegistryDiffWidget>

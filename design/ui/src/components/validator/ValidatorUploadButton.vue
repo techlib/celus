@@ -309,7 +309,7 @@ export default {
       this.checkingHasValidatorApiKey = false;
     },
     async saveValidatorApiKey() {
-      const { response, error } = await this.http({
+      const { error } = await this.http({
         url: this.apiKeyUrl,
         method: "post",
         data: {
@@ -326,7 +326,7 @@ export default {
       }
     },
     async updateValidatorApiKey() {
-      const { response, error } = await this.http({
+      const { error } = await this.http({
         url: this.apiKeyUrl,
         method: "patch",
         data: {

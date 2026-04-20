@@ -101,9 +101,7 @@ cs:
           </v-col>
         </v-row>
       </template>
-      <template
-        #item.data-table-expand="{ internalItem, isExpanded, toggleExpand }"
-      >
+      <template #item.data-table-expand="{ internalItem, isExpanded }">
         <v-icon size="x-small" class="pl-4 d-flex align-center">{{
           isExpanded(internalItem) ? "fa fa-minus" : "fa fa-plus"
         }}</v-icon>

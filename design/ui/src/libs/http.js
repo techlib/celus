@@ -129,7 +129,7 @@ const http_config = async (args) => {
 };
 
 const http_error = async (args, e) => {
-  const { label, raise, dontShowError, errorTexts, ...config } = args;
+  const { label, raise, dontShowError, errorTexts } = args;
   if (axios.isCancel(e)) {
     return { response: null, error: e.message };
   }
@@ -170,8 +170,6 @@ const http_error = async (args, e) => {
  * @returns {Object} - { response, error }
  */
 const http = async (args) => {
-  const { label, raise, dontShowError, errorTexts, ...config } = args;
-
   const axios_config = await http_config(args);
 
   try {
@@ -196,8 +194,6 @@ const http = async (args) => {
  * @returns {Object} - { response, error }
  */
 const http_download = async (args) => {
-  const { label, raise, dontShowError, errorTexts, ...config } = args;
-
   let axios_config = await http_config(args);
   axios_config.responseType = "blob";
 

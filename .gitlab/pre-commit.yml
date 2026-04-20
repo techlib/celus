@@ -13,6 +13,12 @@ lints:pre_commit:
     UV_CACHE_DIR: .uv-cache
   before_script:
     - cp .env.example .env
+    - |
+      cd design/ui
+      corepack install
+      yarn config set cacheFolder /builds/celus/yarn-cache
+      yarn install
+      cd ../..
   script:
     - uv run --active pre-commit run --hook-stage push --all-files
   tags:
@@ -23,3 +29,7 @@ lints:pre_commit:
           - uv.lock
       paths:
         - $UV_CACHE_DIR
+    - key: yarn
+      paths:
+        - yarn-cache
+        - design/ui/node_modules

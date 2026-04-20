@@ -350,7 +350,7 @@
             <span v-html="isoDateTimeFormatSpans(item.lastUpdated)"></span>
           </template>
 
-          <template #item.lastUpdatedBy="{ value, item }">
+          <template #item.lastUpdatedBy="{ item }">
             <v-tooltip location="bottom">
               <template #activator="{ props }">
                 <span v-bind="props">

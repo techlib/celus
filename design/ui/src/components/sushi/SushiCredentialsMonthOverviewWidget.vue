@@ -448,7 +448,7 @@ export default {
       let intentions = [];
       for (let cred of this.sushiCredentialsWithIntentionsAfterFilter) {
         for (let rt of cred.counter_reports_long) {
-          if (cred.hasOwnProperty(rt.code)) {
+          if (Object.hasOwn(cred, rt.code)) {
             intentions.push(cred[rt.code]);
           }
         }

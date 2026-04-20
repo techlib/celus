@@ -18,7 +18,7 @@
       <tr v-for="[vpk, reportView] of reportViews.entries()" :key="vpk">
         <th class="text-right pr-3">{{ reportView.name }}</th>
         <td
-          v-for="[chpk, chart] of charts.entries()"
+          v-for="[chpk] of charts.entries()"
           :key="vpk + '-' + chpk"
           class="text-center"
         >

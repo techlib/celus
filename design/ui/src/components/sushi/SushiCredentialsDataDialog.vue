@@ -386,12 +386,7 @@ cs:
 <script>
 import axios from "axios";
 import { mapActions } from "vuex";
-import {
-  lastCoveredMonth,
-  lastCoveredMonthDate,
-  ymFirstDay,
-  ymLastDay,
-} from "@/libs/dates";
+import { lastCoveredMonth, ymFirstDay, ymLastDay } from "@/libs/dates";
 import ImportBatchesDeleteConfirm from "@/components/ImportBatchesDeleteConfirm";
 import SushiFetchIntentionsListWidget from "@/components/sushi/SushiFetchIntentionsListWidget";
 import SushiCredentialsOverviewHeaderWidget from "@/components/sushi/SushiCredentialsOverviewHeaderWidget";

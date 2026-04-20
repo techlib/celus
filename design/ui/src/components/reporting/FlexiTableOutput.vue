@@ -751,7 +751,7 @@ export default {
           this.showError(code, resp.error.message);
         } else {
           this.showSnackbar({
-            content: "Could not load data: " + error,
+            content: "Could not load data: " + resp.error,
             color: "error",
           });
         }

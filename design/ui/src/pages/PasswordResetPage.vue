@@ -142,7 +142,7 @@ cs:
 <script>
 import axios from "axios";
 import formRulesMixin from "@/mixins/formRulesMixin";
-import { mapActions, mapGetters, mapState } from "vuex";
+import { mapActions, mapState } from "vuex";
 import LargeSpinner from "@/components/util/LargeSpinner.vue";
 import isEmpty from "lodash/isEmpty";
 

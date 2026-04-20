@@ -96,6 +96,7 @@ export default {
         this.$emit("validityUpdated", errors.length > 0);
         return errors;
       }
+      return [];
     },
   },
   watch: {

@@ -250,7 +250,7 @@ cs:
                           dimObj.ref,
                         ),
                       ]"
-                      :key="dimObj.ref"
+                      :key="dimReasons[0]?.dim"
                       class="py-0 mt-2"
                     >
                       <h6 class="font-weight-bold text-subtitle-2">

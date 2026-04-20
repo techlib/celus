@@ -191,7 +191,7 @@ cs:
                     fas fa-edit
                   </v-icon>
                 </template>
-                <template v-slot:default="{ isActive }">
+                <template v-slot:default>
                   <v-card :title="$t('report_description')">
                     <v-card-text>
                       <v-textarea
@@ -301,7 +301,7 @@ cs:
               :disabled="readOnly"
             >
               <template
-                #chip="{ item, index, props }"
+                #chip="{ index, props }"
                 v-if="canMergeReportTypes && mergeReportTypes"
               >
                 <v-tooltip location="bottom" max-width="600px">

@@ -49,7 +49,7 @@
           $t("tagging.tags_read_from_file")
         }}</span>
       </template>
-      <template #item.preflight.rows_total="{ item, value }">
+      <template #item.preflight.rows_total="{ value }">
         <v-tooltip location="bottom">
           <template #activator="{ props }">
             <span v-bind="props">{{ formatInteger(value) }}</span>

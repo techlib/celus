@@ -27,13 +27,14 @@
         </template>
       </v-list-item>
     </template>
-    <template #prepend v-if="tooltip">
-      <v-tooltip location="bottom">
+    <template #prepend v-if="tooltip || showIcon">
+      <v-tooltip v-if="tooltip" location="bottom">
         <template #activator="{ props }">
           <v-icon v-bind="props">fa fa-info-circle</v-icon>
         </template>
         {{ tooltip }}
       </v-tooltip>
+      <v-icon v-else-if="showIcon" size="small">fa fa-tags fa-fw</v-icon>
     </template>
     <template #append-item v-if="allowCreate">
       <v-list-item>
@@ -48,9 +49,6 @@
           ></AddTagClassButton>
         </v-list-item-title>
       </v-list-item>
-    </template>
-    <template #prepend v-if="showIcon">
-      <v-icon size="small">fa fa-tags fa-fw</v-icon>
     </template>
   </v-autocomplete>
 </template>

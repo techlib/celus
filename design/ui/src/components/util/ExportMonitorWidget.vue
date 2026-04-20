@@ -64,14 +64,14 @@ cs:
 </template>
 
 <script>
-import axios from "axios";
-import { mapActions } from "vuex";
 import {
   EXPORT_ERROR,
   EXPORT_FINISHED,
-  EXPORT_NOT_STARTED,
   EXPORT_IN_PROGRESS,
+  EXPORT_NOT_STARTED,
 } from "@/libs/flexi-reports";
+import axios from "axios";
+import { mapActions } from "vuex";
 
 export default {
   name: "ExportMonitorWidget",
@@ -179,7 +179,7 @@ export default {
     },
   },
 
-  beforeDestroy() {
+  beforeUnmount() {
     this.doPoll = false;
   },
 };

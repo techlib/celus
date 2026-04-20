@@ -1378,14 +1378,12 @@ export default {
         const deltaTime = now - bug.lastMove;
         const moveSpeed = (bug.speed * deltaTime) / 50; // Normalize by expected frame time
 
-        // Store original position for collision check
-        const originalPosition = { x: bug.x, y: bug.y };
         let newPosition = { ...bug };
         let newDirection = bug.direction;
 
         // Different behavior based on bug type
         switch (bug.behavior) {
-          case "chase":
+          case "chase": {
             // Chase the player directly
             const dx = this.pacmanPosition.x - bug.x;
             const dy = this.pacmanPosition.y - bug.y;
@@ -1403,6 +1401,7 @@ export default {
                 (newDirection + (Math.random() < 0.5 ? 90 : 270)) % 360;
             }
             break;
+          }
 
           case "patrol":
             // Continue in the same direction until hitting obstacle or patrol limit

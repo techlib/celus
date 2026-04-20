@@ -57,7 +57,6 @@ import { mapActions, mapGetters, mapState } from "vuex";
 import LoaderWidget from "@/components/util/LoaderWidget";
 import cancellation from "@/mixins/cancellation";
 import percentile from "percentile";
-import * as echarts from "echarts";
 
 /* vue-echarts */
 import { use } from "echarts/core";

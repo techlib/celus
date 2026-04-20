@@ -1266,7 +1266,7 @@ export default {
         },
       ];
       return allHeaders.filter(
-        (row) => !row.hasOwnProperty("show") || row.show,
+        (row) => !Object.hasOwn(row, "show") || row.show,
       );
     },
     searchDebounced: {

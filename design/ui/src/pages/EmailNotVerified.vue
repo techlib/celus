@@ -35,7 +35,7 @@ cs:
           </v-card-text>
           <v-card-text class="text-caption">
             <span>{{ $t("ask_for_help") }}</span
-            > <a :href="emailLink">{{ contactEmail }}</a>
+            >&nbsp;<a :href="emailLink">{{ contactEmail }}</a>
             <span>.</span>
           </v-card-text>
           <v-card-actions class="mt-2">

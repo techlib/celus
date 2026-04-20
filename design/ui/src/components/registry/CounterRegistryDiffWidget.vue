@@ -165,7 +165,7 @@
           <v-textarea
             variant="outlined"
             :label="$t('counter_registry.notes')"
-            v-model="platformDiff.notes"
+            v-model="notes"
             :disabled="!editingNotes"
             rows="2"
           >
@@ -197,7 +197,7 @@ export default {
     CounterRegistryProviderLine,
     ItemBadge,
   },
-  emits: ["linked"],
+  emits: ["linked", "update:notes"],
   mixins: [cancellation],
   props: {
     platformDiff: {
@@ -213,11 +213,11 @@ export default {
       type: Boolean,
     },
     unlinkedPlatforms: {
-      default: [],
+      default: () => [],
       type: Array,
     },
     missingPlatforms: {
-      default: [],
+      default: () => [],
       type: Array,
     },
     missing: {
@@ -250,6 +250,14 @@ export default {
   },
 
   computed: {
+    notes: {
+      get() {
+        return this.platformDiff.notes;
+      },
+      set(value) {
+        this.$emit("update:notes", value);
+      },
+    },
     inCelusSushiProviders() {
       if (!this.platformDiff.related_platform_knowledgebase?.providers) {
         return [];

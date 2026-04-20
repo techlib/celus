@@ -39,7 +39,7 @@ function dateAndUser(date, user, full_date) {
   } else {
     date_part = isoDateFormat(date);
   }
-  if (!!user) {
+  if (user) {
     return `${date_part}, ${userToString(user, "", true)}`;
   } else {
     return date_part;

@@ -4646,6 +4646,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"globals@npm:^17.5.0":
+  version: 17.5.0
+  resolution: "globals@npm:17.5.0"
+  checksum: 10c0/92828102ed2f5637907725f0478038bed02fc83e9fc89300bb753639ba7c022b6c02576fc772117302b431b204591db1f2fa909d26f3f0a9852cc856a941df3f
+  languageName: node
+  linkType: hard
+
 "gopd@npm:^1.2.0":
   version: 1.2.0
   resolution: "gopd@npm:1.2.0"
@@ -6838,6 +6845,7 @@ __metadata:
     filesize: "npm:^10.1.0"
     font-awesome: "npm:4.7.0"
     git-revision-webpack-plugin: "npm:^3.0.6"
+    globals: "npm:^17.5.0"
     js-cookie: "npm:^3.0.5"
     jsdom: "npm:^26.0.0"
     lodash: "npm:^4.17.21"

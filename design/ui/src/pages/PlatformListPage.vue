@@ -86,7 +86,6 @@ cs:
 import { mapActions, mapGetters, mapState } from "vuex";
 import AnnotationsWidget from "@/components/AnnotationsWidget";
 import AddAnnotationButton from "@/components/AddAnnotationButton";
-import AddPlatformButton from "@/components/AddPlatformButton";
 import ManualUploadButton from "@/components/ManualUploadButton";
 import cancellation from "@/mixins/cancellation";
 import PlatformOverviewWidget from "@/pages/PlatformOverviewWidget";
@@ -104,7 +103,6 @@ export default {
     ManualUploadButton,
     AnnotationsWidget,
     AddAnnotationButton,
-    AddPlatformButton,
   },
 
   data() {

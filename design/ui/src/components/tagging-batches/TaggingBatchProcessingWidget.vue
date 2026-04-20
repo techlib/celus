@@ -38,10 +38,9 @@ cs:
       </v-card-title>
       <v-card-text>
         <v-row v-if="!taggingBatch">
-          <v-col
-            :class="batch ? '' : 'intro_new'"
-            v-html="$t('intro_message')"
-          ></v-col>
+          <v-col :class="batch ? '' : 'intro_new'">
+            <div v-html="$t('intro_message')"></div>
+          </v-col>
         </v-row>
         <v-row>
           <v-col>

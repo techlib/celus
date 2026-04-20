@@ -25,11 +25,12 @@ cs:
               {{ $t("changelog_unavailable") }}
             </p>
             <div v-else>
-              <div v-for="(entry, i) in changelog" class="changelog-entry">
-                <h2
-                  :id="'version-' + swapCharacters(entry.version)"
-                  :key="'version-' + i"
-                >
+              <div
+                v-for="(entry, i) in changelog"
+                :key="'version-' + i"
+                class="changelog-entry"
+              >
+                <h2 :id="'version-' + swapCharacters(entry.version)">
                   {{
                     entry.version === "Unreleased"
                       ? entry.version

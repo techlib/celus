@@ -22,9 +22,9 @@ cs:
 </template>
 
 <script>
+import isEmpty from "lodash/isEmpty";
 import { counterHeaderRepr } from "@/libs/counter_header.js";
 import { counterVersionToStr } from "@/libs/sushi.js";
-import isEmpty from "lodash/isEmpty";
 
 export default {
   name: "AttemptExtractedData",
