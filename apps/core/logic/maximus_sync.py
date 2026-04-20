@@ -2,7 +2,9 @@ import logging
 from typing import Optional
 
 from django.conf import settings
-from logs.models import FlexibleReport, OrganizationPlatform
+from django.db.models import Sum
+from django.db.models.functions import Coalesce
+from logs.models import FlexibleReport, ManualDataUpload, OrganizationPlatform
 from organizations.models import Organization, UserOrganization
 from publications.models import Platform
 from rest_framework import serializers
@@ -147,6 +149,27 @@ class FlexibleReportSerializer(serializers.ModelSerializer):
         )
 
 
+class ManualDataUploadSerializer(serializers.ModelSerializer):
+    ext_id = serializers.IntegerField(source="id")
+    parser_names = serializers.SerializerMethodField()
+    imported_record_count = serializers.IntegerField(read_only=True)
+
+    def get_parser_names(self, obj: ManualDataUpload):
+        return getattr(obj, "parser_names", obj.nibbler_parser_names)
+
+    class Meta:
+        model = ManualDataUpload
+        fields = (
+            "ext_id",
+            "organization",
+            "platform",
+            "created",
+            "state",
+            "parser_names",
+            "imported_record_count",
+        )
+
+
 def get_organizations():
     return CelusOrganizationSerializer(
         Organization.objects.all().prefetch_related("access_log_exports"), many=True
@@ -187,6 +210,15 @@ def get_flexible_reports():
     return FlexibleReportSerializer(FlexibleReport.objects.all(), many=True).data
 
 
+def get_manual_data_uploads():
+    return ManualDataUploadSerializer(
+        ManualDataUpload.objects.all()
+        .select_related("organization", "platform", "report_type", "user")
+        .annotate(imported_record_count=Coalesce(Sum("import_batches__record_count"), 0)),
+        many=True,
+    ).data
+
+
 def sync():
     if not settings.MAXIMUS_URL or not settings.MAXIMUS_TOKEN:
         logger.warning("MAXIMUS_URL/MAXIMUS_TOKEN not set - not syncing")
@@ -204,6 +236,7 @@ def sync():
         "/organizations-platforms/": get_organizations_platforms,
         "/sushi-credentials/": get_sushi_credentials,
         "/flexible-reports/": get_flexible_reports,
+        "/manual-data-uploads/": get_manual_data_uploads,
     }
     for k, v in d.items():
         payload = v()

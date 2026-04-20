@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 from ch_export.models import AccessLogExport
 from django.utils import timezone
+from logs.fake_data import ImportBatchFactory, ManualDataUploadFactory
 from logs.models import FlexibleReport
 from organizations.fake_data import OrganizationFactory
 from organizations.models import Organization
@@ -22,6 +23,7 @@ from sushi.models import (
 from core.fake_data import DataSourceFactory, IntegrationFactory, UserFactory
 from core.logic.maximus_sync import (
     get_flexible_reports,
+    get_manual_data_uploads,
     get_organizations,
     get_organizations_platforms,
     get_platforms,
@@ -369,3 +371,49 @@ class TestMaximusSync:
         assert len(out) == len(check)
         for d in out:
             assert d in check
+
+    def test_get_manual_data_uploads(self):
+        assert get_manual_data_uploads() == []
+
+        mdu = ManualDataUploadFactory.create(
+            nibbler_parser_names=[
+                "dynamic.non_counter.custom1.Tabular",
+                "dynamic.non_counter.custom2.Tabular",
+            ],
+            error="import-error",
+            error_details={"reason": "broken file"},
+            extra={"sheet-0": {"publisher": "ACME"}},
+        )
+        ib1 = ImportBatchFactory.create(
+            organization=mdu.organization,
+            platform=mdu.platform,
+            report_type=mdu.report_type,
+            user=mdu.user,
+            date=date(2024, 1, 1),
+            record_count=11,
+        )
+        ib2 = ImportBatchFactory.create(
+            organization=mdu.organization,
+            platform=mdu.platform,
+            report_type=mdu.report_type,
+            user=mdu.user,
+            date=date(2024, 2, 1),
+            record_count=4,
+        )
+        mdu.import_batches.add(ib1, ib2)
+
+        out = json.loads(json.dumps(get_manual_data_uploads()))
+        assert out == [
+            {
+                "ext_id": mdu.id,
+                "organization": mdu.organization_id,
+                "platform": mdu.platform_id,
+                "created": DateTimeField().to_representation(mdu.created),
+                "state": mdu.state,
+                "parser_names": [
+                    "dynamic.non_counter.custom1.Tabular",
+                    "dynamic.non_counter.custom2.Tabular",
+                ],
+                "imported_record_count": 15,
+            }
+        ]
