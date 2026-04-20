@@ -34,7 +34,7 @@ class TestSushiFetching:
                 AttemptStatus.SUCCESS,
                 "",
                 False,
-                "9f8a4abbfdc601d9a35e0904c896d843ffd488ee2f7ac0f4cd46e2ab61e2549a",
+                "606f0cff1d84c6ecd52c0c3c260de7258b4ba304e8c94bf8577b3a320c455e19",
             ),
             (
                 "C5_PR_with_3040.json",
@@ -46,7 +46,7 @@ class TestSushiFetching:
                     "(Usage data has not been processed for all requested months.)\n\n"
                 ),
                 False,
-                "634630dea45bde1bd341ffb49ae1baf9ea07088e5ab3d37ebf711712db1171ea",
+                "454aab6d0eda0f285ae9e19768e19db2e338ac77c8250bed630f88de70c2b438",
             ),
             (
                 "naked_errors.json",
@@ -135,7 +135,7 @@ class TestSushiFetching:
                 "Infos: Info #3062: Invalid ReportAttribute Value (Access_Method is not a "
                 "recognized attribute for this report)\n\n",
                 False,
-                "21300b16301c0d696e6c8ea986efc14362c54ba21fd633bbdfac9bb1461470e7",
+                "69c9ddb09928265a4e218a0583e383d5d6af30711f73965f4323eb0046d3b2b5",
             ),
             (
                 "no_data_3050.json",
@@ -157,7 +157,7 @@ class TestSushiFetching:
                 "metrics available for other publishers, the non-standard "
                 "tandfeBooks:Total_Chapter_Requests metric has been included\n\n",
                 False,
-                "e20be08f4fd0d3a81f37aa6d0a53ee91ec2e5c55d05f8518cae5d858c0a2cb7b",
+                "958a64fc05b7cdda2c2e242e4b931524587790cd283415d45e32e4b7c086b3d5",
             ),
         ),
         ids=lambda x: "" if isinstance(x, str) and not x.endswith(".json") else x,
@@ -191,7 +191,7 @@ class TestSushiFetching:
                 m.get(re.compile(f"^{credentials.url}.*"), text=content)
                 file_size = len(content)
             attempt: SushiFetchAttempt = credentials.fetch_report(
-                counter_report_types[counter_report], start_date="2019-04-01", end_date="2019-04-30"
+                counter_report_types[counter_report], start_date="2018-04-01", end_date="2018-04-30"
             )
             assert m.called
             assert attempt.status == status1
@@ -213,6 +213,29 @@ class TestSushiFetching:
             assert mock_event.create_for_users.call_count == (1 if breaks else 0)
 
         assert credentials.is_broken() == breaks
+
+    def test_c5_mismatched_dates(self, counter_report_types, organizations, platforms):
+        """The test file contains data for 2019-04. Here we test that import fails correctly
+        when it is returned in response to query of 2018-03
+        """
+        credentials = CredentialsFactory(
+            organization=organizations["empty"], platform=platforms["empty"], counter_version=5
+        )
+        assert credentials.is_broken() is False
+        # in some cases the behavior depends on the time gap between the request and the
+        # requested dates, so we freeze the time to a fixed value
+        with freeze_time("2018-05-01"), requests_mock.Mocker() as m:
+            with open(Path(__file__).parent / "data/counter5/C5_PR_test.json") as datafile:
+                content = datafile.read()
+                m.get(re.compile(f"^{credentials.url}.*"), text=content)
+            attempt: SushiFetchAttempt = credentials.fetch_report(
+                counter_report_types["pr"], start_date="2018-03-01", end_date="2018-03-31"
+            )
+
+            assert m.called
+
+        assert attempt.status == AttemptStatus.PARSING_FAILED
+        assert credentials.is_broken() is False
 
     @pytest.mark.parametrize("time", ("2020-08-01", "2020-06-15"))
     def test_c4_3030(self, counter_report_types, organizations, platforms, time):
@@ -358,7 +381,7 @@ class TestSushiFetching:
             with open(Path(__file__).parent / "data/counter5" / path) as datafile:
                 m.get(re.compile(f"^{credentials.url}.*"), text=datafile.read(), status_code=200)
             attempt: SushiFetchAttempt = credentials.fetch_report(
-                counter_report_types["pr"], start_date="2019-04-01", end_date="2019-04-30"
+                counter_report_types["pr"], start_date="2018-04-01", end_date="2018-04-30"
             )
             assert m.called
             assert attempt.error_code == error_code
@@ -379,7 +402,7 @@ class TestSushiFetching:
             with open(Path(__file__).parent / "data/counter5" / path) as datafile:
                 m.get(re.compile(f"^{credentials.url}.*"), text=datafile.read(), status_code=200)
             attempt: SushiFetchAttempt = credentials.fetch_report(
-                counter_report_types["pr"], start_date="2019-04-01", end_date="2019-04-30"
+                counter_report_types["pr"], start_date="2018-04-01", end_date="2018-04-30"
             )
             assert m.called
             assert attempt.error_code == "3040"
@@ -567,7 +590,7 @@ class TestSushiFetching:
             with open(Path(__file__).parent / "data/counter5" / path) as datafile:
                 m.get(re.compile(f"^{credentials.url}.*"), text=datafile.read(), status_code=200)
             attempt: SushiFetchAttempt = credentials.fetch_report(
-                counter_report_types[counter_report], start_date="2019-04-01", end_date="2019-04-30"
+                counter_report_types[counter_report], start_date="2018-04-01", end_date="2018-04-30"
             )
             assert attempt.extracted_data == extracted_data
             url = (
@@ -656,7 +679,7 @@ class TestSushiFetching:
             with open(Path(__file__).parent / "data/counter51" / path) as datafile:
                 m.get(re.compile(f"^{credentials.url}.*"), text=datafile.read(), status_code=200)
             attempt: SushiFetchAttempt = credentials.fetch_report(
-                crt, start_date="2022-01-01", end_date="2022-01-31"
+                crt, start_date="2022-01-01", end_date="2022-12-31"
             )
             assert attempt.extracted_data == extracted_data
             url = (

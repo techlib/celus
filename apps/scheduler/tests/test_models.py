@@ -687,7 +687,7 @@ class TestFetchIntention:
             data_wo_3040 = f.read()
 
         scheduler = SchedulerFactory(url=credentials["branch_pr"].url)
-        start = datetime(2019, 5, 2, 0, 0, 0, 0, tzinfo=current_tz)
+        start = datetime(2018, 5, 2, 0, 0, 0, 0, tzinfo=current_tz)
 
         def create_fetch_intention(when) -> FetchIntention:
             with freeze_time(when):
@@ -697,8 +697,8 @@ class TestFetchIntention:
                     harvest = HarvestFactory()
                 return FetchIntentionFactory(
                     attempt=None,
-                    start_date="2019-04-01",
-                    end_date="2019-04-30",
+                    start_date="2018-04-01",
+                    end_date="2018-04-30",
                     harvest=harvest,
                     not_before=timezone.now(),
                     scheduler=scheduler,
@@ -840,15 +840,15 @@ class TestFetchIntention:
 
         scheduler = SchedulerFactory(url=credentials["branch_pr"].url)
         # start should ensure that the first attempt is final and empty ib is created for 3030
-        start = datetime(2019, 7, 2, 0, 0, 0, 0, tzinfo=current_tz)
+        start = datetime(2018, 7, 2, 0, 0, 0, 0, tzinfo=current_tz)
 
         def create_fetch_intention(when) -> FetchIntention:
             with freeze_time(when):
                 harvest = HarvestFactory()
                 return FetchIntentionFactory(
                     attempt=None,
-                    start_date="2019-04-01",
-                    end_date="2019-04-30",
+                    start_date="2018-04-01",
+                    end_date="2018-04-30",
                     harvest=harvest,
                     not_before=timezone.now(),
                     scheduler=scheduler,

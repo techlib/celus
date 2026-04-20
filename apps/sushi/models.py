@@ -889,7 +889,12 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
             from celus_pycounter.exceptions import SushiException  # noqa - slow import
 
             report = client.get_report_data(
-                counter_report.code, start_date, end_date, output_content=file_data, params=params
+                counter_report.code,
+                start_date,
+                end_date,
+                output_content=file_data,
+                params=params,
+                strict=True,
             )
         except SushiException as e:
             logger.warning("pycounter Error: %s", e)
@@ -1005,7 +1010,7 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
         self, client, counter_report, start_date, end_date, file_data
     ) -> Counter5ReportBase:
         params = self._build_params(client, counter_report)
-        kwargs = {"output_content": file_data, "params": params}
+        kwargs = {"output_content": file_data, "params": params, "strict": True}
         report = client.get_report_data(counter_report.code, start_date, end_date, **kwargs)
         return report
 

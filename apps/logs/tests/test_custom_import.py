@@ -502,6 +502,8 @@ class TestCustomImport:
             prepare_preflight(mdu.pk)
 
         mdu.refresh_from_db()
+        assert mdu.state == MduState.PREFLIGHT
+
         preflight = mdu.preflight
         # Only Jan-2019 is in the past relative to 2019-01-15; Feb and Mar are future months
         assert preflight["hits_total"] == 10 + 1, "only Jan-2019 data should be counted"
@@ -548,14 +550,26 @@ class TestCustomImport:
             )
             assert response.status_code == 200
 
+            mdu.refresh_from_db()
+            assert mdu.state == MduState.CONFIRMED
+
             prepare_preflight(mdu.pk)
+
+            mdu.refresh_from_db()
+            assert mdu.state == MduState.PREFLIGHT
 
             response = clients["master_admin"].post(
                 reverse("manual-data-upload-import-data", args=(mdu.pk,))
             )
             assert response.status_code == 200
 
+            mdu.refresh_from_db()
+            assert mdu.state == MduState.IMPORTING
+
             import_manual_upload_data(mdu.pk, mdu.user.pk)
+
+            mdu.refresh_from_db()
+            assert mdu.state == MduState.IMPORTED
 
         mdu.refresh_from_db()
         assert mdu.is_processed

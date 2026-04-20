@@ -193,8 +193,8 @@ class TestAttemptImport:
         fetch_attempt = FetchAttemptFactory.create(
             credentials=creds,
             counter_report=cr_type,
-            start_date="2018-11-01",
-            end_date="2018-11-30",
+            start_date="2018-04-01",
+            end_date="2018-04-30",
             data_file=data_file,
             status=AttemptStatus.IMPORTING,
         )
@@ -215,17 +215,17 @@ class TestAttemptImport:
                 "counter5/5_TR_ProQuestEbookCentral.json",
                 "TR",
                 5,
-                "2019-11-01",
+                "2018-04-01",
                 AttemptStatus.SUCCESS,
             ),
             (
                 "counter5/5_TR_ProQuestEbookCentral_exception.json",
                 "TR",
                 5,
-                "2017-01-01",
+                "2018-04-01",
                 AttemptStatus.IMPORT_FAILED,
             ),
-            ("counter5/5_TR_with_warning.json", "TR", 5, "2018-11-01", AttemptStatus.SUCCESS),
+            ("counter5/5_TR_with_warning.json", "TR", 5, "2018-04-01", AttemptStatus.SUCCESS),
             (
                 "counter51/DR_sample_r51-one-month.json",
                 "DR",
@@ -301,8 +301,8 @@ class TestAttemptImport:
         fetch_attempt = FetchAttemptFactory.create(
             credentials=creds,
             counter_report=counter_report_types["pr"],
-            start_date="2019-04-01",
-            end_date="2019-04-30",
+            start_date="2018-04-01",
+            end_date="2018-04-30",
             data_file=data_file,
             status=AttemptStatus.IMPORTING,
         )
@@ -322,7 +322,7 @@ class TestAttemptImport:
     ):
         # existing empty ib
         ib = ImportBatchFactory(
-            date="2019-02-01",
+            date="2018-04-01",
             platform=platforms["standalone"],
             report_type=report_types["tr"],
             organization=organizations["standalone"],
@@ -337,8 +337,8 @@ class TestAttemptImport:
         fetch_attempt = FetchAttemptFactory.create(
             credentials=credentials["standalone_tr"],
             counter_report=counter_report_types["tr"],
-            start_date="2019-02-01",
-            end_date="2019-02-28",
+            start_date="2018-04-01",
+            end_date="2018-04-30",
             data_file=data_file,
             status=AttemptStatus.IMPORTING,
         )
@@ -353,8 +353,8 @@ class TestAttemptImport:
         fetch_attempt = FetchAttemptFactory.create(
             credentials=credentials["standalone_tr"],
             counter_report=counter_report_types["tr"],
-            start_date="2019-02-01",
-            end_date="2019-02-28",
+            start_date="2018-04-01",
+            end_date="2018-04-30",
             data_file=data_file,
             status=AttemptStatus.IMPORTING,
         )
@@ -373,8 +373,8 @@ class TestAttemptImport:
         fetch_attempt = FetchAttemptFactory.create(
             credentials=credentials["standalone_tr"],
             counter_report=counter_report_types["tr"],
-            start_date="2019-02-01",
-            end_date="2019-02-28",
+            start_date="2018-04-01",
+            end_date="2018-04-30",
             data_file=data_file,
             status=AttemptStatus.IMPORTING,
         )
@@ -389,8 +389,8 @@ class TestAttemptImport:
         fetch_attempt = FetchAttemptFactory.create(
             credentials=credentials["standalone_tr"],
             counter_report=counter_report_types["tr"],
-            start_date="2019-02-01",
-            end_date="2019-02-28",
+            start_date="2018-04-01",
+            end_date="2018-04-30",
             data_file=data_file,
             status=AttemptStatus.IMPORTING,
         )
