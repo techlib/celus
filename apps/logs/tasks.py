@@ -11,7 +11,7 @@ from time import monotonic
 from typing import Optional
 
 import celery
-from core.context_managers import logged_task, needs_clickhouse_sync
+from core.context_managers import close_db_connection, logged_task, needs_clickhouse_sync
 from core.logic.error_reporting import email_if_fails
 from core.models import User
 from core.task_support import cache_based_lock
@@ -69,6 +69,7 @@ IMPORT_BATCH_SIZE = 100
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def import_new_sushi_attempts_task():
@@ -110,6 +111,7 @@ def import_new_sushi_attempts_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 @atomic
@@ -157,6 +159,7 @@ def import_one_sushi_attempt_task(attempt_id: int, reimport: bool = False):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def smart_interest_sync_task():
@@ -168,6 +171,7 @@ def smart_interest_sync_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def sync_interest_for_superseded_import_batches_task():
@@ -179,6 +183,7 @@ def sync_interest_for_superseded_import_batches_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def export_raw_data_task(query_params, filename_base, zip_compress=False):
@@ -199,6 +204,7 @@ def export_raw_data_task(query_params, filename_base, zip_compress=False):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def sync_materialized_reports_task():
@@ -210,6 +216,7 @@ def sync_materialized_reports_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def update_report_approx_record_count_task():
@@ -221,6 +228,7 @@ def update_report_approx_record_count_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 @needs_clickhouse_sync
@@ -247,6 +255,7 @@ def process_outstanding_import_batch_sync_logs_task(age_threshold: int = 600):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 @atomic
@@ -273,6 +282,7 @@ def compare_db_with_clickhouse_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def compare_db_with_clickhouse_delayed_task():
@@ -286,6 +296,7 @@ def compare_db_with_clickhouse_delayed_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def process_one_import_batch_sync_log_task(import_batch_id):
@@ -293,6 +304,7 @@ def process_one_import_batch_sync_log_task(import_batch_id):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 @atomic
@@ -421,6 +433,7 @@ Traceback: {traceback.format_exc()}
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 @atomic
@@ -434,6 +447,7 @@ def prepare_preflights():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 @atomic
@@ -510,6 +524,7 @@ Traceback: {traceback.format_exc()}
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 @atomic
@@ -523,6 +538,7 @@ def unstuck_import_manual_upload_data():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def reprocess_mdu_task(mdu_id):
@@ -539,6 +555,7 @@ def reprocess_mdu_task(mdu_id):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 @atomic
@@ -555,6 +572,7 @@ def sync_organizationplatform_records_task(reason: Optional[str] = None):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 @atomic
@@ -568,6 +586,7 @@ def find_split_accesslogs_with_the_same_title_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def send_report_mailing_raw_task(data: dict):
@@ -584,6 +603,7 @@ def send_report_mailing_raw_task(data: dict):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def send_due_report_mailings_task():

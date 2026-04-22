@@ -12,7 +12,7 @@ from django.utils.timezone import now
 
 from core.logic.error_reporting import email_if_fails
 
-from .context_managers import logged_task
+from .context_managers import close_db_connection, logged_task
 from .logic.email import mail_customer_care_admins
 from .logic.maximus_sync import sync as maximus_sync
 from .logic.sync import sync_identities_with_erms, sync_users_with_erms
@@ -25,6 +25,7 @@ task_postrun.connect(celery_task_log)
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def erms_sync_users_and_identities_task():
@@ -44,11 +45,13 @@ def async_mail_admins(subject, body):
 
 
 @celery.shared_task
+@logged_task
 def async_mail_customer_care_admins(subject, body):
     mail_customer_care_admins(subject, body)
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def fail_intentionally_task():
@@ -66,6 +69,7 @@ def empty_task_export():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def flush_request_logs_to_clickhouse():
@@ -170,6 +174,7 @@ def flush_request_logs_to_clickhouse():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def update_prometheus_db_stats():
@@ -183,6 +188,7 @@ def update_prometheus_db_stats():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def sync_with_maximus_task():

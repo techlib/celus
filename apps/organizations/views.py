@@ -366,8 +366,8 @@ For more info see Django admin: {
         interest_rt = ReportType.objects.get_interest_rt()
         metric_ids = [m.pk for m in get_interest_metrics_implying_availability()]
 
-        where_parts = ["report_type_id = %(rt_id)s", "metric_id IN %(metric_ids)s"]
-        where_params = {"rt_id": interest_rt.pk, "metric_ids": tuple(metric_ids)}
+        where_parts = ["report_type_id = %(rt_id)s", "metric_id = ANY(%(metric_ids)s)"]
+        where_params = {"rt_id": interest_rt.pk, "metric_ids": metric_ids}
         if "date__gte" in date_filter:
             where_parts.append("date >= %(date__gte)s")
             where_params.update(date_filter)
@@ -393,10 +393,10 @@ For more info see Django admin: {
                 dim, mod = fltr.split("__")
                 if mod == "in":
                     if negated:
-                        where_parts.append(f"{dim} NOT IN %(dim_values_{dim})s")
+                        where_parts.append(f"{dim} != ANY(%(dim_values_{dim})s)")
                     else:
-                        where_parts.append(f"{dim} IN %(dim_values_{dim})s")
-                    where_params[f"dim_values_{dim}"] = tuple(values)
+                        where_parts.append(f"{dim} = ANY(%(dim_values_{dim})s)")
+                    where_params[f"dim_values_{dim}"] = list(values)
                 else:
                     raise ValueError(f"Invalid filter: {fltr}")
 
@@ -588,14 +588,14 @@ For more info see Django admin: {
         if tags := request.query_params.get("tags", "").strip():
             tag_ids = [int(tag_id) for tag_id in tags.split(",")]
             # clean the tag_ids to only those that are accessible by the user
-            if tag_ids := tuple(
+            if tag_ids := list(
                 Tag.objects.user_accessible_tags(self.request.user)
                 .filter(pk__in=tag_ids)
                 .values_list("pk", flat=True)
             ):
                 title_where_parts.append(
                     "t.id IN "
-                    "(SELECT DISTINCT target_id FROM tags_titletag WHERE tag_id IN %(tags)s)"
+                    "(SELECT DISTINCT target_id FROM tags_titletag WHERE tag_id = ANY(%(tags)s))"
                 )
                 where_params["tags"] = tag_ids
             else:

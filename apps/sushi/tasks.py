@@ -3,7 +3,7 @@ from collections import defaultdict
 
 import celery
 import reversion
-from core.context_managers import logged_task
+from core.context_managers import close_db_connection, logged_task
 from core.logic.error_reporting import email_if_fails
 from core.models import User
 from django.db import DatabaseError, transaction
@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def send_harvesting_report_task(user_id: int, organization_id: int):
@@ -36,6 +37,8 @@ def send_harvesting_report_task(user_id: int, organization_id: int):
 
 
 @celery.shared_task
+@close_db_connection
+@logged_task
 @email_if_fails
 def send_harvesting_reports_task():
     u2os = UserOrganization.objects.filter(
@@ -59,6 +62,8 @@ def send_harvesting_reports_task():
 
 
 @celery.shared_task
+@close_db_connection
+@logged_task
 @email_if_fails
 def send_grouped_harvesting_report_task(user_id: int):
     if user := User.objects.filter(pk=user_id).first():
@@ -70,6 +75,8 @@ def send_grouped_harvesting_report_task(user_id: int):
 
 
 @celery.shared_task
+@close_db_connection
+@logged_task
 @email_if_fails
 def send_grouped_harvesting_reports_task():
     harvest_reports = make_harvest_reports(Organization.objects.all())
@@ -82,6 +89,7 @@ def send_grouped_harvesting_reports_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def delete_credentials_task(credentials_id: int):
@@ -148,6 +156,8 @@ def delete_credentials_task(credentials_id: int):
 
 
 @celery.shared_task
+@close_db_connection
+@logged_task
 @email_if_fails
 def plan_to_delete_credentials_task():
     for credentials_id in SushiCredentials.objects.exclude(

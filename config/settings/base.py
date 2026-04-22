@@ -177,6 +177,7 @@ DATABASES = {
         "HOST": config("DB_HOST", default="localhost"),
         "PORT": config("DB_PORT", cast=int, default=5432),
         "ATOMIC_REQUESTS": True,
+        "OPTIONS": {"pool": True},
     }
 }
 

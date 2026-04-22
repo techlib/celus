@@ -1,5 +1,5 @@
 import celery
-from core.context_managers import logged_task
+from core.context_managers import close_db_connection, logged_task
 from core.logic.error_reporting import email_if_fails
 from django.core.cache import cache
 from django.utils import translation
@@ -8,6 +8,7 @@ from export.models import FlexibleDataAPIExport, FlexibleDataExport
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def process_flexible_export_task(export_id: int):
@@ -25,6 +26,7 @@ def process_flexible_export_task(export_id: int):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def process_flexible_api_export_task(export_id: int):
@@ -41,6 +43,7 @@ def process_flexible_api_export_task(export_id: int):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def delete_expired_flexible_data_exports_task():

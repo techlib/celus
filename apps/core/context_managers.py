@@ -38,6 +38,41 @@ def needs_clickhouse_query(fn):
     return ret
 
 
+def close_db_connection(fn):
+    """
+    Decorator for Celery tasks that ensures the database connection is closed after
+    each task finishes. This is required when using connection pooling, to return
+    the connection to the pool rather than holding it open indefinitely.
+    """
+
+    @wraps(fn)
+    def decorated(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            # we want to close the connection only if we are inside of a Celery task,
+            # if the function was called directly, closing the connection would make the
+            # connection unavailable in the caller
+            # This is especially important for tests where we sometimes call task
+            # functions directly for a synchronous test run
+            if (
+                celery.current_task
+                and celery.current_task.request
+                and celery.current_task.request.id
+            ):
+                logger.debug(
+                    "Closing database connection for task %s", celery.current_task.request.id
+                )
+                connection.close()
+            else:
+                logger.warning(
+                    "Probably running directly and not inside of Celery task context, "
+                    "not closing connection"
+                )
+
+    return decorated
+
+
 def logged_task(fn):
     """
     Decorator for Celery tasks that logs the number of queries and stores it in the cache to be

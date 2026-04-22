@@ -5,7 +5,7 @@ Celery tasks
 import logging
 
 import celery
-from core.context_managers import logged_task
+from core.context_managers import close_db_connection, logged_task
 from core.logic.error_reporting import email_if_fails
 from core.models import TaskProgress
 from django.db.transaction import atomic
@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def erms_sync_platforms_task():
@@ -28,6 +29,7 @@ def erms_sync_platforms_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def sync_platform_title_links_task():
@@ -35,6 +37,7 @@ def sync_platform_title_links_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def merge_titles_task():
@@ -46,6 +49,7 @@ def merge_titles_task():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def delete_platform_data_task(
@@ -67,6 +71,7 @@ def delete_platform_data_task(
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 @atomic
@@ -85,6 +90,7 @@ def process_title_overlap_batch_task(batch_id: int, domain_name: str = "/"):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 @atomic

@@ -2,7 +2,7 @@ import logging
 from datetime import timedelta
 
 import celery
-from core.context_managers import logged_task
+from core.context_managers import close_db_connection, logged_task
 from core.logic.error_reporting import email_if_fails
 from django.db import transaction
 from django.utils.timezone import now
@@ -15,6 +15,7 @@ DELAY_OFFSET = timedelta(hours=1)
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def delete_batch_targets(batch_id):
@@ -38,6 +39,7 @@ def delete_batch_targets(batch_id):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def delete_batches_targets():
@@ -54,6 +56,7 @@ def delete_batches_targets():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def prepare_batch(batch_id):
@@ -77,6 +80,7 @@ def prepare_batch(batch_id):
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def prepare_batches():
@@ -93,6 +97,7 @@ def prepare_batches():
 
 
 @celery.shared_task
+@close_db_connection
 @logged_task
 @email_if_fails
 def clean_expired():

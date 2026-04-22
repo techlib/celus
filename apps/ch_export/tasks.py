@@ -2,6 +2,7 @@ import logging
 import time
 
 import celery
+from core.context_managers import close_db_connection, logged_task
 from core.logic.error_reporting import email_if_fails
 
 from ch_export.models import AccessLogExport, AccessLogExportBatch, AccessLogExportTask
@@ -10,6 +11,8 @@ logger = logging.getLogger(__name__)
 
 
 @celery.shared_task
+@close_db_connection
+@logged_task
 @email_if_fails
 def export_to_ch_task(task_id: int):
     task = AccessLogExportTask.objects.get(pk=task_id)
@@ -31,6 +34,8 @@ def export_to_ch_task(task_id: int):
 
 
 @celery.shared_task
+@close_db_connection
+@logged_task
 @email_if_fails
 def start_export_tasks():
     for export in AccessLogExport.objects.filter(enabled=True):
@@ -38,6 +43,8 @@ def start_export_tasks():
 
 
 @celery.shared_task
+@close_db_connection
+@logged_task
 @email_if_fails
 def start_export_for_organization(organization_id: int):
     """
@@ -49,6 +56,8 @@ def start_export_for_organization(organization_id: int):
 
 
 @celery.shared_task
+@close_db_connection
+@logged_task
 @email_if_fails
 def start_export_by_id(export_id: int):
     """
@@ -59,6 +68,8 @@ def start_export_by_id(export_id: int):
 
 
 @celery.shared_task
+@close_db_connection
+@logged_task
 @email_if_fails
 def refresh_export_tags_task(export_batch_id: int):
     export_batch = AccessLogExportBatch.objects.get(pk=export_batch_id)
