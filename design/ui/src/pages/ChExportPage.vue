@@ -190,14 +190,25 @@ cs:
             show-expand
           >
             <template #item.organization="{ item }">
-              <template v-if="item.organization">
-                {{ item.organization }}
-              </template>
-              <template v-else>
-                <span class="font-italic">{{
-                  $t("headers.consortial_full_export")
-                }}</span></template
-              >
+              <div class="d-flex align-center gap-2">
+                <template v-if="item.organization">
+                  {{ item.organization }}
+                </template>
+                <template v-else>
+                  <span class="font-italic">{{
+                    $t("headers.consortial_full_export")
+                  }}</span>
+                </template>
+                <v-chip
+                  v-if="item.integration"
+                  size="x-small"
+                  variant="flat"
+                  color="secondary"
+                  class="ml-2"
+                >
+                  {{ item.integration.name }}
+                </v-chip>
+              </div>
             </template>
 
             <template #item.status="{ item }">

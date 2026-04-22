@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Optional
 
+from core.serializers import IntegrationSerializer
 from django.conf import settings
 from logs.logic.export_analytical.exports.hcube import sanitize_identifier
 from rest_framework import serializers
@@ -61,6 +62,7 @@ class AccessLogExportCredentialsSerializer(serializers.ModelSerializer):
 
 class AccessLogExportSerializer(serializers.ModelSerializer):
     organization = serializers.CharField(source="organization.name", read_only=True)
+    integration = IntegrationSerializer(read_only=True)
     status = serializers.SerializerMethodField()
     last_sync = serializers.SerializerMethodField()
     latest_batch = AccessLogExportBatchSerializer(read_only=True)
@@ -72,6 +74,7 @@ class AccessLogExportSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "organization",
+            "integration",
             "status",
             "last_sync",
             "ch_database",

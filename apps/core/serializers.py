@@ -24,7 +24,13 @@ from rest_framework.serializers import (
 )
 from sesame.utils import get_token
 
-from core.models import TaskProgress, User
+from core.models import Integration, TaskProgress, User
+
+
+class IntegrationSerializer(ModelSerializer):
+    class Meta:
+        model = Integration
+        fields = ["id", "name", "short_name"]
 
 
 class EmailVerificationSerializer(Serializer):

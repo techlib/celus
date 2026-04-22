@@ -2,6 +2,7 @@ from datetime import timedelta
 
 import pytest
 from core.fake_data import IdentityFactory
+from core.models import Integration
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -69,6 +70,11 @@ def other_export(other_organization):
     return AccessLogExport.objects.create(organization=other_organization, enabled=True)
 
 
+@pytest.fixture
+def integration():
+    return Integration.objects.create(name="Test Integration", short_name="test_int")
+
+
 @pytest.mark.django_db
 class TestAccessLogExportAPI:
     def test_admin_can_view_all_exports(self, admin_user, export_task):
@@ -124,6 +130,28 @@ class TestAccessLogExportAPI:
         assert export_data["status"] == "running"
         assert export_data["latest_batch"]["id"] == export_task.batch.id
         assert export_data["latest_batch"]["report_types"] == ["tr"]
+
+    @pytest.mark.parametrize("with_integration", [False, True])
+    def test_integration_field_in_serialization(
+        self, admin_user, organization, integration, with_integration
+    ):
+        export = AccessLogExport.objects.create(
+            organization=organization,
+            enabled=True,
+            integration=integration if with_integration else None,
+        )
+        response = make_client(IdentityFactory(user=admin_user)).get(
+            reverse("ch-export-exports-list")
+        )
+        assert response.status_code == status.HTTP_200_OK
+        export_data = next(d for d in response.data if d["id"] == export.id)
+        if with_integration:
+            assert export_data["integration"] is not None
+            assert export_data["integration"]["id"] == integration.id
+            assert export_data["integration"]["name"] == integration.name
+            assert export_data["integration"]["short_name"] == integration.short_name
+        else:
+            assert export_data["integration"] is None
 
     def test_admin_can_start_export(self, admin_user, export):
         response = make_client(IdentityFactory(user=admin_user)).post(
