@@ -27,6 +27,7 @@ from logs.logic.interest.structure import get_interest_metrics_implying_availabi
 from logs.logic.queries import replace_report_type_with_materialized
 from logs.models import (
     AccessLog,
+    Dimension,
     DimensionText,
     InterestConfig,
     Metric,
@@ -667,7 +668,13 @@ For more info see Django admin: {
                     }
                 )
 
-        # add YOP information from the TR
+        # add YOP information from all report types that have the YOP dimension
+        if not (yop_dim := Dimension.objects.get(short_name="YOP")):
+            logger.warning("No YOP dimension found, skipping YOP processing")
+            # if for some reason there is no YOP dimension, we skip the whole YOP processing
+            # this should never happen in real life, but we handle it just in case
+            return Response({"count": total_count, "results": result})
+
         yop_excluded_metrics = [
             "No_License",
             "Limit_Exceeded",
@@ -675,54 +682,57 @@ For more info see Django admin: {
             "Unique_Item_Investigations",
         ]
         allowed_access_types = ["Controlled"]
-        try:
-            tr = ReportType.objects.get(short_name="TR")
-        except ReportType.DoesNotExist:
-            # if TR report is not present, we can't add YOPs
-            return Response({"count": total_count, "results": result})
-
-        dim_ref = tr.dim_name_to_dim_attr("YOP")
         title_ids = {r["pk"] for r in result}
         excluded_metrics = Metric.objects.filter(short_name__in=yop_excluded_metrics)
-        # we want to limit the access types to only "Controlled", OA will be available regardless
-        # of the subscription the organization has
-        access_type_dim_ref = tr.dim_name_to_dim_attr("Access_Type")
-        access_type_dim = tr.dimension_by_attr_name(access_type_dim_ref)
-        access_type_ids = {
-            dt.pk
-            for dt in DimensionText.objects.filter(
-                text__in=allowed_access_types, dimension=access_type_dim
-            )
-        }
-        # add list of non-null YOPs for each title
         # we use the filters from the above `accesslog_filters` but we remove those which are
         # interest specific:
         # - `report_type`
         # - `metric_id__in`
-        # - all explicit dimensions (those are for interest, not for TR)
+        # - all explicit dimensions (those are for interest, not for raw report types)
         al_filters = {
             k: v
             for k, v in accesslog_filters.items()
             if k not in ("report_type", "metric_id__in") and not k.startswith("dim")
         }
-        al_filters[f"{access_type_dim_ref}__in"] = access_type_ids
-        qs = (
-            AccessLog.objects.filter(
-                target_id__in=title_ids,
-                report_type_id=tr.pk,
-                **{f"{dim_ref}__isnull": False},
-                **al_filters,
+        # The Access_Type Dimension object is shared across all report types; look it up once.
+        try:
+            access_type_dim = Dimension.objects.get(short_name="Access_Type")
+            access_type_ids = set(
+                DimensionText.objects.filter(
+                    text__in=allowed_access_types, dimension=access_type_dim
+                ).values_list("pk", flat=True)
             )
-            .exclude(metric_id__in=excluded_metrics)
-            .values("target_id", "platform_id")
-            .annotate(yop_ids=ArrayAgg(dim_ref, distinct=True))
-        )
+        except Dimension.DoesNotExist:
+            access_type_dim = None
+            access_type_ids = set()
+
+        all_yop_ids: set = set()
+        title_platform_ids_to_yop_ids: dict = {}
+        for rt in ReportType.objects.filter(dimensions=yop_dim):
+            dim_ref = rt.dim_to_dim_attr(yop_dim)
+            rt_al_filters = dict(al_filters)
+            # only apply the Access_Type filter when this report type actually uses that dimension
+            if access_type_dim is not None:
+                access_type_dim_ref = rt.dim_to_dim_attr(access_type_dim)
+                if access_type_dim_ref:
+                    rt_al_filters[f"{access_type_dim_ref}__in"] = access_type_ids
+            qs = (
+                AccessLog.objects.filter(
+                    target_id__in=title_ids,
+                    report_type_id=rt.pk,
+                    **{f"{dim_ref}__isnull": False},
+                    **rt_al_filters,
+                )
+                .exclude(metric_id__in=excluded_metrics)
+                .values("target_id", "platform_id")
+                .annotate(yop_ids=ArrayAgg(dim_ref, distinct=True))
+            )
+            for rec in qs:
+                key = (rec["target_id"], rec["platform_id"])
+                yop_ids_set = title_platform_ids_to_yop_ids.setdefault(key, set())
+                all_yop_ids.update(rec["yop_ids"])
+                yop_ids_set.update(rec["yop_ids"])
         # the YOPs are just ids in DimensionText, we need to map them to actual values
-        all_yop_ids = set()
-        title_platform_ids_to_yop_ids = {}
-        for rec in qs:
-            all_yop_ids.update(rec["yop_ids"])
-            title_platform_ids_to_yop_ids[(rec["target_id"], rec["platform_id"])] = rec["yop_ids"]
         remap = {
             rec["pk"]: rec["text"]
             for rec in DimensionText.objects.filter(pk__in=all_yop_ids).values("pk", "text")

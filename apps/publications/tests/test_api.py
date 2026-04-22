@@ -2157,6 +2157,73 @@ class TestTitlesOnMultiplePlatforms:
         resp = admin_client.get(base_url, params)
         assert resp.status_code == expected_status
 
+    def test_yop_from_non_tr_report_types(self, admin_client, overlaping_data):
+        """
+        Tests that YOP data is extracted from all report types that have the YOP dimension,
+        not only from TR. Two extra report types are exercised:
+
+        * IR  - has Access_Type (Controlled filter applies); contributes YOP 2012.
+        * XR  - has YOP but no Access_Type dimension at all; all its YOPs are included
+                 unconditionally; contributes YOP 2009.
+
+        The response for t1 should therefore span 2009-2012.
+        """
+        org = overlaping_data["org"]
+        t1 = overlaping_data["t1"]
+        ib1 = overlaping_data["ib1"]
+        ib2 = overlaping_data["ib2"]
+        metric = overlaping_data["metric"]
+
+        # --- IR: has Access_Type + YOP ---
+        ir = ReportTypeFactory(short_name="IR", dimensions=["Access_Type", "YOP"])
+        ir_yop_attr = ir.dim_name_to_dim_attr("YOP")
+        ir_at_attr = ir.dim_name_to_dim_attr("Access_Type")
+        ir_yop_dim = ir.dimension_by_attr_name(ir_yop_attr)
+        ir_at_dim = ir.dimension_by_attr_name(ir_at_attr)
+
+        yop_2012, _ = DimensionText.objects.get_or_create(text="2012", dimension=ir_yop_dim)
+        at_controlled, _ = DimensionText.objects.get_or_create(
+            text="Controlled", dimension=ir_at_dim
+        )
+
+        for platform in [ib1.platform, ib2.platform]:
+            ib_ir = ImportBatchFactory(report_type=ir, organization=org, platform=platform)
+            AccessLogFactory(
+                import_batch=ib_ir,
+                target=t1,
+                value=5,
+                metric=metric,
+                **{ir_yop_attr: yop_2012.pk, ir_at_attr: at_controlled.pk},
+            )
+
+        # --- XR: has YOP but NO Access_Type; every YOP row is included without a filter ---
+        xr = ReportTypeFactory(short_name="XR", dimensions=["YOP"])
+        xr_yop_attr = xr.dim_name_to_dim_attr("YOP")
+        xr_yop_dim = xr.dimension_by_attr_name(xr_yop_attr)
+
+        yop_2009, _ = DimensionText.objects.get_or_create(text="2009", dimension=xr_yop_dim)
+
+        # only use XR for one platform to make sure that the other platform is not included
+        # the loop here is intentional to show that the other platform is not included
+        for platform in [ib1.platform]:
+            ib_xr = ImportBatchFactory(report_type=xr, organization=org, platform=platform)
+            AccessLogFactory(
+                import_batch=ib_xr, target=t1, value=3, metric=metric, **{xr_yop_attr: yop_2009.pk}
+            )
+
+        resp = admin_client.get(reverse("organization-titles-on-multiple-platforms", args=[org.pk]))
+        assert resp.status_code == 200
+        data = resp.json()["results"]
+
+        t1_rec = next(rec for rec in data if rec["pk"] == t1.pk)
+        assert t1_rec["yops"] == {
+            f"{ib1.platform_id}": {"min": 2009, "max": 2012},
+            f"{ib2.platform_id}": {"min": 2010, "max": 2012},
+        }, (
+            "YOP 2009 from XR and 2012 from IR for platform 1, YOP 2010 from TR and 2012 from IR "
+            "for platform 2"
+        )
+
 
 @pytest.mark.django_db
 class TestPlatformInterestAPI:
