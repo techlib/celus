@@ -6,9 +6,11 @@ from ch_export.models import AccessLogExport, AccessLogExportBatch, AccessLogExp
 
 @admin.register(AccessLogExport)
 class AccessLogExportAdmin(ModelAdmin):
-    list_display = ["organization", "enabled", "latest_batch", "status"]
+    list_display = ["organization", "enabled", "latest_batch", "status", "integration"]
     readonly_fields = ["ch_password"]
     actions = ["start_export"]
+    list_filter = ["integration"]
+    search_fields = ["organization__name", "integration__short_name"]
 
     def status(self, obj):
         batch = obj.latest_batch()
