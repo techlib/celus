@@ -1,7 +1,14 @@
 from django.contrib import admin
 from rest_framework_api_key.admin import APIKeyModelAdmin
+from rest_framework_api_key.models import APIKey
 
-from api.models import OrganizationAPIKey
+from .models import OrganizationAPIKey
+
+# unregister the default APIKey model, so that it isn't shown together with our custom model
+try:
+    admin.site.unregister(APIKey)
+except admin.sites.NotRegistered:
+    pass
 
 
 @admin.register(OrganizationAPIKey)
