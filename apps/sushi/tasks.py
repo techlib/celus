@@ -1,11 +1,9 @@
 import logging
 from collections import defaultdict
 
-import celery
 import reversion
-from core.context_managers import close_db_connection, logged_task
-from core.logic.error_reporting import email_if_fails
 from core.models import User
+from core.task_decorators import celus_task
 from django.db import DatabaseError, transaction
 from django.db.utils import InternalError
 from organizations.models import Organization, UserOrganization
@@ -25,10 +23,7 @@ from sushi.models import (
 logger = logging.getLogger(__name__)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def send_harvesting_report_task(user_id: int, organization_id: int):
     if user := User.objects.filter(pk=user_id, is_active=True).first():
         if organization := Organization.objects.filter(pk=organization_id).first():
@@ -36,10 +31,7 @@ def send_harvesting_report_task(user_id: int, organization_id: int):
             send_harvest_reports(user, harvest_reports)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def send_harvesting_reports_task():
     u2os = UserOrganization.objects.filter(
         is_admin=True, send_harvest_reports=True, user__is_active=True
@@ -61,10 +53,7 @@ def send_harvesting_reports_task():
             logger.info("%d harvest reports for %s were sent", count, user)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def send_grouped_harvesting_report_task(user_id: int):
     if user := User.objects.filter(pk=user_id).first():
         harvest_reports = make_harvest_reports(user.admin_organizations())
@@ -74,10 +63,7 @@ def send_grouped_harvesting_report_task(user_id: int):
             )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def send_grouped_harvesting_reports_task():
     harvest_reports = make_harvest_reports(Organization.objects.all())
 
@@ -88,10 +74,7 @@ def send_grouped_harvesting_reports_task():
             logger.info("grouped harvest reports for %s was sent", user)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def delete_credentials_task(credentials_id: int):
     try:
         with reversion.create_revision():
@@ -155,10 +138,7 @@ def delete_credentials_task(credentials_id: int):
             raise
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def plan_to_delete_credentials_task():
     for credentials_id in SushiCredentials.objects.exclude(
         to_delete=DeleteCredentials.NO
@@ -186,8 +166,7 @@ def _get_import_file_instance(
     return import_file
 
 
-@celery.shared_task
-@email_if_fails
+@celus_task
 def sushi_credentials_import_file_preflight_task(import_file_id: int):
     with transaction.atomic():
         import_file = _get_import_file_instance(
@@ -196,8 +175,7 @@ def sushi_credentials_import_file_preflight_task(import_file_id: int):
         import_file.run_preflight()
 
 
-@celery.shared_task
-@email_if_fails
+@celus_task
 def sushi_credentials_import_file_import_task(import_file_id: int):
     with transaction.atomic():
         import_file = _get_import_file_instance(

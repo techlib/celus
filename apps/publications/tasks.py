@@ -5,9 +5,8 @@ Celery tasks
 import logging
 
 import celery
-from core.context_managers import close_db_connection, logged_task
-from core.logic.error_reporting import email_if_fails
 from core.models import TaskProgress
+from core.task_decorators import celus_task
 from django.db.transaction import atomic
 from organizations.models import Organization
 
@@ -20,26 +19,17 @@ from publications.models import Platform, TitleOverlapBatchState
 logger = logging.getLogger(__name__)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def erms_sync_platforms_task():
     erms_sync_platforms()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def sync_platform_title_links_task():
     sync_platform_title_links()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def merge_titles_task():
     count = 0
     for titles in find_mergeable_titles():
@@ -48,10 +38,7 @@ def merge_titles_task():
     logger.info("Merged %d sets of titles", count)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def delete_platform_data_task(
     platform_id: int,
     organization_ids: [int],
@@ -70,10 +57,7 @@ def delete_platform_data_task(
     )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def process_title_overlap_batch_task(batch_id: int, domain_name: str = "/"):
     from publications.models import TitleOverlapBatch
@@ -89,10 +73,7 @@ def process_title_overlap_batch_task(batch_id: int, domain_name: str = "/"):
         logger.warning("Batch %d is not in processing state (%s)", batch_id, batch.state)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def update_all_arrival_curves_task():
     update_all_arrival_curves()

@@ -10,9 +10,8 @@ from django.core.cache import cache
 from django.core.mail import mail_admins
 from django.utils.timezone import now
 
-from core.logic.error_reporting import email_if_fails
+from core.task_decorators import celus_task
 
-from .context_managers import close_db_connection, logged_task
 from .logic.email import mail_customer_care_admins
 from .logic.maximus_sync import sync as maximus_sync
 from .logic.sync import sync_identities_with_erms, sync_users_with_erms
@@ -24,10 +23,7 @@ logger = logging.getLogger(__name__)
 task_postrun.connect(celery_task_log)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def erms_sync_users_and_identities_task():
     with cache_based_lock("erms_sync_users_and_identities_task"):
         data_source, _created = DataSource.objects.get_or_create(
@@ -44,22 +40,17 @@ def async_mail_admins(subject, body):
     mail_admins(subject, body)
 
 
-@celery.shared_task
-@logged_task
+@celus_task(close_db=False, email_on_fail=False)
 def async_mail_customer_care_admins(subject, body):
     mail_customer_care_admins(subject, body)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def fail_intentionally_task():
     raise Exception("test error")
 
 
-@celery.shared_task
-@logged_task
+@celus_task(close_db=False, email_on_fail=False)
 def empty_task_export():
     """
     Empty task to be used in the export queue to make sure that Celerus has something
@@ -68,10 +59,7 @@ def empty_task_export():
     logger.info(f"Still alive at {now()}")
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def flush_request_logs_to_clickhouse():
     import redis  # noqa - slow import
     from django.conf import settings
@@ -173,10 +161,7 @@ def flush_request_logs_to_clickhouse():
             )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def update_prometheus_db_stats():
     from .prometheus import CACHE_STORED_GAUAGES
 
@@ -187,10 +172,7 @@ def update_prometheus_db_stats():
             logger.info("Updated '%s' in %.2f s", name, time() - start)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def sync_with_maximus_task():
     """
     Synchronize data with CELUS-Maximus.

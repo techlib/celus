@@ -19,6 +19,10 @@ from sushi.models import (
     SushiCredentialsToImportFile,
 )
 from sushi.models import BrokenCredentialsMixin as BS
+from sushi.tasks import (
+    sushi_credentials_import_file_import_task,
+    sushi_credentials_import_file_preflight_task,
+)
 from test_scenarios.basic import (  # noqa - fixtures
     basic1,
     clients,
@@ -538,13 +542,17 @@ class TestSushiCredentialsImportFilePreflightAction:
     def test_preflight_transitions_state_to_preprocessing(
         self, basic1, clients, import_file_obj, settings
     ):
-        settings.CELERY_TASK_ALWAYS_EAGER = True
         url = reverse("sushi-credentials-import-file-preflight", args=[import_file_obj.pk])
-        resp = clients["master_admin"].post(url)
-        assert resp.status_code == 200
-        # After eager execution, state should be PREFLIGHT or PREFLIGHT_FAILED (not NEW)
+        with mock.patch(
+            "sushi.tasks.sushi_credentials_import_file_preflight_task.delay"
+        ) as mock_task:
+            resp = clients["master_admin"].post(url)
+            assert resp.status_code == 200
+            mock_task.assert_called_once_with(import_file_obj.pk)
+        # run the task manually to check that it works
+        sushi_credentials_import_file_preflight_task(import_file_obj.pk)
         import_file_obj.refresh_from_db()
-        assert import_file_obj.state != SushiCredentialsImportFileState.NEW
+        assert import_file_obj.state == SushiCredentialsImportFileState.PREFLIGHT
 
     def test_preflight_forbidden_for_regular_user(self, basic1, clients, import_file_obj):
         url = reverse("sushi-credentials-import-file-preflight", args=[import_file_obj.pk])
@@ -557,10 +565,13 @@ class TestSushiCredentialsImportFileImportAction:
     """POST /{pk}/import/ — triggers async import task."""
 
     def test_import_transitions_to_imported(self, basic1, clients, preflighted_file, settings):
-        settings.CELERY_TASK_ALWAYS_EAGER = True
         url = reverse("sushi-credentials-import-file-import", args=[preflighted_file.pk])
-        resp = clients["master_admin"].post(url)
-        assert resp.status_code == 200
+        with mock.patch("sushi.tasks.sushi_credentials_import_file_import_task.delay") as mock_task:
+            resp = clients["master_admin"].post(url)
+            assert resp.status_code == 200
+            mock_task.assert_called_once_with(preflighted_file.pk)
+        # run the task manually to check that it works
+        sushi_credentials_import_file_import_task(preflighted_file.pk)
         preflighted_file.refresh_from_db()
         assert preflighted_file.state == SushiCredentialsImportFileState.IMPORTED
 

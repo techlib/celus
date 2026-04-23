@@ -2,10 +2,9 @@ import logging
 from typing import Optional
 
 import celery
-from core.context_managers import close_db_connection, logged_task
-from core.logic.error_reporting import email_if_fails
 from core.logic.util import this_celus_domain
 from core.models import TaskProgress
+from core.task_decorators import celus_task
 from core.tasks import async_mail_admins
 from django.db import DatabaseError, transaction
 from django.db.transaction import atomic
@@ -28,10 +27,7 @@ def grab_tagging_batch(batch_id) -> Optional[TaggingBatch]:
     return tb
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def tagging_batch_preflight_task(batch_id: int, domain_name: str = "/"):
     if not (tb := grab_tagging_batch(batch_id)):
@@ -72,10 +68,7 @@ def tagging_batch_preflight_task(batch_id: int, domain_name: str = "/"):
         )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def tagging_batch_assign_tag_task(batch_id: int, domain_name: str = "/"):
     if not (tb := grab_tagging_batch(batch_id)):
@@ -116,10 +109,7 @@ def tagging_batch_assign_tag_task(batch_id: int, domain_name: str = "/"):
         )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def tagging_batch_unassign_task(batch_id: int):
     if not (tb := grab_tagging_batch(batch_id)):
@@ -137,10 +127,7 @@ def tagging_batch_unassign_task(batch_id: int):
     tagging_batch_preflight_task.apply_async(args=[batch_id], countdown=2)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def reprocess_due_tagging_batches_task():
     """

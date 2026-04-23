@@ -1,18 +1,13 @@
 import logging
 
-import celery
-from core.context_managers import close_db_connection, logged_task
-from core.logic.error_reporting import email_if_fails
+from core.task_decorators import celus_task
 
 from events.models import UserEvent
 
 logger = logging.getLogger(__name__)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def send_unsent_event_emails_task():
     """
     Send emails for all unsent events.

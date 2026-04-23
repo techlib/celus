@@ -1,19 +1,14 @@
 import logging
 import time
 
-import celery
-from core.context_managers import close_db_connection, logged_task
-from core.logic.error_reporting import email_if_fails
+from core.task_decorators import celus_task
 
 from ch_export.models import AccessLogExport, AccessLogExportBatch, AccessLogExportTask
 
 logger = logging.getLogger(__name__)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def export_to_ch_task(task_id: int):
     task = AccessLogExportTask.objects.get(pk=task_id)
     logger.info(
@@ -33,19 +28,13 @@ def export_to_ch_task(task_id: int):
     )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def start_export_tasks():
     for export in AccessLogExport.objects.filter(enabled=True):
         export.create_batch(start_tasks=True)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def start_export_for_organization(organization_id: int):
     """
     Create a new batch and start all report-type export tasks for a single organization
@@ -55,10 +44,7 @@ def start_export_for_organization(organization_id: int):
     export.create_batch(start_tasks=True)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def start_export_by_id(export_id: int):
     """
     Create a new batch and start all report-type export tasks for a specific AccessLogExport.
@@ -67,10 +53,7 @@ def start_export_by_id(export_id: int):
     export.create_batch(start_tasks=True)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def refresh_export_tags_task(export_batch_id: int):
     export_batch = AccessLogExportBatch.objects.get(pk=export_batch_id)
     start = time.monotonic()

@@ -42,6 +42,13 @@ repos:
         language: pygrep
         types: [python]
 
+      - id: no-celery-shared-task
+        name: Disallow @celery.shared_task outside apps/core/tasks.py (use @celus_task instead)
+        entry: '@celery\.shared_task'
+        language: pygrep
+        exclude: ^apps/core/tasks\.py$
+        types: [python]
+
       - id: django-migrations
         name: Check django migrations
         entry: uv run python manage.py makemigrations --check --no-input

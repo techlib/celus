@@ -10,10 +10,9 @@ from random import randint
 from time import monotonic
 from typing import Optional
 
-import celery
-from core.context_managers import close_db_connection, logged_task, needs_clickhouse_sync
-from core.logic.error_reporting import email_if_fails
+from core.context_managers import needs_clickhouse_sync
 from core.models import User
+from core.task_decorators import celus_task
 from core.task_support import cache_based_lock
 from core.tasks import async_mail_admins
 from django.conf import settings
@@ -68,10 +67,7 @@ logger = logging.getLogger(__file__)
 IMPORT_BATCH_SIZE = 100
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def import_new_sushi_attempts_task():
     """
     Go over new sushi attempts that contain data and import them.
@@ -110,10 +106,7 @@ def import_new_sushi_attempts_task():
         import_new_sushi_attempts_task.delay()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def import_one_sushi_attempt_task(attempt_id: int, reimport: bool = False):
     """
@@ -158,10 +151,7 @@ def import_one_sushi_attempt_task(attempt_id: int, reimport: bool = False):
         attempt.fetchintention.harvest.create_event_if_finished()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def smart_interest_sync_task():
     """
     Starts the `smart_interest_sync` function to synchronize all import batches that are
@@ -170,10 +160,7 @@ def smart_interest_sync_task():
     smart_interest_sync()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def sync_interest_for_superseded_import_batches_task():
     """
     Synchronizes interest for superseded import batches where the superseding batch was
@@ -182,10 +169,7 @@ def sync_interest_for_superseded_import_batches_task():
     recompute_interest_by_batch(ImportBatch.objects.filter(interest_ib__isnull=True))
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def export_raw_data_task(query_params, filename_base, zip_compress=False):
     """
     Exports raw data into a file in the MEDIA directory
@@ -203,10 +187,7 @@ def export_raw_data_task(query_params, filename_base, zip_compress=False):
         raise e
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def sync_materialized_reports_task():
     """
     Synchronizes materialized reports for import batches that were not processed yet
@@ -215,10 +196,7 @@ def sync_materialized_reports_task():
         sync_materialized_reports()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def update_report_approx_record_count_task():
     """
     Synchronizes the `approx_record_count` values for all report types
@@ -227,10 +205,7 @@ def update_report_approx_record_count_task():
         update_report_approx_record_count()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @needs_clickhouse_sync
 @atomic
 def process_outstanding_import_batch_sync_logs_task(age_threshold: int = 600):
@@ -254,10 +229,7 @@ def process_outstanding_import_batch_sync_logs_task(age_threshold: int = 600):
         process_one_import_batch_sync_log_task.delay(sync_log.pk)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def compare_db_with_clickhouse_task():
     """
@@ -281,10 +253,7 @@ def compare_db_with_clickhouse_task():
             logger.warning("Send email about differences between database and Clickhouse: %s", body)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def compare_db_with_clickhouse_delayed_task():
     """
     Schedules `compare_db_with_clickhouse_task` to be run in the future with a random delay.
@@ -295,18 +264,12 @@ def compare_db_with_clickhouse_delayed_task():
     compare_db_with_clickhouse_task.apply_async(countdown=delay)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def process_one_import_batch_sync_log_task(import_batch_id):
     process_one_import_batch_sync_log(import_batch_id)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def prepare_preflight(mdu_id: int):
     try:
@@ -432,10 +395,7 @@ Traceback: {traceback.format_exc()}
         pass
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def prepare_preflights():
     """This should unstuck MDUs without preflight"""
@@ -446,10 +406,7 @@ def prepare_preflights():
         mdu.plan_preflight()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def import_manual_upload_data(mdu_id: int, user_id: Optional[int] = None):
     try:
@@ -523,10 +480,7 @@ Traceback: {traceback.format_exc()}
         pass
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def unstuck_import_manual_upload_data():
     """This should unstuck unprocessed MDUs"""
@@ -537,10 +491,7 @@ def unstuck_import_manual_upload_data():
         import_manual_upload_data.delay(mdu.pk, mdu.user_id)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def reprocess_mdu_task(mdu_id):
     try:
         mdu = ManualDataUpload.objects.get(pk=mdu_id)
@@ -554,10 +505,7 @@ def reprocess_mdu_task(mdu_id):
         import_manual_upload_data.delay(mdu.pk, mdu.user_id)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def sync_organizationplatform_records_task(reason: Optional[str] = None):
     missing, extra = find_organizationplatform_differences()
@@ -571,10 +519,7 @@ def sync_organizationplatform_records_task(reason: Optional[str] = None):
         )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 @atomic
 def find_split_accesslogs_with_the_same_title_task():
     stats = find_split_accesslogs_with_the_same_title(fix_it=True)
@@ -585,10 +530,7 @@ def find_split_accesslogs_with_the_same_title_task():
         )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def send_report_mailing_raw_task(data: dict):
     """
     Send a report mailing using a dict of raw data as input.
@@ -602,10 +544,7 @@ def send_report_mailing_raw_task(data: dict):
     FlexibleReportUserEmail(**serializer.validated_data).send_email()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def send_due_report_mailings_task():
     """
     Send due report mailings

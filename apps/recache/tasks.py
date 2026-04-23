@@ -1,20 +1,15 @@
 import logging
 from time import monotonic
 
-import celery
 import django
-from core.context_managers import close_db_connection, logged_task
-from core.logic.error_reporting import email_if_fails
+from core.task_decorators import celus_task
 
 from recache.models import CachedQuery, RenewalError
 
 logger = logging.getLogger(__name__)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def renew_cached_query_task(pk: int):
     """
     Renews `CachedQuery` object identified by primary key `pk`
@@ -33,10 +28,7 @@ def renew_cached_query_task(pk: int):
             cq.delete()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def find_and_renew_first_due_cached_query_task():
     """
     Finds the first `CachedQuery` that needs renewing, renews it and calls itself to process more
@@ -59,10 +51,7 @@ def find_and_renew_first_due_cached_query_task():
     find_and_renew_first_due_cached_query_task.apply_async()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def remove_old_cached_queries_task():
     """
     Removes all `CachedQuery` past their lifetime

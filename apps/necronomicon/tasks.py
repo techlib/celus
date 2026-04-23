@@ -2,8 +2,7 @@ import logging
 from datetime import timedelta
 
 import celery
-from core.context_managers import close_db_connection, logged_task
-from core.logic.error_reporting import email_if_fails
+from core.task_decorators import celus_task
 from django.db import transaction
 from django.utils.timezone import now
 from django_celery_results.models import TaskResult
@@ -14,10 +13,7 @@ logger = logging.getLogger(__file__)
 DELAY_OFFSET = timedelta(hours=1)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def delete_batch_targets(batch_id):
     from .models import Batch
 
@@ -38,10 +34,7 @@ def delete_batch_targets(batch_id):
         logger.info("Batch %d data were deleted (count=%d)", batch_id, count)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def delete_batches_targets():
     from .models import Batch, BatchStatus
 
@@ -55,10 +48,7 @@ def delete_batches_targets():
             delete_batch_targets.delay(batch.id)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def prepare_batch(batch_id):
     from .models import Batch
 
@@ -79,10 +69,7 @@ def prepare_batch(batch_id):
         logger.info("Batch %d info was updated (count=%d)", batch_id, count)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def prepare_batches():
     from .models import Batch, BatchStatus
 
@@ -96,10 +83,7 @@ def prepare_batches():
             prepare_batch.delay(batch.id)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def clean_expired():
     from .models import Batch
 

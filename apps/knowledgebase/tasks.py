@@ -1,9 +1,7 @@
 import logging
 
-import celery
-from core.context_managers import close_db_connection, logged_task
-from core.logic.error_reporting import email_if_fails
 from core.models import DataSource
+from core.task_decorators import celus_task
 from core.tasks import async_mail_admins
 from django.conf import settings
 from django.db import transaction
@@ -19,10 +17,7 @@ from .models import (
 logger = logging.getLogger(__name__)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def sync_platforms_with_knowledgebase_task():
     sources = list(DataSource.objects.filter(type=DataSource.TYPE_KNOWLEDGEBASE))
     for source in sources:
@@ -37,10 +32,7 @@ def sync_platforms_with_knowledgebase_task():
             )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def update_platforms(attempt_id: int):
     attempt = PlatformImportAttempt.objects.get(pk=attempt_id)
 
@@ -55,10 +47,7 @@ def update_platforms(attempt_id: int):
         )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def sync_report_types_with_knowledgebase_task():
     sources = list(DataSource.objects.filter(type=DataSource.TYPE_KNOWLEDGEBASE))
     for source in sources:
@@ -73,10 +62,7 @@ def sync_report_types_with_knowledgebase_task():
             )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def update_report_types(attempt_id: int):
     attempt = ReportTypeImportAttempt.objects.get(pk=attempt_id)
 
@@ -91,10 +77,7 @@ def update_report_types(attempt_id: int):
         )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def update_parser_definitions(attempt_id: int):
     attempt = ParserDefinitionImportAttempt.objects.get(pk=attempt_id)
 
@@ -111,10 +94,7 @@ def update_parser_definitions(attempt_id: int):
         )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def sync_parser_definitions_with_knowledgebase_task():
     sources = list(DataSource.objects.filter(type=DataSource.TYPE_KNOWLEDGEBASE))
     for source in sources:
@@ -129,10 +109,7 @@ def sync_parser_definitions_with_knowledgebase_task():
             )
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def sync_all_with_knowledgebase_task():
     with transaction.atomic():
         sync_platforms_with_knowledgebase_task()
@@ -140,10 +117,7 @@ def sync_all_with_knowledgebase_task():
         sync_parser_definitions_with_knowledgebase_task()
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def sync_key_prefixes_with_knowledgebase_task(data_source_id: int, attempt_number: int):
     with transaction.atomic():
         data_source = DataSource.objects.select_for_update().get(pk=data_source_id)
@@ -171,10 +145,7 @@ def sync_key_prefixes_with_knowledgebase_task(data_source_id: int, attempt_numbe
                 )  # retry in 5 mins
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def sync_key_prefixes_with_all_knowledgebases_task():
     with transaction.atomic():
         for data_source in DataSource.objects.filter(

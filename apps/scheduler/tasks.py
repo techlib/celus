@@ -1,9 +1,7 @@
 import logging
 from datetime import datetime, timedelta
 
-import celery
-from core.context_managers import close_db_connection, logged_task
-from core.logic.error_reporting import email_if_fails
+from core.task_decorators import celus_task
 from django.utils import timezone
 
 from .models import Automatic, FetchIntention, RunResponse, Scheduler
@@ -14,10 +12,7 @@ logger = logging.getLogger(__name__)
 BUSY_TIMEOUT = 5.0  # in seconds
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def plan_schedulers_triggering():
     """This job should be run in cron mode with high frequency."""
     logger.info("Trying to unlock schedulers which are stuck.")
@@ -28,10 +23,7 @@ def plan_schedulers_triggering():
     logger.info("Schedulers triggering was planned")
 
 
-@celery.shared_task(bind=True, time_limit=Scheduler.JOB_TIME_LIMIT)
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task(bind=True, time_limit=Scheduler.JOB_TIME_LIMIT)
 def trigger_scheduler(self, url: str, finish: bool = False):
     """finish - tries to process entire scheduler queue"""
     logger.info("Running scheduler for url %s (finish=%s)", url, finish)
@@ -63,10 +55,7 @@ def trigger_scheduler(self, url: str, finish: bool = False):
         logger.info("Triggering scheduler with url %s terminated.", url)
 
 
-@celery.shared_task
-@close_db_connection
-@logged_task
-@email_if_fails
+@celus_task
 def update_automatic_harvesting():
     logger.info("Updating planning of automatic harvesting for last month")
     Automatic.update_for_last_month()
