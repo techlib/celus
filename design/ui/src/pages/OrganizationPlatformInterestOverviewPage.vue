@@ -6,17 +6,15 @@ cs:
 </i18n>
 
 <template>
-  <v-container fluid>
-    <v-row>
-      <v-col :cols="12">
-        <keep-alive>
-          <OrganizationPlatformInterestHeatmap>
-            <h2>{{ $t("heatmap") }}</h2>
-          </OrganizationPlatformInterestHeatmap>
-        </keep-alive>
-      </v-col>
-    </v-row>
-  </v-container>
+  <v-row>
+    <v-col :cols="12">
+      <keep-alive>
+        <OrganizationPlatformInterestHeatmap>
+          <h2>{{ $t("heatmap") }}</h2>
+        </OrganizationPlatformInterestHeatmap>
+      </keep-alive>
+    </v-col>
+  </v-row>
 </template>
 
 <script>

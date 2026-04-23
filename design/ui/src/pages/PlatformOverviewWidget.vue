@@ -1,23 +1,27 @@
 <template>
   <v-card>
     <v-card-text>
-      <v-btn-toggle
-        v-model="viewType"
-        class="float-sm-right"
-        density="compact"
-        variant="outlined"
-        divided
-      >
-        <v-btn value="interest" size="small">
-          <v-icon size="small" icon="fa fa-list"></v-icon>
-        </v-btn>
-        <v-btn value="chart" size="small">
-          <v-icon size="small" icon="fas fa-chart-bar"></v-icon>
-        </v-btn>
-        <v-btn value="cost" size="small">
-          <v-icon size="small" icon="fa fa-dollar-sign"></v-icon>
-        </v-btn>
-      </v-btn-toggle>
+      <v-row>
+        <v-col cols="12">
+          <v-btn-toggle
+            v-model="viewType"
+            class="float-sm-right"
+            density="compact"
+            variant="outlined"
+            divided
+          >
+            <v-btn value="interest" size="small">
+              <v-icon size="small" icon="fa fa-list"></v-icon>
+            </v-btn>
+            <v-btn value="chart" size="small">
+              <v-icon size="small" icon="fas fa-chart-bar"></v-icon>
+            </v-btn>
+            <v-btn value="cost" size="small">
+              <v-icon size="small" icon="fa fa-dollar-sign"></v-icon>
+            </v-btn>
+          </v-btn-toggle>
+        </v-col>
+      </v-row>
       <div v-if="viewType === 'chart'" class="pt-10" style="min-height: 70vh">
         <PlatformInterestChart :platforms="platforms">
           <v-btn :href="platformInterestURL + '&format=csv'" color="secondary">
@@ -27,14 +31,12 @@
         </PlatformInterestChart>
       </div>
       <div v-else-if="viewType === 'cost'">
-        <InterestGroupSelector></InterestGroupSelector>
         <PlatformCostList
           :loading="loading"
           :platforms="platforms"
         ></PlatformCostList>
       </div>
       <div v-else>
-        <InterestGroupSelector></InterestGroupSelector>
         <PlatformList
           :loading="loading"
           :platforms="platforms"
@@ -46,17 +48,16 @@
 </template>
 
 <script>
-import InterestGroupSelector from "@/components/selectors/InterestGroupSelector";
 import PlatformCostList from "@/components/PlatformCostList";
 import PlatformInterestChart from "@/components/PlatformInterestChart";
 import PlatformList from "@/components/PlatformList";
-import { mapActions, mapGetters, mapState } from "vuex";
-import { formatInteger } from "@/libs/numbers";
 import {
   createEmptyInterestRecord,
   createLoadingInterestRecord,
 } from "@/libs/interest";
+import { formatInteger } from "@/libs/numbers";
 import cancellation from "@/mixins/cancellation";
+import { mapActions, mapGetters, mapState } from "vuex";
 
 export default {
   name: "PlatformOverviewWidget",
@@ -64,13 +65,13 @@ export default {
   mixins: [cancellation],
 
   components: {
-    InterestGroupSelector,
     PlatformCostList,
     PlatformInterestChart,
     PlatformList,
   },
 
   props: {},
+  emits: ["loaded", "view-type"],
 
   data() {
     return {
@@ -256,6 +257,7 @@ export default {
           hide: this.viewType === "cost" ? true : false,
           route: this.$router.currentRoute.value.name,
         });
+        this.$emit("view-type", this.viewType);
       },
       immediate: true,
     },

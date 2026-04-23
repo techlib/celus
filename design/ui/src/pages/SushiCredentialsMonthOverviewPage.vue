@@ -1,7 +1,9 @@
 <template>
-  <SushiCredentialsMonthOverviewWidget
-    :organization-id="organizationId"
-  ></SushiCredentialsMonthOverviewWidget>
+  <v-container fluid>
+    <SushiCredentialsMonthOverviewWidget
+      :organization-id="organizationId"
+    ></SushiCredentialsMonthOverviewWidget>
+  </v-container>
 </template>
 
 <script>

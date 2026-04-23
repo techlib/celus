@@ -1,7 +1,7 @@
 <i18n lang="yaml" src="@/locales/common.yaml"></i18n>
 
 <template>
-  <v-container fluid>
+  <div>
     <v-row>
       <v-col>
         <v-select
@@ -26,13 +26,13 @@
         <ManagementCommand :command="command"></ManagementCommand>
       </v-col>
     </v-row>
-  </v-container>
+  </div>
 </template>
 
 <script>
-import { defineComponent } from "vue";
-import cancellation from "@/mixins/cancellation";
 import ManagementCommand from "@/components/admin/ManagementCommand.vue";
+import cancellation from "@/mixins/cancellation";
+import { defineComponent } from "vue";
 
 export default defineComponent({
   name: "ManagementCommandList",

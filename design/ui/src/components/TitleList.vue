@@ -6,7 +6,6 @@
 en:
   columns:
     interest: Interest
-  show_doi: Show DOI
   pub_type_filter: Publication type filter
   no_records: No matching titles were found
   platforms_tt: Title interest for platform "{platform}" is {interest}.
@@ -15,7 +14,6 @@ en:
 cs:
   columns:
     interest: Zájem
-  show_doi: Zobrazit DOI
   pub_type_filter: Filtr typu publikace
   no_records: Nebyly nalezeny žádné odpovídající tituly
   platforms_tt: Zájem o platformu "{platform}" je {interest}.
@@ -65,18 +63,6 @@ cs:
               color="primary"
               min-width="200px"
             ></TagSelector>
-          </v-sheet>
-        </v-col>
-        <v-col>
-          <v-sheet>
-            <v-switch
-              style="min-width: 115px"
-              v-model="showDOI"
-              hide-details="auto"
-              color="primary"
-              density="comfortable"
-              :label="$t('show_doi')"
-            ></v-switch>
           </v-sheet>
         </v-col>
         <v-spacer></v-spacer>
@@ -218,6 +204,13 @@ cs:
           show-class
         ></TagChip>
       </template>
+      <template #item.proprietary_ids="{ item }">
+        <ul>
+          <li v-for="pid in item.proprietary_ids" :key="pid">
+            {{ pid }}
+          </li>
+        </ul>
+      </template>
 
       <template #no-data v-if="!filtersApplied && !noDataText">
         <NoDataInTableWidget
@@ -241,7 +234,7 @@ import stateTracking from "@/mixins/stateTracking";
 import tags from "@/mixins/tags";
 import axios from "axios";
 import debounce from "lodash/debounce";
-import { mapActions, mapGetters } from "vuex";
+import { mapActions, mapGetters, mapState } from "vuex";
 import { formatInteger } from "../libs/numbers";
 import { iconForPubType, pubTypes, titleForPubType } from "../libs/pub-types";
 import ShortenText from "./ShortenText";
@@ -275,9 +268,7 @@ export default {
       search: "",
       totalTitleCount: 0,
       loading: false,
-      showDOI: false,
       selectedPubType: null,
-      searchString: "",
       cancelTokenSource: null,
       platforms: {},
       // table state
@@ -301,10 +292,6 @@ export default {
           type: String,
         },
         { name: "selectedTags", type: Object },
-        {
-          name: "showDOI",
-          type: Boolean,
-        },
         {
           name: "orderBy",
           type: Array,
@@ -341,6 +328,9 @@ export default {
     ...mapGetters("interest", {
       activeInterestGroups: "selectedGroupObjects",
     }),
+    ...mapState("interest", {
+      selectedColumns: (state) => state.selectedColumns,
+    }),
     searchDebounced: {
       get() {
         return this.search;
@@ -361,49 +351,55 @@ export default {
           // class: "auto-width",
           // cellClass: "auto-width",
         },
-        {
+      ];
+      if (this.selectedColumns.includes("pub_type")) {
+        base.push({
           title: this.$i18n.t("title_fields.type"),
           value: "pub_type",
           key: "pub_type",
-          // class: "auto-width",
-          // cellClass: "auto-width",
-        },
-        {
+          align: "center",
+        });
+      }
+      if (this.selectedColumns.includes("isbn")) {
+        base.push({
           title: this.$i18n.t("title_fields.isbn"),
           value: "isbn",
           key: "isbn",
-          // class: "auto-width",
-          // cellClass: "auto-width",
-        },
-        {
+        });
+      }
+      if (this.selectedColumns.includes("issn")) {
+        base.push({
           title: this.$i18n.t("title_fields.issn"),
           value: "issn",
           key: "issn",
-          // class: "auto-width",
-          // cellClass: "auto-width",
-        },
-        {
+        });
+      }
+      if (this.selectedColumns.includes("eissn")) {
+        base.push({
           title: this.$i18n.t("title_fields.eissn"),
           value: "eissn",
           key: "eissn",
-          // class: "auto-width",
-          // cellClass: "auto-width",
-        },
-        {
+        });
+      }
+      if (this.selectedColumns.includes("issn_l")) {
+        base.push({
           title: this.$i18n.t("title_fields.issn_l"),
           value: "issn_l",
           key: "issn_l",
-          // class: "auto-width",
-          // cellClass: "auto-width",
-        },
-      ];
-      if (this.showDOI) {
+        });
+      }
+      if (this.selectedColumns.includes("doi")) {
         base.push({
           title: this.$i18n.t("title_fields.doi"),
           value: "doi",
           key: "doi",
-          // class: "auto-width",
-          // cellClass: "auto-width",
+        });
+      }
+      if (this.selectedColumns.includes("proprietary_ids")) {
+        base.push({
+          title: this.$i18n.t("title_fields.proprietary_ids"),
+          value: "proprietary_ids",
+          key: "proprietary_ids",
         });
       }
       if (this.titlesOnMultiplePlatforms) {
@@ -445,6 +441,8 @@ export default {
             order: "reverse",
           });
         }
+      }
+      if (this.selectedColumns.includes("tags")) {
         base.push({
           title: this.$t("labels.tags"),
           value: "tags",
@@ -649,6 +647,10 @@ span.coma {
 div.ddd {
   vertical-align: top;
   //height: 100%;
+}
+
+li {
+  list-style-type: none;
 }
 
 div.ttt {

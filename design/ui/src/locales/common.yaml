@@ -78,6 +78,7 @@ en:
     end_date: End date
     error_code: Error code
     id: ID
+    identifiers: Identifiers
     info: Info
     isbn: ISBN
     issn: ISSN
@@ -266,7 +267,9 @@ en:
     database: Interest in databases
     other: Other interest types
     denial: Denied interest
-  interest_types: Types of interest to show
+  interest_types: Interest types to show
+  additional_columns: Additional columns to show
+
   actions:
     add_tag: Add tag
     apply: Apply
@@ -537,6 +540,7 @@ cs:
     primary_dimensions: Řádky
     processed: Importováno
     processing_success: Úspěšné zpracování
+    identifiers: Identifikátory
     proprietary_ids: Interní ID
     proprietary_ids_tt: Interní identifikátory titulu u jednotlivých platformem/vydavatelů
     publication_date: Datum vydání
@@ -702,6 +706,7 @@ cs:
     other: Další typy zájmu
     denial: Odepřený zájem
   interest_types: Zobrazené typy zájmu
+  additional_columns: Zobrazené další sloupce
   actions:
     add_tag: Přidat štítek
     apply: Aplikovat

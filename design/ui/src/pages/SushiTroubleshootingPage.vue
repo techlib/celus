@@ -45,8 +45,12 @@ cs:
 </i18n>
 
 <template>
-  <div class="pa-3">
-    <h2>{{ $t("sushi_troubleshooting") }}</h2>
+  <v-container fluid>
+    <v-row>
+      <v-col class="pb-0" cols="auto">
+        <h2>{{ $t("sushi_troubleshooting") }}</h2>
+      </v-col>
+    </v-row>
     <section class="py-6">
       <h3 class="mb-4">{{ $t("ip_authentication") }}</h3>
       <p>{{ $t("ip_authentication_description") }}</p>
@@ -85,7 +89,7 @@ cs:
         </template>
       </v-data-table>
     </section>
-  </div>
+  </v-container>
 </template>
 
 <script>

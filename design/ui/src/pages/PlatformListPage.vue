@@ -60,12 +60,18 @@ cs:
         ></AnnotationsWidget>
       </v-col>
     </v-row>
+    <v-row v-show="viewId === 0 && viewType !== 'chart'">
+      <v-col>
+        <InterestGroupSelector></InterestGroupSelector>
+      </v-col>
+    </v-row>
     <v-row>
       <v-col>
         <PlatformOverviewWidget
           ref="overviewWidget"
           v-show="viewId === 0"
           @loaded="overviewLoaded"
+          @view-type="viewType = $event"
         ></PlatformOverviewWidget>
         <v-card v-show="viewId > 0" class="full_screen">
           <v-card-text class="full_screen">
@@ -83,14 +89,15 @@ cs:
 </template>
 
 <script>
-import { mapActions, mapGetters, mapState } from "vuex";
-import AnnotationsWidget from "@/components/AnnotationsWidget";
 import AddAnnotationButton from "@/components/AddAnnotationButton";
+import AnnotationsWidget from "@/components/AnnotationsWidget";
 import ManualUploadButton from "@/components/ManualUploadButton";
+import FlexiTableOutput from "@/components/reporting/FlexiTableOutput";
+import InterestGroupSelector from "@/components/selectors/InterestGroupSelector";
+import { FlexiReport } from "@/libs/flexi-reports";
 import cancellation from "@/mixins/cancellation";
 import PlatformOverviewWidget from "@/pages/PlatformOverviewWidget";
-import { FlexiReport } from "@/libs/flexi-reports";
-import FlexiTableOutput from "@/components/reporting/FlexiTableOutput";
+import { mapActions, mapGetters, mapState } from "vuex";
 
 export default {
   name: "PlatformListPage",
@@ -103,6 +110,7 @@ export default {
     ManualUploadButton,
     AnnotationsWidget,
     AddAnnotationButton,
+    InterestGroupSelector,
   },
 
   data() {
@@ -110,6 +118,7 @@ export default {
       loading: false,
       reports: [],
       viewId: 0,
+      viewType: "",
     };
   },
 

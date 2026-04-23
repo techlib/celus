@@ -30,7 +30,7 @@ cs:
 
 <template>
   <!-- <IntroPage v-if="loggedIn && showIntro"></IntroPage> -->
-  <v-container fluid v-if="organizationId" class="pa-0 pa-sm-2">
+  <v-container fluid v-if="organizationId">
     <!-- <v-row>
       <v-col>
         <h1 v-text="$t('pages.dashboard')"></h1>

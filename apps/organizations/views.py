@@ -579,6 +579,9 @@ For more info see Django admin: {
                 title_where_parts.append(
                     "("
                     + " OR ".join(f"t.{attr} ILIKE %(q{i:03})s" for attr in full_text_attrs)
+                    + " OR EXISTS ("
+                    + "SELECT 1 FROM unnest(t.proprietary_ids) pid "
+                    + f"WHERE pid ILIKE %(q{i:03})s)"
                     + ")"
                 )
                 where_params[f"q{i:03}"] = f"%{p}%"
@@ -606,16 +609,16 @@ For more info see Django admin: {
         title_where_sql = ""
         if title_where_parts:
             title_where_sql = "WHERE " + " AND ".join(title_where_parts)
-
+        # fix items_count calculation in pagination in overlap analysis
         query = f"""
-        SELECT target_id, total_interest, platform_count, platform_interest, _count,
+        SELECT target_id, total_interest, platform_count, platform_interest,
+               COUNT(*) OVER () AS _count,
                t.name, t.pub_type, t.isbn, t.issn, t.eissn, t.issn_l, t.doi, t.proprietary_ids
         FROM(
             SELECT target_id,
                    COALESCE(SUM(X."value"), 0)               AS "total_interest",
                    COUNT(DISTINCT X."platform_id")           AS "platform_count",
-                   json_object_agg(X."platform_id", X.value) AS platform_interest,
-                   COUNT(*) OVER ()                          AS "_count"
+                   json_object_agg(X."platform_id", X.value) AS platform_interest
             FROM (
                 SELECT target_id, platform_id, SUM(value) as value
                     FROM logs_accesslog {where_sql}

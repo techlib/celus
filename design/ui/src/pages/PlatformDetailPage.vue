@@ -264,7 +264,10 @@ cs:
         </v-window-item>
         <v-window-item value="titles">
           <section v-if="platform && platform.title_count">
-            <InterestGroupSelector class="px-4"></InterestGroupSelector>
+            <InterestGroupSelector
+              class="px-4"
+              optional-columns
+            ></InterestGroupSelector>
             <TitleList
               class="px-4"
               :url="titleListURL"

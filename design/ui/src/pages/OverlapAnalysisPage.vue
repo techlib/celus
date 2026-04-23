@@ -9,9 +9,16 @@ cs:
 </i18n>
 
 <template>
-  <div>
+  <v-container fluid>
     <section v-if="selectedOrganizationId">
-      <h3 class="pt-3">{{ $t("multiplatform_titles") }}</h3>
+      <v-row>
+        <v-col class="pb-0" cols="auto">
+          <h2>{{ $t("multiplatform_titles") }}</h2>
+        </v-col>
+      </v-row>
+      <v-row>
+        <AdditionalColumnsSelector></AdditionalColumnsSelector>
+      </v-row>
       <TitleList
         :url="titleListURL"
         titles-on-multiple-platforms
@@ -19,17 +26,19 @@ cs:
         :no-data-text="$t('no_overlap_titles')"
       ></TitleList>
     </section>
-  </div>
+  </v-container>
 </template>
 
 <script>
-import { mapActions, mapGetters, mapState } from "vuex";
 import TitleList from "@/components/TitleList";
+import AdditionalColumnsSelector from "@/components/selectors/AdditionalColumnsSelector.vue";
+import { mapActions, mapGetters, mapState } from "vuex";
 
 export default {
   name: "OverlapAnalysisPage",
   components: {
     TitleList,
+    AdditionalColumnsSelector,
   },
   props: {},
   data() {

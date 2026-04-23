@@ -1,11 +1,9 @@
 <template>
-  <v-container fluid>
-    <v-row>
-      <v-col>
-        <StoredReportsTable></StoredReportsTable>
-      </v-col>
-    </v-row>
-  </v-container>
+  <v-row>
+    <v-col>
+      <StoredReportsTable></StoredReportsTable>
+    </v-col>
+  </v-row>
 </template>
 
 <script>

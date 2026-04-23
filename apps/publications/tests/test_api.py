@@ -1802,6 +1802,27 @@ class TestPlatformTitleAPI:
         else:
             assert len(data) == 0, f'nothing should match "{q}"'
 
+    def test_platform_title_list_filtering_with_proprietary_ids(
+        self, master_user_client, platform, organizations
+    ):
+        """
+        Tests that looking for a title by proprietary ID works through the main search query.
+        """
+        title = Title.objects.create(name="Foo Bar", proprietary_ids=["EBSCOhost:KBID:50974"])
+        org = organizations["master"]
+        OrganizationPlatform.objects.create(organization=org, platform=platform)
+        PlatformTitle.objects.create(
+            platform=platform, title=title, organization=org, date="2020-01-01"
+        )
+
+        resp = master_user_client.get(
+            reverse("platform-title-list", args=[org.pk, platform.pk]), {"q": "50974"}
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data) == 1
+        assert data[0]["pk"] == title.pk
+
 
 @pytest.mark.django_db
 class TestTitlesOnMultiplePlatforms:
@@ -1829,11 +1850,33 @@ class TestTitlesOnMultiplePlatforms:
             default_value="Free",  # what is not Controlled will be mapped to Free
             mapping={"Controlled": ["Controlled"]},
         )
-        t1 = TitleFactory(pub_type="J", name="foo", issn="1234-5678", doi="", isbn="", eissn="")
-        t2 = TitleFactory(pub_type="J", name="bar", eissn="2345-6789", doi="", isbn="", issn="")
+        t1 = TitleFactory(
+            pub_type="J",
+            name="foo",
+            issn="1234-5678",
+            doi="",
+            isbn="",
+            eissn="",
+            proprietary_ids=[],
+        )
+        t2 = TitleFactory(
+            pub_type="J",
+            name="bar",
+            eissn="2345-6789",
+            doi="",
+            isbn="",
+            issn="",
+            proprietary_ids=["EBSCOhost:KBID:773477"],
+        )
         t3 = TitleFactory(pub_type="J", name="foobar", issn="1234-9876", doi="", isbn="", eissn="")
         t4 = TitleFactory(
-            pub_type="B", name="bazooka", doi="10.1007/9876.5432", isbn="", eissn="", issn=""
+            pub_type="B",
+            name="bazooka",
+            doi="10.1007/9876.5432",
+            isbn="",
+            eissn="",
+            issn="",
+            proprietary_ids=[],
         )
         p1, p2 = PlatformFactory.create_batch(2)
         ib1 = ImportBatchFactory(report_type=tr, organization=org, platform=p1)
@@ -2062,6 +2105,7 @@ class TestTitlesOnMultiplePlatforms:
         assert {rec["pk"] for rec in data} == {
             getattr(overlaping_data[title], "pk", None) for title in result
         }
+        assert resp.json()["count"] == len(result)
 
     @pytest.mark.parametrize(
         ["tags", "result"],
@@ -2087,6 +2131,7 @@ class TestTitlesOnMultiplePlatforms:
         assert {rec["pk"] for rec in data} == {
             getattr(overlaping_data[title], "pk", None) for title in result
         }
+        assert resp.json()["count"] == len(result)
 
     @pytest.mark.parametrize(
         ["q", "result"],
@@ -2100,6 +2145,7 @@ class TestTitlesOnMultiplePlatforms:
             ("234", ["t1", "t2"]),  # issn and eissn
             ("9876", ["t4"]),  # isbn
             ("1007", ["t4"]),  # doi
+            ("773477", ["t2"]),  # proprietary_ids
             ("foo 1234", ["t1"]),  # name + issn
         ],
     )
@@ -2117,6 +2163,7 @@ class TestTitlesOnMultiplePlatforms:
         assert {rec["pk"] for rec in data} == {
             getattr(overlaping_data[title], "pk", None) for title in result
         }
+        assert resp.json()["count"] == len(result)
 
     @pytest.mark.parametrize(
         ["pub_type", "q", "result"], [("B", "oo", ["t4"]), ("J", "oo", ["t1"])]
@@ -2132,6 +2179,7 @@ class TestTitlesOnMultiplePlatforms:
         names = {overlaping_data[t].name for t in result}
         data = resp.json()["results"]
         assert {e["name"] for e in data} == names
+        assert resp.json()["count"] == len(result)
 
     @pytest.mark.parametrize(
         "params,expected_status",

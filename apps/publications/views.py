@@ -598,6 +598,7 @@ class BaseTitleViewSet(ReadOnlyModelViewSet):
                 | Q(eissn__ilike=p)
                 | Q(issn__ilike=p)
                 | Q(doi__ilike=p)
+                | Q(proprietary_ids__icontains=p)
                 for p in q.split()
             ]
         pub_type_arg = self.request.query_params.get("pub_type")

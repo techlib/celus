@@ -3,19 +3,19 @@
 <i18n lang="yaml" src="@/locales/common.yaml"></i18n>
 
 <template>
-  <div>
+  <v-container fluid>
     <section v-if="selectedOrganizationId">
       <h2 class="pt-3 pl-3">{{ $t("titles") }}</h2>
-      <InterestGroupSelector></InterestGroupSelector>
+      <InterestGroupSelector optional-columns></InterestGroupSelector>
       <TitleList :url="titleListURL"></TitleList>
     </section>
-  </div>
+  </v-container>
 </template>
 
 <script>
-import { mapActions, mapGetters, mapState } from "vuex";
 import TitleList from "@/components/TitleList";
 import InterestGroupSelector from "@/components/selectors/InterestGroupSelector";
+import { mapActions, mapGetters, mapState } from "vuex";
 
 export default {
   name: "AllTitlesListPage",

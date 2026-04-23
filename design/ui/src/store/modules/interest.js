@@ -6,6 +6,7 @@ export default {
   state: {
     interestGroups: [],
     selectedGroups: [],
+    selectedColumns: ["pub_type", "isbn", "issn", "eissn", "issn_l", "tags"],
     totalInterestData: null,
     interestReportType: null,
   },
@@ -36,6 +37,9 @@ export default {
     },
     changeSelectedGroups({ commit }, groups) {
       commit("setSelectedGroups", { groups: groups });
+    },
+    changeSelectedColumns({ commit }, columns) {
+      commit("setSelectedColumns", { columns });
     },
 
     async fetchInterestReportType({ commit }, component) {
@@ -71,6 +75,9 @@ export default {
     },
     setSelectedGroups(state, { groups }) {
       state.selectedGroups = groups;
+    },
+    setSelectedColumns(state, { columns }) {
+      state.selectedColumns = columns;
     },
     setTotalInterestData(state, data) {
       state.totalInterestData = data;
