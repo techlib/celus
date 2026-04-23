@@ -79,7 +79,7 @@ export default {
         { privileged: true },
       );
       commit("setAuthenticated", true);
-      dispatch("setShowLoginDialog", false);
+      dispatch("setShowLoginDialog", { show: false });
       dispatch("finishAuthentication");
     },
     async resetPassword({ commit, dispatch }, { email }) {

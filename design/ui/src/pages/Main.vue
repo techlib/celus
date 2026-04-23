@@ -12,7 +12,9 @@
       (!user.is_superuser || otpRequired)
     "
   ></EmailNotVerified>
-  <StandardLayout v-else-if="bootUpFinished"></StandardLayout>
+  <StandardLayout
+    v-else-if="bootUpFinished && !showLoginDialog"
+  ></StandardLayout>
   <div v-else>
     <v-app>
       <BootUpWidget></BootUpWidget>

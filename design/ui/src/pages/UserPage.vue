@@ -481,12 +481,12 @@ cs:
 </template>
 
 <script>
-import { mapActions, mapGetters, mapState } from "vuex";
+import AccountCreateModifyWidget from "@/components/account/AccountCreateModifyWidget.vue";
+import PasswordChangeDialog from "@/components/account/PasswordChangeDialog";
 import CheckMark from "@/components/util/CheckMark";
 import axios from "axios";
-import PasswordChangeDialog from "@/components/account/PasswordChangeDialog";
-import AccountCreateModifyWidget from "@/components/account/AccountCreateModifyWidget.vue";
 import md5 from "md5";
+import { mapActions, mapGetters, mapState } from "vuex";
 
 export default {
   name: "UserPage",
@@ -570,7 +570,9 @@ export default {
       },
     },
     organizationList() {
-      let organizations = Object.values(this.organizations).filter(
+      // this.organizations is null if organizations are not loaded
+      // so we need to use an empty object as a fallback
+      let organizations = Object.values(this.organizations || {}).filter(
         (item) => item.is_member,
       );
       // Insert fake organization representing the entire consortium

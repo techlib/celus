@@ -277,7 +277,6 @@ cs:
         </v-row>
       </v-container>
     </v-footer>
-    <LoginDialog></LoginDialog>
     <CreateOrganizationDialog
       v-if="showCreateOrganizationDialog"
     ></CreateOrganizationDialog>
@@ -287,7 +286,6 @@ cs:
 <script>
 import SelectedDateRangeWidget from "@/components/SelectedDateRangeWidget";
 import CreateOrganizationDialog from "@/components/account/CreateOrganizationDialog";
-import LoginDialog from "@/components/account/LoginDialog";
 import OrganizationSelector from "@/components/selectors/OrganizationSelector";
 import axios from "axios";
 import md5 from "md5";
@@ -301,7 +299,6 @@ export default {
   name: "Dashboard",
   components: {
     CreateOrganizationDialog,
-    LoginDialog,
     SelectedDateRangeWidget,
     OrganizationSelector,
     SidePanel,

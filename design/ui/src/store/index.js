@@ -582,8 +582,7 @@ export default createStore({
     cleanUserData({ commit, dispatch }) {
       commit("setUserData", null);
       commit("setAuthenticated", false);
-      //commit('setSelectedOrganizationId', null)
-      commit("setOrganizations", null);
+      commit("setOrganizations", null); // use null to indicate that organizations are not loaded
       dispatch("stopEventWorker");
     },
     async dismissLastRelease({ state, commit }, markSeen) {
