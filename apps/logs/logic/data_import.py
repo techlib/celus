@@ -195,17 +195,26 @@ def import_counter_records(
         csv_data = StringIO()
         writer = csv.writer(csv_data)
         target_ids = set()
+        zero_usage_count = 0
+        record_count = 0
         for i, (key, value) in enumerate(ib_id_to_key_to_value[ib.pk].items()):
             rec = dict(zip(ib_id_to_key_structure, key, strict=True))
             rec["value"] = value
-            if rec["target_id"]:
-                target_ids.add(rec["target_id"])
             if i == 0:
                 # write the CSV header
                 writer.writerow(sorted(rec.keys()))
+            if not value:
+                # don't import logs with zero usage
+                zero_usage_count += 1
+                continue
+            if rec["target_id"]:
+                target_ids.add(rec["target_id"])
             writer.writerow([v for k, v in sorted(rec.items())])
             stats["new logs"] += 1
-        ib.record_count = stats["new logs"]
+            record_count += 1
+        if zero_usage_count > 0:
+            logger.warning("Skipped %d zero usage logs for ib %s", zero_usage_count, ib.pk)
+        ib.record_count = record_count
         ib.save(update_fields=["record_count"])
         ingest_import_batch_data(ib, csv_data)
         # and insert the PlatformTitle links

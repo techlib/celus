@@ -67,7 +67,7 @@ class TestAttemptImport:
 
         if hash_matches:
             assert fetch_attempt.status == AttemptStatus.SUCCESS
-            assert fetch_attempt.import_batch.accesslog_set.count() == 5
+            assert fetch_attempt.import_batch.accesslog_set.count() == 3
             assert not mail_mock.called, "email to admin was not sent"
         else:
             assert fetch_attempt.status == AttemptStatus.IMPORT_FAILED

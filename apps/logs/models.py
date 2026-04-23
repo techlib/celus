@@ -190,7 +190,11 @@ class ReportType(models.Model):
 
     @cached_property
     def explicit_dimensions(self) -> typing.List[str]:
-        return [f"dim{i + 1}" for i, _dim in enumerate(self.dimensions_sorted)]
+        return list(self.explicit_dimensions_dict.keys())
+
+    @cached_property
+    def explicit_dimensions_dict(self) -> typing.Dict[str, "Dimension"]:
+        return {f"dim{i + 1}": dim for i, dim in enumerate(self.dimensions_sorted)}
 
     def validate_unique(self, exclude=None):
         super().validate_unique(exclude=exclude)

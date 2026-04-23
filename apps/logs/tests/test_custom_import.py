@@ -6,6 +6,7 @@ from core.tests.conftest import *  # noqa
 from django.core.files.base import ContentFile
 from django.urls import reverse
 from freezegun import freeze_time
+from publications.models import Title
 
 from logs.exceptions import OrganizationNotAllowedToImportRawData
 from logs.fake_data import ManualDataUploadFactory, ManualDataUploadFullFactory
@@ -375,10 +376,14 @@ class TestCustomImport:
         if passed:
             import_custom_data(mdu, users["su"])
             assert mdu.import_batches.count() == 1
+            assert Title.objects.count() == 6, "6 new titles created"
+            assert AccessLog.objects.count() == 5, "5 new access logs one with zero usage"
         else:
             with pytest.raises(OrganizationNotAllowedToImportRawData):
                 import_custom_data(mdu, users["su"])
             assert mdu.import_batches.count() == 0
+            assert Title.objects.count() == 0
+            assert AccessLog.objects.count() == 0
 
     @pytest.mark.parametrize(["content_prefix"], [[""], ["\ufeff"]])
     def test_mdu_data_to_records(

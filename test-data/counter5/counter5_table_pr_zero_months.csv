@@ -1,0 +1,35 @@
+Report_Name,Platform Master Report,,,,,,,
+Report_ID,PR,,,,,,,
+Release,5,,,,,,,
+Institution_Name,My uni,,,,,,,
+Institution_ID,,,,,,,,
+Metric_Types,,,,,,,,
+Report_Filters,Data_Type=Journal|Book|Platform; Access_Method=Regular|TDM,,,,,,,
+Report_Attributes,Attributes_To_Show=Access_Method|Data_Type,,,,,,,
+Exceptions,,,,,,,,
+Reporting_Period,Begin_Date=2020-01-01; End_Date=2020-12-31,,,,,,,
+Created,2020-01-15T09:33:21Z,,,,,,,
+Created_By,My Services,,,,,,,
+,,,,,,,,
+Platform,Data_Type,Access_Method,Metric_Type,Reporting_Period_Total,Jan-2020,Feb-2020,Mar-2020,Apr-2020
+Platform 1,Book,Regular,Total_Item_Investigations,517,271,189,0,57
+Platform 1,Book,Regular,Total_Item_Requests,460,271,189,0,0
+Platform 1,Book,Regular,Unique_Item_Investigations,316,166,150,0,0
+Platform 1,Book,Regular,Unique_Item_Requests,316,166,150,0,0
+Platform 1,Book,Regular,Unique_Title_Investigations,208,106,102,0,0
+Platform 1,Book,Regular,Unique_Title_Requests,208,106,102,0,0
+Platform 1,Journal,Regular,Total_Item_Investigations,14157,7476,6681,0,0
+Platform 1,Journal,Regular,Total_Item_Requests,14157,7476,6681,0,0
+Platform 1,Journal,Regular,Unique_Item_Investigations,10425,5591,4834,0,0
+Platform 1,Journal,Regular,Unique_Item_Requests,10425,5591,4834,0,0
+Platform 2,Book,Regular,Total_Item_Investigations,10209,4842,5367,0,0
+Platform 2,Book,Regular,Total_Item_Requests,3622,1571,2051,0,0
+Platform 2,Book,Regular,Unique_Item_Investigations,8438,3960,4478,0,0
+Platform 2,Book,Regular,Unique_Item_Requests,2806,1168,1638,0,0
+Platform 2,Book,Regular,Unique_Title_Investigations,5115,2607,2508,0,0
+Platform 2,Book,Regular,Unique_Title_Requests,986,525,461,0,0
+Platform 2,Journal,Regular,Total_Item_Investigations,201338,102413,98922,0,3
+Platform 2,Journal,Regular,Total_Item_Requests,188418,95830,92588,0,0
+Platform 2,Journal,Regular,Unique_Item_Investigations,132519,67670,64849,0,0
+Platform 2,Journal,Regular,Unique_Item_Requests,124858,63856,61002,0,0
+Platform 2,Platform,Regular,Searches_Platform,25208,11572,13636,0,0

@@ -1634,6 +1634,16 @@ class TestMduHeatmapDataView:
         ]
         crs = counter_records(data, metric="Hits", platform="Platform1")
         import_batches, _ = import_counter_records(report_type, organization, platform, crs)
+        # add an empty import batch to test that the heatmap data is correct
+        import_batches.append(
+            ImportBatchFactory.create(
+                date="2021-03-01",
+                report_type=report_type,
+                platform=platform,
+                organization=organization,
+                record_count=0,
+            )
+        )
 
         mdu = ManualDataUploadFactory.create(
             import_batches=import_batches,
@@ -1647,7 +1657,7 @@ class TestMduHeatmapDataView:
 
         monthly_data = sorted(data["monthly_data"], key=lambda x: (x["year"], x["month"]))
         months_with_data = [item for item in monthly_data if item["total_value"] is not None]
-        assert len(months_with_data) == 2
+        assert len(months_with_data) == 3
         assert months_with_data[0] == {
             "year": 2021,
             "month": 1,
@@ -1661,6 +1671,13 @@ class TestMduHeatmapDataView:
             "total_value": 300,
             "record_count": 1,
             "metric_count": 1,
+        }
+        assert months_with_data[2] == {
+            "year": 2021,
+            "month": 3,
+            "total_value": 0,
+            "record_count": 0,
+            "metric_count": 0,
         }
         assert data["metrics"] == ["Hits"]
         assert len(data["dimensions"]) == 1

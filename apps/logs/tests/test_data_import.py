@@ -34,6 +34,20 @@ from logs.models import (
     ReportMaterializationSpec,
     ReportType,
 )
+from test_scenarios.counter_data import (  # noqa
+    counter_report_types,
+    dimensions,
+    dr,
+    dr51,
+    ir,
+    ir51,
+    ir51_m1,
+    ir_m1,
+    pr,
+    pr51,
+    tr,
+    tr51,
+)
 
 from ..cubes import AccessLogCube, ch_backend
 from ..exceptions import DataAlreadyPresent
@@ -340,8 +354,8 @@ class TestCounter4Import:
         organization = organizations[0]
         assert AccessLog.objects.count() == 0
         _ibs, stats = import_counter_records(rt, organization, platform, (e for e in records))
-        assert AccessLog.objects.count() == 60
-        assert stats["new logs"] == 60
+        assert AccessLog.objects.count() == 13  # zero usage skipped
+        assert stats["new logs"] == 13
         values = [
             al["value"]
             for al in AccessLog.objects.filter(
@@ -350,8 +364,8 @@ class TestCounter4Import:
             .order_by("date")
             .values()
         ]
-        assert len(values) == 12
-        assert values == [1, 10, 2, 3, 5, 0, 0, 0, 0, 0, 0, 0]
+        assert len(values) == 5
+        assert values == [1, 10, 2, 3, 5]
 
     def test_c4_import_title_types_ids_and_platform(self, organizations, report_type_nd, platform):
         expected = [
@@ -501,18 +515,62 @@ class TestCounter5Import:
                 assert False, "expected item was not found"
 
     @pytest.mark.parametrize(
-        ["filename", "count"],
+        ["filename", "counter_report_type", "count", "imported_count"],
         [
-            ("counter5_table_dr.csv", 121),
-            ("counter5_table_dr.tsv", 121),
-            ("counter5_table_ir_m1.csv", 22788),
-            ("counter5_table_pr.csv", 252),
+            ("counter5_table_dr.csv", "dr", 121, 89),
+            ("counter5_table_dr.tsv", "dr", 121, 89),
+            ("counter5_table_ir_m1.csv", "ir_m1", 22788, 2330),
+            ("counter5_table_pr.csv", "pr", 252, 252),
+            ("counter5_ir_sample.tsv", "ir", 48, 24),
         ],
     )
-    def test_c5_table_record_count(self, filename, count, platform):
+    def test_c5_table_record_count(
+        self,
+        filename,
+        counter_report_type,
+        count,
+        imported_count,
+        platform,
+        organization_random,
+        counter_report_types,
+    ):
         path = Path(__file__).parent / "data/counter5" / filename
+        logs_before = AccessLog.objects.count()
         records = get_records(path, platform)
         assert count == len(records)
+        ibs, _stats = import_counter_records(
+            counter_report_types[counter_report_type].report_type,
+            organization_random,
+            platform,
+            records,
+        )
+        assert (AccessLog.objects.count() - logs_before) == imported_count
+        assert sum(ib.record_count for ib in ibs) == imported_count
+
+    def test_c5_table_record_count_with_zero_data(
+        self, platform, organization_random, counter_report_types
+    ):
+        """
+        Test that when there is a month of data with only zeros, an empty import batch is created,
+        but no accesslogs for that month.
+        """
+        rt = counter_report_types["pr"].report_type
+        path = Path(__file__).parent / "data/counter5/counter5_table_pr_zero_months.csv"
+        records = get_records(path, platform)
+        import_counter_records(rt, organization_random, platform, records)
+        expected_record_counts = {
+            "2020-01-01": 21,
+            "2020-02-01": 21,
+            "2020-03-01": 0,
+            "2020-04-01": 2,
+        }
+        assert AccessLog.objects.count() == sum(expected_record_counts.values())
+        assert ImportBatch.objects.count() == len(expected_record_counts)
+        for date, record_count in expected_record_counts.items():
+            assert ImportBatch.objects.get(date=date).record_count == record_count, (
+                f"{date} should have {record_count} records"
+            )
+            assert AccessLog.objects.filter(import_batch__date=date).count() == record_count
 
     def test_c5_tr_nature_merging(self, organization_random, platform):
         rt = ReportTypeFactory(

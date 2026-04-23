@@ -103,7 +103,6 @@ from logs.models import (
     Metric,
     ReportInterestMetric,
     ReportType,
-    ReportTypeToDimension,
 )
 from logs.serializers import (
     AccessLogSerializer,
@@ -412,6 +411,7 @@ class MduAccessLogViewMixin:
             query_params["organization_id__in"] = set(
                 mdu.import_batches.values_list("organization_id", flat=True)
             )
+        self.mdu = mdu
         return AccessLog.objects.filter(**query_params)
 
 
@@ -1854,8 +1854,6 @@ class InterestComputationDescriptionView(APIView):
 
 class MduHeatmapDataView(MduAccessLogViewMixin, AccessLogListViewBase):
     def list(self, request, *args, **kwargs):
-        mdu_id = self.kwargs["mdu_id"]
-        mdu = get_object_or_404(ManualDataUpload.objects.select_related("report_type"), pk=mdu_id)
         queryset = self.get_base_queryset()
 
         monthly_data = (
@@ -1868,6 +1866,9 @@ class MduHeatmapDataView(MduAccessLogViewMixin, AccessLogListViewBase):
             )
             .order_by("year", "month")
         )
+        # there may be no accesslogs, but there may be an empty import batch
+        # we need to use the ib data to distinguish between missing and empty data
+        date_to_ib = {(ib.date.year, ib.date.month): ib for ib in self.mdu.import_batches.all()}
 
         monthly_data_list = list(monthly_data)
 
@@ -1879,15 +1880,16 @@ class MduHeatmapDataView(MduAccessLogViewMixin, AccessLogListViewBase):
         for year in all_years:
             for month in range(1, 13):
                 key = f"{year}-{month}"
+                ib = date_to_ib.get((year, month), None)
                 complete_monthly_data.append(
                     data_map.get(
                         key,
                         {
                             "year": year,
                             "month": month,
-                            "total_value": None,
-                            "metric_count": None,
-                            "record_count": None,
+                            "total_value": ib.record_count if ib else None,
+                            "metric_count": 0 if ib else None,
+                            "record_count": 0 if ib else None,
                         },
                     )
                 )
@@ -1898,20 +1900,16 @@ class MduHeatmapDataView(MduAccessLogViewMixin, AccessLogListViewBase):
             .order_by("metric__short_name")
         )
 
-        # map e.g. "dim1" to Dimension object
-        pos_to_dim = {
-            f"dim{e.position + 1}": e.dimension.short_name
-            for e in ReportTypeToDimension.objects.filter(
-                report_type=mdu.report_type
-            ).select_related("dimension")
-        }
-
         # annotate Max of DimensionTexts if dimX=None for all records, Max will be None
-        ann = {f"{pos}_max": Max(pos) for pos in pos_to_dim.keys()}
+        ann = {f"{pos}_max": Max(pos) for pos in self.mdu.report_type.explicit_dimensions}
         dim_max = queryset.aggregate(**ann)
         present_pos = {an_name[:-4] for an_name, an_max in dim_max.items() if an_max}
         # filter the dimensions
-        dimensions_with_data = [dim for pos, dim in pos_to_dim.items() if pos in present_pos]
+        dimensions_with_data = [
+            dim.short_name
+            for pos, dim in self.mdu.report_type.explicit_dimensions_dict.items()
+            if pos in present_pos
+        ]
 
         return Response(
             {
