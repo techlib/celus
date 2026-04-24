@@ -42,7 +42,7 @@ dependencies = [
     "hcube==1.1.0",
     "isbnlib>=3.10.3,<4",
     "lz4~=4.4.4",
-    "mrml~=0.2.0",
+    "mrml~=0.2.3",
     "numpy~=2.3.4",
     "openpyxl~=3.1.2",
     "pandas>=2.3.0,<3",
