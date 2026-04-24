@@ -30,6 +30,12 @@ repos:
         language: system
         types: [python]
 
+      - id: no-top-level-pandas
+        name: Disallow top-level pandas imports (non-tests)
+        entry: uv run tools/precommit/no_top_level.py pandas
+        language: system
+        types: [python]
+
       - id: pytestnow
         name: Check that no tests marked with 'now' exist
         entry: "@pytest.mark.now"
