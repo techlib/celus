@@ -1,9 +1,6 @@
-import logging
 from contextlib import contextmanager
 
 from django.core.cache import cache
-
-logger = logging.getLogger(__name__)
 
 
 @contextmanager

@@ -1,8 +1,10 @@
+# make annotations work as if they were strings
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
 
-import pandas as pd
 from core.logic.dates import months_in_range
 from logs.logic.reporting.filters import (
     DateDimensionFilter,
@@ -22,6 +24,9 @@ from reporting.logic.parsing import (
     ReportSerializer,
     parse_formula,
 )
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 
 class ReportingContext:
@@ -447,7 +452,9 @@ class ReportDataSource:
         except Metric.DoesNotExist:
             return None
 
-    def slicer_result_to_df(self, result: [dict]) -> pd.DataFrame:
+    def slicer_result_to_df(self, result: List[dict]) -> pd.DataFrame:
+        import pandas as pd
+
         pk_to_row = {row["pk"]: row for row in result}
         data = []
         for _i, pk in enumerate(self.report.context.sorted_primary_ids):
