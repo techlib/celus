@@ -7,6 +7,7 @@ from django.utils import timezone
 from freezegun import freeze_time
 from logs.fake_data import ImportBatchFullFactory
 from organizations.tests.conftest import identity_by_user_type  # noqa
+from publications.fake_data import PlatformFactory
 from scheduler.fake_data import FetchIntentionFactory
 from scheduler.models import Automatic
 
@@ -1602,6 +1603,54 @@ class TestSushiCredentialsViewSet:
         assert new_cr.counter_reports.count() == 2, "IR_M1 and TR should be cloned"
         assert new_cr.counter_reports.filter(code="IR_M1").exists()
         assert new_cr.counter_reports.filter(code="TR").exists()
+
+    @pytest.mark.parametrize("new_version_has_report_types", [True, False])
+    def test_clone_to_newer_uses_platform_report_types_for_new_version(
+        self, clients, organizations, counter_report_types, new_version_has_report_types
+    ):
+        """
+        Platform can have different counter report sets per counter version.
+
+        When cloning credentials that use report types inherited from the platform
+        from COUNTER 5 to COUNTER 5.1, the cloned credentials should inherit the
+        platform's COUNTER 5.1 report set (not reuse the COUNTER 5 set).
+        But if the new version has no report types assigned to the platform,
+        we still use the report types from the old version. In such case, the cloned
+        credentials should have `use_counter_reports_from_platform` set to False.
+        """
+        org = organizations["root"]
+        platform = PlatformFactory()
+
+        # Platform offers TR+DR for C5, but only TR for C5.1
+        platform.counter_reports.add(counter_report_types["tr"], counter_report_types["dr"])
+        if new_version_has_report_types:
+            platform.counter_reports.add(counter_report_types["tr51"])
+
+        cred = CredentialsFactory(
+            organization=org,
+            platform=platform,
+            counter_version=5,
+            use_counter_reports_from_platform=True,
+        )
+        # Mimic the "use reports from platform" behavior (normally done in serializer)
+        cred.counter_reports.set(platform.get_counter_reports(5))
+        assert {crt.code for crt in cred.counter_reports.all()} == {"TR", "DR"}
+
+        url = reverse("sushi-credentials-clone-to-newer")
+        resp = clients["master_admin"].post(url, [{"credentials_id": cred.pk}], format="json")
+        assert resp.status_code == 200
+        assert len(resp.data) == 1
+
+        new_cred = SushiCredentials.objects.get(
+            organization=org, platform=platform, counter_version=51
+        )
+        assert new_cred.pk == resp.data[0]["pk"]
+        if new_version_has_report_types:
+            assert new_cred.use_counter_reports_from_platform is True
+            assert {crt.code for crt in new_cred.counter_reports.all()} == {"TR"}
+        else:
+            assert new_cred.use_counter_reports_from_platform is False
+            assert {crt.code for crt in new_cred.counter_reports.all()} == {"TR", "DR"}
 
     @pytest.mark.parametrize(
         ["suffix", "exp_end"], [("/r5", "/r51"), ("/c5", "/c5"), ("/r5/", "/r51")]

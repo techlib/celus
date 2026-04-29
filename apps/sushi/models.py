@@ -610,13 +610,19 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
         return CounterVersionChoices(self.counter_version).short
 
     def clone_to_c51(self, report_type_mapping=None) -> Optional["SushiCredentials"]:
+        """
+        Clones the credentials to a new C5.1 version. Works by reseting the `pk` of `self` to None,
+        thus creating a new instance.
+
+        The associated report types are cloned to the new instance if they are not managed by
+        the platform or if the platform has no C5.1 report types.
+        Otherwise, the report types are taken from the platform's C5.1 report set.
+        """
         if not report_type_mapping:
             report_type_mapping = CounterReportType.get_mapping()
 
         if self.counter_version not in [CounterVersionChoices.C5]:
             return None
-
-        report_type_codes = [e.code for e in self.counter_reports.all()]
 
         self.pk = None
         self.counter_version = CounterVersionChoices.C51
@@ -631,15 +637,29 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
             # If the C5 URL ends with /r5, replace it with /r51 - this is a common pattern
             self.url = self.url.rstrip("/") + "1"
 
-        self.save()
+        self.save()  # save to get a new pk, required for adding report types
 
-        self.counter_reports.set(
-            {
-                report_type_mapping[(code, CounterVersionChoices.C51)]
-                for code in report_type_codes
-                if (code, CounterVersionChoices.C51) in report_type_mapping
-            }
-        )
+        if self.use_counter_reports_from_platform and (
+            c51_rts := self.platform.get_counter_reports(CounterVersionChoices.C51)
+        ):
+            # If report types are managed by platform, we must inherit the platform's set
+            # for the *new* counter version (C5.1), not reuse the old set from C5.
+            self.counter_reports.set(c51_rts)
+        else:
+            # Otherwise copy the report types from C5 to C5.1
+            report_type_codes = [e.code for e in self.counter_reports.all()]
+            self.counter_reports.set(
+                {
+                    report_type_mapping[(code, CounterVersionChoices.C51)]
+                    for code in report_type_codes
+                    if (code, CounterVersionChoices.C51) in report_type_mapping
+                }
+            )
+            if self.use_counter_reports_from_platform:
+                # platform has no C5.1 report types, we set them explicitly
+                #  so we need to set this flag to False
+                self.use_counter_reports_from_platform = False
+                self.save()
 
         return self
 
