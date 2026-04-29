@@ -1,5 +1,5 @@
 {
-  "python.testing.pytestArgs": [".", "--maxfail=10", "-n", "8", "-v"],
+  "python.testing.pytestArgs": [".", "--maxfail=10", "-n", "0", "-v"],
   "python.testing.unittestEnabled": false,
   "python.testing.pytestEnabled": true,
   "python.autoComplete.extraPaths": ["apps/"],
