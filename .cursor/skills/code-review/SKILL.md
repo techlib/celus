@@ -36,7 +36,8 @@ You can assume that all the tests are passing when you are doing the review.
 - Code quality: DRY violations, inconsistent patterns compared to the existing codebase, missing type hints, unclear naming, overly complex functions, dead code.
 - Codebase cohesion: new code must follow patterns already used in the codebase. If a similar pattern exists elsewhere, the new code should reuse or mirror it.
 - Error handling consistency: if error handling is added to one endpoint, verify similar endpoints handle errors the same way.
-- Test coverage: ensure there are tests for logical functions where mistakes are easy to make. Flag untested new logic.
+- Test coverage: ensure there are tests for logical functions where mistakes are easy to make. Flag untested new logic. Check that the test are actually testing what they propose to test.
+- Naming consistency: Look for inconsistencies between function/method names, their docstring and what they actually do.
 
 ### 5. Output format
 
