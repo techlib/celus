@@ -46,7 +46,7 @@ tests:run_tests:
     UV_CACHE_DIR: .uv-cache
   script:
     - cp .env.example .env
-    - uv run --active pytest -v -n 4 --create-db --junitxml=report.xml $(./test_modules.sh counter_registry) --cov-report=xml --cov-report=term apps/
+    - uv run --exact --active pytest -v -n 4 --create-db --junitxml=report.xml $(./test_modules.sh counter_registry) --cov-report=xml --cov-report=term apps/
   artifacts:
     reports:
       junit: report.xml
