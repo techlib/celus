@@ -6,6 +6,12 @@ CELUS offers a simple API to access the usage data stored in the system. The API
 mechanism independent of the CELUS web interface which is based on API keys. The API key is
 always connected to one organization and can be used to access all data of this organization.
 
+.. contents::
+   :local:
+   :depth: 2
+   :backlinks: entry
+
+
 
 --------
 API Keys
@@ -337,3 +343,54 @@ the report and the server load.
 
 Once the job has finished, the ``output_file`` field will contain the URL to the output file. You
 can download the file from this URL.
+
+.. _datahub-credentials:
+
+DataHub credentials
+===================
+
+If DataHub is enabled for your deployment, DataHub ClickHouse database connection details
+(host, database, user, password, and ports) are exposed through the public API.
+
+Path: ``/api-public/v1/data_hub-credentials/``
+
+Method: ``GET``
+
+Authorization: same as for other public API endpoints — header ``Authorization: Api-Key <your full key>``.
+
+Response: a JSON **list** of objects. Each object describes one DataHub database your API key may
+use. Fields:
+
+* ``host`` (string) — hostname of the DataHub ClickHouse service.
+* ``username`` (string) — ClickHouse user name. For DataHub exports this matches the database name.
+* ``database`` (string) — database name to connect to (same value as ``username``).
+* ``password`` (string) — password for that user.
+* ``tcp_port`` (integer) — native TCP port for ClickHouse clients.
+* ``http_port`` (integer) — HTTP(S) port for clients that use the HTTP interface.
+* ``organization`` (object or null) — if the export is scoped to one organization, this is
+  ``{"id": <number>, "name": "<name>"}``. If it is a consortium-wide export, this field is
+  ``null``.
+
+Which records appear depends on the organization attached to the API key (for example, a
+consortium master organization may see an additional consortium-level database). If DataHub is
+not set up for your organization, the list may be empty.
+
+
+Response example:
+
+.. code-block:: json
+
+    [
+      {
+        "host": "pubch-01.celus.net",
+        "username": "export_celus_idemo_123",
+        "organization": {
+          "id": 123,
+          "name": "Demo Organization"
+        },
+        "database": "export_celus_idemo_123",
+        "password": "a-long-password-for-the-database",
+        "http_port": 8443,
+        "tcp_port": 9440
+      }
+    ]

@@ -8,5 +8,5 @@ This part describes more involved and technically demanding features of CELUS.
    :maxdepth: 3
    :caption: Contents:
 
-   analytical-database.rst
+   datahub.rst
    external-api.rst
