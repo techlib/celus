@@ -431,7 +431,7 @@ class TestFlexibleExportAPI:
 class TestDataHubCredentialsView:
     """
     Tests for the DataHubCredentialsViewSet API endpoint.
-    Endpoint: GET /api-public/v1/data_hub-credentials/
+    Endpoint: GET /api-public/v1/datahub-credentials/
 
     Filtering logic:
     - Non-master org: sees per-org exports (NOT the consortial export)
@@ -461,19 +461,19 @@ class TestDataHubCredentialsView:
         return {"root": root_export, "master": master_export, "consortium": consortium_export}
 
     def test_no_api_key(self, client, organizations):
-        resp = client.get(reverse("public:data_hub-credentials-api-list"))
+        resp = client.get(reverse("public:datahub-credentials-api-list"))
         assert resp.status_code == 401
 
     def test_bad_api_key(self, client, organizations):
         resp = client.get(
-            reverse("public:data_hub-credentials-api-list"),
+            reverse("public:datahub-credentials-api-list"),
             HTTP_AUTHORIZATION="Api-Key RANDOM.value",
         )
         assert resp.status_code == 401
 
     def test_user_auth_without_api_key(self, admin_client, organizations):
         """Authenticated user session without API key should be rejected."""
-        resp = admin_client.get(reverse("public:data_hub-credentials-api-list"))
+        resp = admin_client.get(reverse("public:datahub-credentials-api-list"))
         assert resp.status_code == 403
 
     @pytest.mark.parametrize(
@@ -490,7 +490,7 @@ class TestDataHubCredentialsView:
         org = organizations[organization]
         api_key, key_val = OrganizationAPIKey.objects.create_key(organization=org, name="test")
         resp = client.get(
-            reverse("public:data_hub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
+            reverse("public:datahub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
         )
         assert resp.status_code == 200
         returned_names = {
@@ -503,7 +503,7 @@ class TestDataHubCredentialsView:
         org = organizations["root"]  # non-master, sees root + master (not consortium)
         api_key, key_val = OrganizationAPIKey.objects.create_key(organization=org, name="test")
         resp = client.get(
-            reverse("public:data_hub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
+            reverse("public:datahub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -540,7 +540,7 @@ class TestDataHubCredentialsView:
             organization=org, name="cm-key", integration=integration
         )
 
-        url = reverse("public:data_hub-credentials-api-list")
+        url = reverse("public:datahub-credentials-api-list")
 
         resp_regular = client.get(url, HTTP_AUTHORIZATION=f"Api-Key {regular_key}")
         assert resp_regular.status_code == 200
@@ -582,7 +582,7 @@ class TestDataHubCredentialsView:
             organization=organizations["master"], name="cm-master-key", integration=integration
         )
         resp = client.get(
-            reverse("public:data_hub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
+            reverse("public:datahub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -595,7 +595,7 @@ class TestDataHubCredentialsView:
             organization=organizations["master"], name="test"
         )
         resp = client.get(
-            reverse("public:data_hub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
+            reverse("public:datahub-credentials-api-list"), HTTP_AUTHORIZATION=f"Api-Key {key_val}"
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -616,7 +616,7 @@ class TestDataHubCredentialsView:
 
         def make_request():
             return client.get(
-                reverse("public:data_hub-credentials-api-list"),
+                reverse("public:datahub-credentials-api-list"),
                 HTTP_AUTHORIZATION=f"Api-Key {key_val}",
             )
 

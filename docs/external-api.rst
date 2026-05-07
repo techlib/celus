@@ -352,7 +352,7 @@ DataHub credentials
 If DataHub is enabled for your deployment, DataHub ClickHouse database connection details
 (host, database, user, password, and ports) are exposed through the public API.
 
-Path: ``/api-public/v1/data_hub-credentials/``
+Path: ``/api-public/v1/datahub-credentials/``
 
 Method: ``GET``
 

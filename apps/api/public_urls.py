@@ -8,7 +8,7 @@ app_name = "api-public"
 router = SimpleRouter()
 for prefix, viewset, basename in [
     (r"reporting-export", views.FlexibleDataAPIExportViewSet, "flexible-export-api"),
-    (r"data_hub-credentials", views.DataHubCredentialsViewSet, "data_hub-credentials-api"),
+    (r"datahub-credentials", views.DataHubCredentialsViewSet, "datahub-credentials-api"),
 ]:
     router.register(prefix, viewset, basename=basename)
 
