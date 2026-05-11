@@ -3,6 +3,7 @@ from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin import RelatedOnlyFieldListFilter, TabularInline
 from django.contrib.auth.admin import UserAdmin
+from django.core.validators import validate_email
 from django.db.models import Count, Exists, OuterRef
 from django.utils.translation import gettext_lazy as _
 from import_export import fields
@@ -150,6 +151,18 @@ class MyUserAdmin(ExportActionMixin, UserAdmin):
     inlines = [UserOrganizationInline]
     resource_class = MyUserResource  # for django-import-export
 
+    def save_model(self, request, obj, form, change):
+        # When username is an email and email is blank
+        # copy it so it doesn't need to be entered twice.
+        if not change and not obj.email and obj.username:
+            try:
+                validate_email(obj.username)
+            except Exception:
+                pass
+            else:
+                obj.email = obj.username.lower()
+        super().save_model(request, obj, form, change)
+
     def get_queryset(self, request):
         return (
             User.objects.annotate_email_verified()
@@ -178,14 +191,26 @@ class MyUserAdmin(ExportActionMixin, UserAdmin):
     def send_invitation_emails(self, request, queryset):
         adapter = get_adapter()
         sent_messages = 0
+        missing_email_usernames = []
         for user in queryset.all():
+            if not user.email:
+                missing_email_usernames.append(user.username)
+                continue
             try:
                 adapter.send_invitation_email(request, user)
             except ValueError as exc:
                 messages.add_message(request, messages.ERROR, f"Error sending invitations: {exc}")
                 return
             sent_messages += 1
-        messages.add_message(request, messages.SUCCESS, f"Sent {sent_messages} invitation(s)")
+        if sent_messages:
+            messages.add_message(request, messages.SUCCESS, f"Sent {sent_messages} invitation(s)")
+        if missing_email_usernames:
+            usernames = ", ".join(missing_email_usernames)
+            messages.add_message(
+                request,
+                messages.WARNING,
+                f"Failed to send invitation emails: {usernames} - missing email address.",
+            )
 
     send_invitation_emails.allowed_permissions = ("change",)
 
