@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,8 @@ from test_scenarios.basic import (  # noqa - fixtures
     report_types,
     users,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @pytest.mark.django_db
@@ -556,6 +559,12 @@ class TestCustomImport:
             prepare_preflight(mdu.pk)
 
             mdu.refresh_from_db()
+            # this test seems to suffer from a heisenbug, so I added some logging to help debug
+            # if it fails again.
+            logger.warning(f"mdu.state: {mdu.state}")
+            logger.warning(f"mdu.log: {mdu.log}")
+            logger.warning(f"mdu.error: {mdu.error}")
+            logger.warning(f"mdu.error_details: {mdu.error_details}")
             assert mdu.state == MduState.PREFLIGHT
 
             response = clients["master_admin"].post(

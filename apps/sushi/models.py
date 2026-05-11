@@ -571,6 +571,16 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
 
             super().save(*args, **kwargs)
 
+            # try to search for orphaned fetch attempts and link them
+            # note that now self should have id properly set
+            if self.to_delete == DeleteCredentials.NO:
+                SushiFetchAttempt.objects.filter(
+                    credentials__isnull=True,
+                    import_batch__organization=self.organization,
+                    import_batch__platform=self.platform,
+                    counter_report__counter_version=self.counter_version,
+                ).update(credentials_id=self.pk)
+
     @property
     def deleting(self):
         return self.to_delete != DeleteCredentials.NO

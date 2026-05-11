@@ -11,7 +11,7 @@ from publications.models import Platform
 from publications.tests.conftest import platforms  # noqa - fixture
 from rest_framework.exceptions import PermissionDenied
 
-from sushi.fake_data import CredentialsFactory, FetchAttemptFactory
+from sushi.fake_data import CounterReportTypeFactory, CredentialsFactory, FetchAttemptFactory
 from sushi.logic.data_import import import_sushi_credentials_new
 from sushi.models import AttemptStatus, CounterVersionChoices
 from test_scenarios.basic import (  # noqa - fixtures
@@ -21,7 +21,7 @@ from test_scenarios.basic import (  # noqa - fixtures
     report_types,
 )
 
-from ..models import CounterReportType, SushiCredentials, SushiFetchAttempt
+from ..models import CounterReportType, DeleteCredentials, SushiCredentials, SushiFetchAttempt
 
 
 @pytest.mark.django_db
@@ -557,3 +557,71 @@ class TestCredentialsQuerySet:
             .count()
             == 1
         ), ""
+
+
+@pytest.mark.django_db
+class TestLinkOrphanedFetchAttempts:
+    """Tests for SushiCredentials.save() linking orphaned SushiFetchAttempts."""
+
+    def _orphaned_attempt(self, org, platform, counter_version):
+        """Create a FetchAttempt then delete its credentials to trigger SET_NULL, freeing
+        the unique constraint slot so a new credential can be created for the same combo."""
+        temp_creds = CredentialsFactory(
+            organization=org, platform=platform, counter_version=counter_version
+        )
+        crt = CounterReportTypeFactory(counter_version=counter_version)
+        ib = ImportBatchFactory(organization=org, platform=platform)
+        attempt = FetchAttemptFactory(credentials=temp_creds, counter_report=crt, import_batch=ib)
+        temp_creds.delete()
+        attempt.refresh_from_db()
+        return attempt
+
+    def test_links_orphaned_attempts_on_save(self, organizations, platforms):
+        org = organizations["branch"]
+        platform = platforms[0]
+        attempt = self._orphaned_attempt(org, platform, counter_version=5)
+        assert attempt.credentials is None
+
+        creds = CredentialsFactory(organization=org, platform=platform, counter_version=5)
+
+        attempt.refresh_from_db()
+        assert attempt.credentials == creds
+
+    def test_does_not_link_attempts_on_save(self, organizations, platforms):
+        """
+        Test that orphaned attempts are not linked when organization, platform
+        or counter_version are different.
+        """
+        org = organizations["branch"]
+        other_org = organizations["standalone"]
+        other_platform = platforms[1]
+        platform = platforms[0]
+        attempt = self._orphaned_attempt(org, platform, counter_version=5)
+
+        CredentialsFactory(organization=other_org, platform=platform, counter_version=5)
+        CredentialsFactory(organization=org, platform=other_platform, counter_version=5)
+        CredentialsFactory(organization=org, platform=other_platform, counter_version=4)
+
+        attempt.refresh_from_db()
+        assert attempt.credentials is None
+
+    @pytest.mark.parametrize(
+        "delete_credentials", (DeleteCredentials.WITH_DATA, DeleteCredentials.WITHOUT_DATA)
+    )
+    def test_does_not_link_when_marked_for_deletion(
+        self, organizations, platforms, delete_credentials
+    ):
+        """
+        This test will try to save credentials which are mark to be deleted.
+        No attempts should be linked in this case.
+        """
+        org = organizations["branch"]
+        platform = platforms[0]
+        attempt = self._orphaned_attempt(org, platform, counter_version=5)
+
+        CredentialsFactory(
+            organization=org, platform=platform, counter_version=5, to_delete=delete_credentials
+        )
+
+        attempt.refresh_from_db()
+        assert attempt.credentials is None
