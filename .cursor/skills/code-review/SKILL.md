@@ -7,12 +7,14 @@ description: Create a thorough code review before merging to plus.
 
 ### 1. Gather the diff
 
-The development branch is `plus`. Always fetch and diff against it:
+The development branch is `plus`. Always fetch and diff against it. Use the remote called `origin`. If there is no remote called `origin`, use the remote which references `gitlab.com:big-dig-data/celus.git`.
 
 ```bash
 git fetch origin plus
 git diff origin/plus...HEAD
 ```
+
+If you cannot find a suitable remote, use the local copy of the `plus` branch and mention it in the review.
 
 Ignore untracked files in the repository.
 
