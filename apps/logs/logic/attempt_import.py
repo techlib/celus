@@ -126,9 +126,11 @@ def import_one_sushi_attempt(
         attempt.status = AttemptStatus.IMPORT_FAILED
         if isinstance(e.text, SushiError):
             attempt.log = str(e.text)
-            attempt.error_code = e.text.code
+            attempt.error_code = SushiCredentials._extract_error_code(e.text.code)
         else:
             attempt.log = str(e)
+            if errors:
+                attempt.error_code = SushiCredentials._extract_error_code(errors[0].code)
         attempt.save()
         return
 
@@ -140,7 +142,7 @@ def import_one_sushi_attempt(
         attempt.log = "; ".join(str(e) for e in errors)
         logger.warning("Found errors: %s", attempt.log)
         if not isinstance(error, TransportError):
-            attempt.error_code = error.code
+            attempt.error_code = SushiCredentials._extract_error_code(error.code)
         attempt.status = AttemptStatus.DOWNLOAD_FAILED
         attempt.save()
     elif not empty:
@@ -197,8 +199,12 @@ def import_one_sushi_attempt(
             # it may be overwritten bellow with sushi warnings, but that's not a problem
             attempt.log = "No data found during import"
         if CounterVersionChoices.is_c5x(counter_version) and (errors or warnings):
-            attempt.log = f"Warnings: {'; '.join(str(w) for w in warnings)}"
-            attempt.error_code = warnings[0].code
+            attempt.log = f"Errors: {'; '.join(str(e) for e in errors)}" + "\n" * 2
+            attempt.log += f"Warnings: {'; '.join(str(w) for w in warnings)}"
+            if errors:
+                attempt.error_code = SushiCredentials._extract_error_code(errors[0].code)
+            elif warnings:
+                attempt.error_code = SushiCredentials._extract_error_code(warnings[0].code)
         attempt.save()
         logger.info("Import stats: %s", stats)
     else:

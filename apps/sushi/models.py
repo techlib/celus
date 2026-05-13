@@ -10,7 +10,7 @@ from hashlib import blake2b
 from pathlib import Path
 from tempfile import TemporaryFile
 from time import time
-from typing import IO, TYPE_CHECKING, Dict, Iterable, List, Optional, Tuple, Union
+from typing import IO, TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple, Union
 from zipfile import BadZipFile
 
 from openpyxl.worksheet.worksheet import Worksheet
@@ -1119,6 +1119,22 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
         return base
 
     @classmethod
+    def _extract_error_code(cls, code: Any) -> str:
+        match code:
+            case None:
+                return ""
+            case int():
+                return str(code)[:12]
+            case str():
+                return code[:12]
+            case bytes():
+                # make sure decoding does not raise an exception
+                return code.decode("utf-8", errors="replace")[:12]
+            case _:
+                logger.warning("Unknown type for error code: %s, using 'unknown'", type(code))
+                return "unknown"
+
+    @classmethod
     def _v5_extract_status_and_errors(
         cls, report: Counter5ReportBase, attempt: "SushiFetchAttempt"
     ) -> "SushiFetchAttempt":
@@ -1129,7 +1145,7 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
         # check for explicitly declared partial data
         partial_data_code = str(ErrorCode.PARTIAL_DATA_RETURNED.value)
         if w := next((w for w in report.warnings if str(w.code) == partial_data_code), None):
-            attempt.error_code = str(w.code)
+            attempt.error_code = cls._extract_error_code(w.code)
             attempt.partial_data = True
         # if data is present, some more error codes would mean `partial_data`
         # note: this only makes sense if more than one month is requested, which should not
@@ -1143,7 +1159,7 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
             if w := next(
                 (w for w in report.warnings if str(w.code) in possible_partial_codes), None
             ):
-                attempt.error_code = str(w.code)[:12]
+                attempt.error_code = cls._extract_error_code(w.code)
                 attempt.partial_data = True
 
         # append to log
@@ -1172,7 +1188,9 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
                 attempt.status = AttemptStatus.DOWNLOAD_FAILED
                 attempt.error_code = "non-sushi"
             else:
-                attempt.error_code = str(error_obj.code)[:12] if hasattr(error_obj, "code") else ""
+                attempt.error_code = (
+                    cls._extract_error_code(error_obj.code) if hasattr(error_obj, "code") else ""
+                )
                 # Mark that status is no data when there is no data error
                 # Otherwise mark as failed download
                 if str(attempt.error_code) in (

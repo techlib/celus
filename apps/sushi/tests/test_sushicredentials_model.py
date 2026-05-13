@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 from celus_nigiri.client import Sushi5Client
 from core.models import UL_CONS_ADMIN, UL_CONS_STAFF, UL_ORG_ADMIN, Identity
@@ -22,6 +24,43 @@ from test_scenarios.basic import (  # noqa - fixtures
 )
 
 from ..models import CounterReportType, DeleteCredentials, SushiCredentials, SushiFetchAttempt
+
+
+class TestExtractErrorCode:
+    @pytest.mark.parametrize(
+        ("code", "expected"),
+        (
+            pytest.param("3040", "3040", id="str-short"),
+            pytest.param("12345678901234567890", "123456789012", id="str-truncate"),
+            pytest.param("", "", id="str-empty"),
+            pytest.param(3030, "3030", id="int"),
+            pytest.param(12345678901234567890, "123456789012", id="int-truncate"),
+            pytest.param(True, "True", id="bool-true-int-subclass"),
+            pytest.param(False, "False", id="bool-false"),
+            pytest.param(b"3000", "3000", id="bytes-ascii"),
+            pytest.param(b"caf\xc3\xa9", "café", id="bytes-utf8"),
+            pytest.param(b"\xff", "\ufffd", id="bytes-invalid-utf8-replaced"),
+            pytest.param(("x" * 20).encode(), "xxxxxxxxxxxx", id="bytes-long-truncate"),
+            pytest.param(None, "", id="none"),
+            pytest.param([], "unknown", id="list-unknown"),
+            pytest.param(object(), "unknown", id="arbitrary-object"),
+            pytest.param({"foo": "bar"}, "unknown", id="dict-unknown"),
+        ),
+    )
+    def test_extract_error_code_returns_expected_string(self, code, expected):
+        assert SushiCredentials._extract_error_code(code) == expected
+
+    @pytest.mark.parametrize(
+        "code",
+        ([], object(), 3.14, {"foo": "bar"}),
+        ids=("empty-list", "object", "float", "dict-unknown"),
+    )
+    def test_extract_error_code_unknown_type_logs_warning(self, code, caplog):
+        caplog.clear()
+        with caplog.at_level(logging.WARNING):
+            assert SushiCredentials._extract_error_code(code) == "unknown"
+        assert len(caplog.records) == 1
+        assert "Unknown type for error code" in caplog.text
 
 
 @pytest.mark.django_db

@@ -1,3 +1,5 @@
+import copy
+import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -24,6 +26,14 @@ from ..exceptions import DataAlreadyPresent, UnknownMetric
 from ..logic.attempt_import import import_one_sushi_attempt
 from ..models import ImportBatch, Metric
 from ..tasks import import_one_sushi_attempt_task
+
+
+@pytest.fixture(scope="module")
+def tr_with_warning_json_template():
+    """TR with sample data + header warning; used to build JSON with a chosen Exception Code."""
+    path = Path(__file__).parent / "data/counter5/5_TR_with_warning.json"
+    with path.open() as f:
+        return json.load(f)
 
 
 @pytest.mark.django_db
@@ -203,9 +213,9 @@ class TestAttemptImport:
 
         assert fetch_attempt.status == AttemptStatus.SUCCESS
         assert fetch_attempt.import_batch.accesslog_set.count() == 8
-        assert (
-            fetch_attempt.log
-            == "Warnings: Warning #3032: Usage No Longer Available for Requested Dates"
+        assert fetch_attempt.error_code == "3032"
+        assert fetch_attempt.log == (
+            "Errors: \n\nWarnings: Warning #3032: Usage No Longer Available for Requested Dates"
         )
 
     @pytest.mark.parametrize(
@@ -401,3 +411,75 @@ class TestAttemptImport:
         assert fetch_attempt.status == AttemptStatus.IMPORT_FAILED
         assert fetch_attempt.import_batch is None
         assert fetch_attempt.clashing_import_batch == ib
+
+
+@pytest.mark.django_db
+class TestImportErrorCodeFromJson:
+    """
+    Builds COUNTER5 TR JSON on the fly and checks that `Report_Header.Exceptions[].Code`
+    is normalized into `SushiFetchAttempt.error_code` after import.
+
+    Uses real nibbler + nigiri parsing (no mocks). Well-formed COUNTER warning codes yield
+    SUCCESS;     invalid ``Code`` shapes (dict, list, ``null``) are treated as fatal by nigiri,
+    ``validate_data`` raises; ``None`` maps to an empty ``error_code``, other invalid
+    types map to ``unknown``.
+    """
+
+    @staticmethod
+    def _fetch_attempt_with_json(
+        payload: dict, counter_report_type_named, organizations, platforms
+    ):
+        cr_type = counter_report_type_named("TR", version=5)
+        creds = SushiCredentials.objects.create(
+            organization=organizations["empty"],
+            platform=platforms["empty"],
+            counter_version=5,
+            lock_level=UL_ORG_ADMIN,
+            url="http://a.b.c/",
+        )
+        raw = json.dumps(payload, ensure_ascii=False)
+        data_file = ContentFile(raw.encode("utf-8"))
+        data_file.name = "synthesized-tr.json"
+        return FetchAttemptFactory.create(
+            credentials=creds,
+            counter_report=cr_type,
+            start_date="2018-04-01",
+            end_date="2018-04-30",
+            data_file=data_file,
+            status=AttemptStatus.IMPORTING,
+        )
+
+    @pytest.mark.parametrize(
+        ("code_in_json", "expected_error_code", "expected_status"),
+        (
+            pytest.param(3032, "3032", AttemptStatus.SUCCESS, id="int-warning"),
+            pytest.param("3032", "3032", AttemptStatus.SUCCESS, id="str-warning"),
+            pytest.param(3040, "3040", AttemptStatus.SUCCESS, id="int-partial-data-warning"),
+            pytest.param({"k": "v"}, "unknown", AttemptStatus.IMPORT_FAILED, id="dict-code"),
+            pytest.param([], "unknown", AttemptStatus.IMPORT_FAILED, id="list-empty-code"),
+            pytest.param(["3032"], "unknown", AttemptStatus.IMPORT_FAILED, id="list-nonempty-code"),
+            pytest.param(True, "True", AttemptStatus.IMPORT_FAILED, id="bool-code-int-subclass"),
+            pytest.param(None, "", AttemptStatus.IMPORT_FAILED, id="null-code"),
+        ),
+    )
+    def test_warning_code_from_report_header_normalized_after_import(
+        self,
+        tr_with_warning_json_template,
+        counter_report_type_named,
+        organizations,
+        platforms,
+        code_in_json,
+        expected_error_code,
+        expected_status,
+    ):
+        data = copy.deepcopy(tr_with_warning_json_template)
+        data["Report_Header"]["Exceptions"][0]["Code"] = code_in_json
+
+        fetch_attempt = self._fetch_attempt_with_json(
+            data, counter_report_type_named, organizations, platforms
+        )
+        import_one_sushi_attempt(fetch_attempt)
+        fetch_attempt.refresh_from_db()
+
+        assert fetch_attempt.status == expected_status
+        assert fetch_attempt.error_code == expected_error_code
