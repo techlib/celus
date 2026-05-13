@@ -26,7 +26,7 @@ class TestReportsAPI:
         settings.SHOW_PREVIEW_SPECIALIZED_REPORTS = False
         response = admin_client.get(reverse("report-list"))
         assert response.status_code == 200
-        assert len(response.data) == 9
+        assert len(response.data) == 11
         assert response.data[0]["name"] == "ACRL IPEDS 2024/2025"
         assert response.data[0]["id"] == "ipeds_2024"
         assert response.data[1]["name"] == "ACRL IPEDS 2023"
@@ -34,11 +34,18 @@ class TestReportsAPI:
         assert response.data[3]["name"] == "ARL Statistics survey 2025"
         assert response.data[4]["name"] == "ARL Statistics survey"
         assert (
-            response.data[5]["name"] == "CAUL (Council of Australian University Librarians) report"
+            response.data[5]["name"]
+            == "CAUL (Council of Australian University Librarians) report 2026"
         )
-        assert response.data[6]["name"] == "Deutsche Bibliotheksstatistik (DBS) - 2025"
-        assert response.data[7]["name"] == "Rebiun report 2025"
-        assert response.data[8]["name"] == "Rebiun report"
+        assert response.data[5]["id"] == "caul_2026"
+        assert (
+            response.data[6]["name"] == "CAUL (Council of Australian University Librarians) report"
+        )
+        assert response.data[6]["id"] == "caul_2024"
+        assert response.data[7]["name"] == "Deutsche Bibliotheksstatistik (DBS) 2025"
+        assert response.data[8]["name"] == "Rebiun report 2026"
+        assert response.data[9]["name"] == "Rebiun report 2025"
+        assert response.data[10]["name"] == "Rebiun report"
         # check structure of the first report
         r1 = response.data[0]
         for key in ["name", "description", "dataSources", "parts", "infoUrl"]:
@@ -98,7 +105,7 @@ class TestReportsAPI:
         client, _org = client_by_user_type(user_type)
         response = client.get(reverse("report-list"))
         assert response.status_code == 200
-        assert len(response.data) == (10 if show_preview_reports and can_see_preview else 9)
+        assert len(response.data) == (12 if show_preview_reports and can_see_preview else 11)
         if show_preview_reports and can_see_preview:
             assert response.data[0]["name"] == "CzechELib report"
         else:
@@ -120,7 +127,7 @@ class TestReportsAPI:
         client.force_login(user)
         response = client.get(reverse("report-list"))
         assert response.status_code == 200
-        assert len(response.data) == 10
+        assert len(response.data) == 12
         assert response.data[0]["name"] == "CzechELib report"
         assert expected_in_desc in response.data[0]["description"]
 

@@ -1,6 +1,6 @@
 name: Rebiun report
 description: Standardized report used in Spain to report usage of electronic resources.
-position: 75
+position: 68
 dataSources:
   - id: TR_JOURNAL
     reportType: TR

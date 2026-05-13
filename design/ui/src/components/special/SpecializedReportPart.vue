@@ -344,6 +344,22 @@ export default {
     letter-spacing: 0.2px;
   }
 }
+.overview {
+  width: 100%;
+
+  th,
+  td:first-child,
+  td:nth-child(2) {
+    white-space: nowrap;
+    width: 1%;
+    padding-right: 0.5rem;
+  }
+
+  td:last-child {
+    overflow: hidden;
+  }
+}
+
 .note {
   padding-left: 2px;
   font-style: italic;

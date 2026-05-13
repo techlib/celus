@@ -1,16 +1,16 @@
 <template>
-  <span class="d-flex">
-    <span class="px-2 font-weight-light"
+  <span class="report-part-params d-flex flex-wrap align-start">
+    <span class="px-2 font-weight-light text-break"
       >metric={{ definition.metric || "*" }}</span
     >
-    <span class="px-2 font-weight-light d-flex">
+    <span class="px-2 font-weight-light d-flex flex-wrap align-start min-w-0">
       <span
         v-for="(value, name, index) in definition.filters"
-        class="me-2"
+        class="me-2 mb-1 text-break"
         :style="{ color: palette[index % palette.length] }"
         :key="name"
       >
-        {{ name }}={{ value.toString() }}
+        {{ name }}={{ formatValue(value) }}
       </span>
     </span>
   </span>
@@ -21,6 +21,12 @@ export default {
   name: "ReportPartParams",
   props: {
     definition: { type: Object, required: true },
+  },
+
+  methods: {
+    formatValue(value) {
+      return Array.isArray(value) ? value.join(", ") : String(value);
+    },
   },
 
   data() {

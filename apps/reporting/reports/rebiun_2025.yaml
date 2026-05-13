@@ -1,6 +1,6 @@
 name: Rebiun report 2025
 description: Standardized report used in Spain to report usage of electronic resources. Updated to use COUNTER 5.1 with fallback to COUNTER 5.
-position: 70
+position: 67
 dataSources:
   - id: TR51_JOURNAL
     reportType: TR51
