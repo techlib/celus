@@ -1133,7 +1133,7 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
             if w := next(
                 (w for w in report.warnings if str(w.code) in possible_partial_codes), None
             ):
-                attempt.error_code = str(w.code)
+                attempt.error_code = str(w.code)[:12]
                 attempt.partial_data = True
 
         # append to log
@@ -1162,7 +1162,7 @@ class SushiCredentials(BrokenCredentialsMixin, CreatedUpdatedMixin):
                 attempt.status = AttemptStatus.DOWNLOAD_FAILED
                 attempt.error_code = "non-sushi"
             else:
-                attempt.error_code = str(error_obj.code) if hasattr(error_obj, "code") else ""
+                attempt.error_code = str(error_obj.code)[:12] if hasattr(error_obj, "code") else ""
                 # Mark that status is no data when there is no data error
                 # Otherwise mark as failed download
                 if str(attempt.error_code) in (
