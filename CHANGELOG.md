@@ -5,6 +5,71 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [11.3.0] - 2026-05-18
+
+### Added
+
+#### Frontend
+
+- add hints about expected format of SUSHI credentials fields
+- update CAUL and Rebiun reports to 2026 version
+- implement integration with the COUNTER Validator allowing users to upload files from CELUS to the validator with one click
+- implement OpenAlex integration to the Item detail page
+- make columns displayed in title list user configurable
+- display a link to knowledgebase when an error occurs during manual data upload
+- add search by proprietary IDs to titles
+
+#### Backend
+
+- add public API for Data Hub credentials, update DataHub related documentation
+- extract year of publication from all reports with YOP when adding YOP info to titles on multiple platforms
+- link orphaned SushiFetchAttempts with new credentials - resolves issue with unremovable data after re-adding credentials
+- add management command to change password by email
+- in Django admin, pre-populate user email when username is email
+- in Django admin, warn when sending invitations to users without emails
+
+### Changed
+
+#### Frontend
+- change how SUSHI downloads are displayed in SUSHI management page - always show the last attempt for each report and month
+  + optionally show history of attempts for each report and month
+- hide consortium wide flexible reports with organization filter from users who are not consortium staff
+- update links to point to current docs
+
+#### Backend
+
+- don't store AccessLogs with value=0 into database
+- switch to psycopg and connection pooling
+- update nigiri to 5.3.0 - better retry logic when SUSHI server does not support short date format (YYYY-MM)
+- remove the default API key admin from Django admin
+- make it possible to assign individual API keys to integrations
+- make it possible to assign Data Hub accounts to integrations
+
+### Fixed
+
+#### Frontend
+
+- fix JS error when turning on IR_M1 view of IR in reporting
+- unselect title and item from selected reporting rows if report type changes to one without titles/items
+- fix logout not removing previous login data from the login screen
+- fix user page display after re-login
+- hide org-filtered consortium flexible reports from non-staff users
+- improve warning when saving report with tags
+- fix untranslated text on SUSHI list page
+- do not enforce https:// in SUSHI URLs when the URL is coming from the knowledgebase
+
+#### Backend
+
+- fix platform lookup by primary key
+- fix crash in reporting when ordering by item name in IR
+- don't import data from the future when doing manual data upload
+- in SUSHI credentials data overview, make sure that the first year is derived based on data presence or download presence
+- when cloning credentials, prefer reports from the platform over the original credentials when "use reports from platform" is set
+- make sure that SushiFetchAttempt.error_code fits into database
+- fix title count returned from API in titles on multiple platforms
+- fix issue preventing nibbler from parsing xls files
+
+
 ## [11.2.2] - 2026-03-27
 
 ### Added
@@ -18,7 +83,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Backend
 
 - add normalization to DOI values
-- country was added to Maximus synchronization
 
 ### Fixed
 
