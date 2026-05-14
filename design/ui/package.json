@@ -1,6 +1,6 @@
 {
   "name": "ui",
-  "version": "11.2.2",
+  "version": "11.3.0",
   "private": true,
   "scripts": {
     "dev": "vite --port 8080",
