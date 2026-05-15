@@ -5,6 +5,8 @@ description = "web application for harvesting and visualization of usage data of
 authors = [
     { name = "Beda Kosata", email = "beda@bigdigdata.com" },
     { name = "Stepan Henek", email = "stepan@bigdigdata.com" },
+    { name = "Diana Varsikova", email = "diana@bigdigdata.com" },
+    { name = "Evgeny Shevchuk", email = "evzen@bigdigdata.com" },
 ]
 requires-python = ">=3.12.3,<4"
 license = "MIT"
