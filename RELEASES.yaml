@@ -1,21 +1,21 @@
 - version: 11.3.0
   title:
     en: Improved SUSHI management, COUNTER Validator integration, OpenAlex info about items and much more in CELUS 11.3.0
-    cs: Vylepšená správa SUSHI, integrace s COUNTER Validátorem, OpenAlex a API pro Data Hub v CELUSu 11.3.0
+    cs: Vylepšená správa SUSHI, integrace s COUNTER Validátorem, OpenAlex info o items a mnoho dalších vylepšení v CELUSu 11.3.0
   text:
     en: |
-      - **Hints in SUSHI credentials import** - when adding new credentials CELUS gives you hints about the expected format of the fields
+      - **Hints in SUSHI credentials editor** - when adding new credentials, CELUS gives you hints about the expected format of the fields
       - **COUNTER Validator integration** - upload your COUNTER reports to the COUNTER Validator with a single click
       - **OpenAlex integration** - the Item detail page now shows enriched metadata from OpenAlex
-      - **Updated specialized reports** - CAUL and Rebiun reports have been updated for 2026
+      - **Updated specialized reports** - CAUL and Rebiun reports have been updated to 2026 version (suitable for reporting 2025 usage)
       - **Search by proprietary IDs** - find titles using proprietary identifiers
-      - **Improved SUSHI harvesting history** - only the last attempt is now shown for each report and month with option to show whole history
+      - **Improved SUSHI harvesting history** - only the last attempt is now shown for each report and month with option to show the whole history
       - Many other improvements and bug fixes across the application
     cs: |
-      - **Nápovědy při importu SUSHI credentials** - při přidávání nových přihlašovacích údajů se nyní zobrazují nápovědy o očekávaném formátu polí
+      - **Nápovědy při editaci SUSHI credentials** - při přidávání nových přihlašovacích údajů se nyní zobrazují nápovědy o očekávaném formátu polí
       - **Integrace s COUNTER Validator** - nahrajte COUNTER reporty do COUNTER Validatoru jedním kliknutím
       - **Integrace s OpenAlex** - stránka item detailu nyní zobrazuje obohacená metadata ze služby OpenAlex
-      - **Aktualizované specializované reporty** - reporty CAUL a Rebiun byly aktualizovány pro rok 2026
+      - **Aktualizované specializované reporty** - reporty CAUL a Rebiun byly aktualizovány na verzi 2026 (vhodné pro reportování dat za rok 2025)
       - **Vyhledávání podle proprietárních ID** - vyhledávejte tituly pomocí proprietárních identifikátorů
       - **Vylepšená historie sklízení SUSHI** - nyní se zobrazuje pouze poslední pokus o sklízení pro každý report a měsíc s možností zobrazení celé historie
       - Mnoho dalších vylepšení a oprav chyb napříč aplikací
