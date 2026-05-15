@@ -75,7 +75,7 @@ cs:
           <tr v-if="item">
             <th>{{ $t("title_fields.doi") }}</th>
             <td>
-              <DoiLink :doi="item.doi"></DoiLink>
+              <DoiLink v-if="item.doi" :doi="item.doi"></DoiLink>
             </td>
           </tr>
           <template v-if="title">

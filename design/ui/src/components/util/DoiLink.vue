@@ -6,9 +6,7 @@
     :class="small ? 'caption' : ''"
   >
     {{ doi }}
-    <v-icon :x-small="small" :small="!small" class="ps-1"
-      >fa-external-link-alt</v-icon
-    >
+    <v-icon class="ps-1 rel-small mb-1">fas fa-external-link-alt</v-icon>
   </a>
 </template>
 
@@ -23,4 +21,8 @@ export default {
 };
 </script>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.rel-small {
+  font-size: 0.8em;
+}
+</style>

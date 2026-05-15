@@ -125,7 +125,7 @@ cs:
         </v-tooltip>
       </template>
       <template #item.doi="{ item }">
-        <DoiLink :doi="item.doi" small></DoiLink>
+        <DoiLink v-if="item.doi" :doi="item.doi" small></DoiLink>
       </template>
       <template
         v-for="ig in activeInterestGroups"
