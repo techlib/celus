@@ -168,6 +168,12 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/2.2/ref/settings/#databases
 
+DB_OPTIONS = {}
+PSQL_POOL_ENABLED = config("PSQL_POOL_ENABLED", cast=bool, default=False)
+if PSQL_POOL_ENABLED:
+    DB_OPTIONS["pool"] = True
+
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
@@ -177,7 +183,7 @@ DATABASES = {
         "HOST": config("DB_HOST", default="localhost"),
         "PORT": config("DB_PORT", cast=int, default=5432),
         "ATOMIC_REQUESTS": True,
-        "OPTIONS": {"pool": True},
+        "OPTIONS": DB_OPTIONS,
     }
 }
 
