@@ -11,11 +11,11 @@ authors = [
 requires-python = ">=3.12.3,<4"
 license = "MIT"
 dependencies = [
-    "celery~=5.6.0",
+    "celery~=5.7.0",
     "celus-nibbler[xls]~=13.1.2",
     "celus-nigiri~=5.3.1",
     "celus-pycounter~=5.0.0",
-    "clickhouse-driver==0.2.10",
+    "clickhouse-driver==0.2.11",
     "colorlog>=6.7.0,<7",
     "dj-rest-auth~=7.0.1",
     "Django~=5.2.11",
@@ -41,14 +41,14 @@ dependencies = [
     "djangorestframework~=3.16.0",
     "djangorestframework-api-key>=3.0.0,<4",
     "drf-nested-routers~=0.95.0",
-    "hcube==1.1.0",
+    "hcube==1.4.1",
     "isbnlib>=3.10.3,<4",
     "lz4~=4.4.4",
     "mrml~=0.2.3",
     "numpy~=2.3.4",
     "openpyxl~=3.1.2",
     "pandas>=2.3.0,<3",
-    "pillow>=12.0.0,<13",
+    "pillow>=13.0.0",
     "prometheus-client>=0.23.1,<0.24",
     "psutil~=7.1.3",
     "pycountry==24.6.1",
@@ -109,20 +109,20 @@ package = false
 
 [tool.ruff.lint]
 ignore = [
-    "A001",  # Variable `Warning` is shadowing a Python builtin
-    "A002",  # Argument `id` is shadowing a Python builtin
-    "A003",  # Class attribute `list` is shadowing a Python builtin
+    "A001", # Variable `Warning` is shadowing a Python builtin
+    "A002", # Argument `id` is shadowing a Python builtin
+    "A003", # Class attribute `list` is shadowing a Python builtin
     "DJ008", # model does not have __str__ method
-    "F811",  # redefinition of unused '...'
+    "F811", # redefinition of unused '...'
 ]
 select = [
-    'A',  # flake8-builtins
-    'B',  # flake8-bugbear
+    'A', # flake8-builtins
+    'B', # flake8-bugbear
     'DJ', # flake8-django
-    'E',  # pycodestyle - errors
-    'F',  # pyflakes
-    'I',  # isort
-    'W',  # pycodestyle - warnings
+    'E', # pycodestyle - errors
+    'F', # pyflakes
+    'I', # isort
+    'W', # pycodestyle - warnings
 ]
 fixable = [
     'I001',
@@ -153,7 +153,7 @@ DEP002 = [
     'django-redis',
     'django-test-migrations',
     'lz4',
-    'numpy',                  # used through pandas
+    'numpy', # used through pandas
     'pillow',
     'psycopg',
     'python-decouple',
@@ -171,6 +171,6 @@ DEP004 = [
     "faker",
     "factory",
     "clickhouse_driver", # used to setup the test tables
-    "filelock",          # used to lock clickhouse test from writing over each other
+    "filelock", # used to lock clickhouse test from writing over each other
     "requests_mock",
 ]
